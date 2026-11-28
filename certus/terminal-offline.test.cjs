@@ -69,12 +69,15 @@ test('empty facial roster is not marked prepared; terminal retries and surfaces 
  assert.match(ui,/Não há rostos consentidos e ativos preparados para esta filial/);
 });
 
-test('offline terminal registers locally without a session token and keeps the timestamp for sync',()=>{
+test('offline terminal keeps identity/time local and asks for a type only when no safe sequence can be inferred',()=>{
  assert.match(ui,/showHome\(saved\.device,true\)/);
  assert.match(ui,/if\(!navigator\.onLine\)\{if\(!terminalOfflineContext\(\)\)throw Error/);
  assert.match(ui,/async function showOfflinePunch\(mark,result\)/);
  assert.match(ui,/Marcação registrada/);
  assert.match(ui,/Offline, aguardando sincronização/);
+ assert.match(ui,/async function chooseOfflineEventType\(\)/);
+ assert.match(ui,/if\(!localType\)localType=await chooseOfflineEventType\(\)/);
+ assert.match(ui,/if\(!localType\)throw Error\('A escolha foi cancelada\. Nenhuma marcação foi salva/);
  assert.match(ui,/client_captured_at:new Date\(\)\.toISOString\(\)/);
 });
 
@@ -95,7 +98,7 @@ test('offline history presents saved marks with automatic sync status and no ret
 });
 
 test('service worker caches terminal bundle and the same version-pinned face assets without caching API responses',()=>{
- assert.match(sw,/certus-static-v89-offline-time-pending-20261128/);
+ assert.match(sw,/certus-static-v90-employee-pagination-20261128/);
  assert.match(sw,/terminal\.js\?v=20261128-offline-time-pending-v1/);
  assert.match(sw,/face-api@1\.7\.15/);
  assert.match(sw,/url\.pathname\.includes\('\/api\/'\)/);

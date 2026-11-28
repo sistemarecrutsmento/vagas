@@ -22,7 +22,7 @@ test('camera startup and model loading overlap, and offline capture can proceed 
  assert.match(script,/Promise\.all\(\[camera\(\),currentLocation\(\)\]\)/);
  assert.match(script,/if\(!navigator\.onLine\)\{if\(!terminalOfflineContext\(\)\)throw Error/);
  assert.match(script,/if\(!matched\)throw Error\('Não foi possível identificar o colaborador com segurança/);
- assert.match(script,/expected_employee_id:matched\.employee_id/);
+ assert.match(script,/expected_employee_id:matched\.employee_id/);assert.match(script,/if\(!localType\)localType=await chooseOfflineEventType\(\)/);assert.match(script,/local_event_type:localType/);
  assert.match(script,/if\(!templates\.length\)\{[\s\S]*?throw Error/);
  assert.match(script,/terminalOfflineReady=!!terminalFaceCache\?\.templates\?\.length/);
  assert.match(script,/OFFLINE_FACE_REFRESH_MS=300000/);
@@ -93,6 +93,6 @@ test('shared terminal header title remains high-contrast and legible on mobile',
  assert.match(css,/@media\(max-width:650px\)\{\.topbar \.brand>div strong\{font-size:11px;font-weight:750\}\.topbar \.brand>div small\{font-size:10px;font-weight:650\}\}/);
  assert.match(css,/@media\(max-width:365px\)\{\.topbar \.brand>div strong\{font-size:10px\}\.topbar \.brand>div small\{font-size:9px\}\}/);
  assert.match(terminalHtml,/terminal-audit\.css\?v=20261126-terminal-header-contrast-v1/);
- assert.match(serviceWorker,/const VERSION='certus-static-v89-offline-time-pending-20261128'/);
+ assert.match(serviceWorker,/const VERSION='certus-static-v90-employee-pagination-20261128'/);
  assert.match(serviceWorker,/terminal-audit\.css\?v=20261126-terminal-header-contrast-v1/);
 });
