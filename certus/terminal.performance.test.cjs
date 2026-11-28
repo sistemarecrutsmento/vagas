@@ -30,7 +30,7 @@ test('camera startup and model loading overlap, and offline capture can proceed 
  const prep=script.slice(script.indexOf('async function prepareTerminalOffline'),script.indexOf('function offlineSyncFailureMessage'));
  assert.ok(prep.indexOf('await saveTerminalOfflineFaceCache')<prep.indexOf('await loadFaceApi'));
  assert.match(script,/setOfflinePreparationStatus/);
- assert.match(script,/O servidor não confirmou o recebimento para o colaborador identificado/);
+ assert.match(script,/O servidor não confirmou o recebimento desta tentativa pelo terminal/);
  assert.match(script,/Date\.now\(\)>=terminalSyncRetryAt\)syncTerminalOfflineMarks\(\)/);
  assert.match(script,/objectStore\(OFFLINE_TEMPLATES\)\.put\(\{id:config\.device_id,iv:\[\.\.\.iv\],cipher\},config\.device_id\)/);
  assert.ok(script.indexOf('if(!matched)throw Error')<script.indexOf('await queueTerminalOfflineMark(queued)'));
@@ -58,8 +58,8 @@ test('local offline storage is not reported as a successful server registration'
  assert.match(script,/esc\(matched\.full_name\)/);
  assert.doesNotMatch(script,/esc\(matched\?\.full_name\|\|'Colaborador'\)/);
  assert.match(script,/data\.item\?\.employee_id[\s\S]*?mark\.expected_employee_id/);
- assert.match(script,/O servidor não confirmou o recebimento para o colaborador identificado/);
- assert.match(script,/offline sincronizada\(s\) e confirmada\(s\)/);
+ assert.match(script,/O servidor não confirmou o recebimento desta tentativa pelo terminal/);
+ assert.match(script,/O recebimento não confirma o horário/);assert.match(script,/identityMatches=data\.item\?\.device_id===config\.device_id/);assert.match(script,/alreadyReviewedDuplicate=data\.duplicate===true&&data\.item\?\.validation_status==='validated'/);
  assert.match(script,/error\.httpStatus=response\.status/);
  assert.match(script,/function offlineSyncFailureMessage\(error\)/);
 });
@@ -82,7 +82,7 @@ test('preparation progress remains hidden and hidden status cards cannot produce
 test('offline sync never resends face vectors or blocks the rest of the queue on a 4xx item',()=>{
  assert.match(script,/const\{face_descriptor,\.\.\.syncPayload\}=mark;if\(!syncPayload\.expected_employee_id&&syncPayload\.local_employee_id\)/);
  assert.match(script,/if\(e\?\.httpStatus>=400&&e\?\.httpStatus<500\)continue;break/);
- assert.match(script,/data\.item\?\.validation_status/);
+ assert.match(script,/data\.received===true&&identityMatches&&\(pendingReceipt\|\|legacyTestReceipt\|\|alreadyReviewedDuplicate\)/);assert.match(script,/pendingReceipt=data\.requires_review===true&&data\.official_time_confirmed===false&&data\.item\?\.validation_status==='pending'/);assert.match(script,/data\.official_time_confirmed===false/);
 });
 
 
@@ -93,6 +93,6 @@ test('shared terminal header title remains high-contrast and legible on mobile',
  assert.match(css,/@media\(max-width:650px\)\{\.topbar \.brand>div strong\{font-size:11px;font-weight:750\}\.topbar \.brand>div small\{font-size:10px;font-weight:650\}\}/);
  assert.match(css,/@media\(max-width:365px\)\{\.topbar \.brand>div strong\{font-size:10px\}\.topbar \.brand>div small\{font-size:9px\}\}/);
  assert.match(terminalHtml,/terminal-audit\.css\?v=20261126-terminal-header-contrast-v1/);
- assert.match(serviceWorker,/const VERSION='certus-static-v88-terminal-settings-nondestructive-20261128'/);
+ assert.match(serviceWorker,/const VERSION='certus-static-v89-offline-time-pending-20261128'/);
  assert.match(serviceWorker,/terminal-audit\.css\?v=20261126-terminal-header-contrast-v1/);
 });
