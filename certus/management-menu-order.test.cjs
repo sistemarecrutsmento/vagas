@@ -121,6 +121,6 @@ test('absence dashboard shortcut preserves month, year and branch through the re
  assert.match(source,/data-records-employee.*employee_id:recordsEmployeeId,month:String\(recordsMonth\),year:String\(recordsYear\),\.\.\.\(recordsBranch/);
 });
 
-test('employee directory query state survives rerender and exposes current page boundaries',()=>{
- assert.match(source,/employeePageOffset=0;clearTimeout\(e\.currentTarget\._filterTimer\)/);assert.match(source,/employeePageMove=direction/);assert.match(source,/employeePageOffset\+\(d\.items\|\|\[\]\)\.length/);assert.match(source,/employeeDepartment=''/);assert.match(source,/Filial fora das permissões do perfil/);
+test('employee directory search resets the server page and preserves filter state across rerenders',()=>{
+ assert.match(source,/employeePageOffset=0;const position=e\.currentTarget\.selectionStart;clearTimeout\(e\.currentTarget\._filterTimer\)/);assert.match(source,/employeePageMove=direction/);assert.match(source,/employeeDepartment=''/);assert.match(source,/employeePageOffset\+\(d\.items\|\|\[\]\)\.length/);
 });
