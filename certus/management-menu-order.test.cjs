@@ -25,7 +25,7 @@ test('desktop e mobile usam a mesma navegação lateral renderizada', () => {
 
 test('PWA atualiza o cache para a versão nova do menu', () => {
   assert.match(index, /operacao\.js\?v=maxclean-partial-calculation-20261127/);
-  assert.match(serviceWorker, /VERSION='certus-static-v91-employee-bank-self-service-20261128'/);
+  assert.match(serviceWorker, /VERSION='certus-static-v92-bank-cycle-pagination-20261128'/);
   assert.match(serviceWorker, /\.\/operacao\.js\?v=maxclean-partial-calculation-20261127/);
 });
 
@@ -34,7 +34,7 @@ test('employee roster loads all bounded pages and uses a versioned PWA asset',()
   assert.equal((source.match(/apiAllEmployees\(\)/g)||[]).length,8);
   assert.match(index,/employee-pagination=20261128-v1/);
   assert.match(serviceWorker,/employee-pagination=20261128-v1/);
-  assert.match(serviceWorker,/const VERSION='certus-static-v91-employee-bank-self-service-20261128'/);
+  assert.match(serviceWorker,/const VERSION='certus-static-v92-bank-cycle-pagination-20261128'/);
 });
 
 test('history views follow all pages and date filters use the company timezone',()=>{
@@ -50,7 +50,7 @@ test('history views follow all pages and date filters use the company timezone',
 test('employee home exposes personal bank balance, cycles, ledger and authorized PDF links',()=>{
  const worker=source.slice(source.indexOf("if(v==='worker'){"),source.indexOf("if(v==='timesheet')"));
  assert.match(worker,/api\(`\/api\/employee\/timesheet\?year=/);
- assert.match(worker,/api\('\/api\/bank-hours\/cycles'\)/);
+ assert.match(worker,/apiAllPages\('\/api\/bank-hours\/cycles',500\)/);
  assert.match(worker,/api\('\/api\/bank-hours\/notifications'\)/);
  assert.match(worker,/Meu banco de horas/);
  assert.match(worker,/bankBalanceMinutes!==null&&bankSummary\.bankBalanceMinutes!==undefined/);
@@ -65,4 +65,11 @@ test('employee cycle statement reads only the employee-scoped cycle API and rend
  assert.match(source,/movement_type==='closing_treatment'/);
  assert.match(source,/data-employee-cycle-pdf/);
  assert.match(source,/timeZone:portalTimeZone/);
+});
+
+test('bank cycle consumers load all server pages rather than silently stopping at the first page',()=>{
+ assert.equal((source.match(/apiAllPages\('\/api\/bank-hours\/cycles',500\)/g)||[]).length,3);
+ assert.match(source,/const \[bank,cycles,alerts\]=await Promise\.all\(\[api\(`\/api\/employee\/timesheet/);
+ assert.match(source,/apiAllPages\('\/api\/bank-hours\/cycles',500\)/);
+ assert.match(source,/\[data,agreements,employees,cycles,alerts,policy,automation\]=await Promise\.all\(/);
 });
