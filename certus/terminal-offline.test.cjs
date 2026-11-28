@@ -11,7 +11,7 @@ test('shared terminal preloads pinned face assets and its branch context automat
  assert.match(ui,/async function prepareTerminalOffline\(\)[\s\S]*?serviceWorker\.ready[\s\S]*?api\/terminal\/offline-context[\s\S]*?saveTerminalOfflineFaceCache/);
  assert.match(ui,/prepareTerminalOffline\(\)\.then\(ready/);
  assert.match(ui,/https:\/\/cdn\.jsdelivr\.net\/npm\/@vladmandic\/face-api@1\.7\.15\/model/);
- assert.match(page,/terminal\.js\?v=20261128-terminal-settings-nondestructive-v1/);
+ assert.match(page,/terminal\.js\?v=20261128-offline-time-pending-v1/);
  assert.doesNotMatch(ui,/id="prepare-offline|Tentar enviar agora/);
 });
 
@@ -44,10 +44,11 @@ test('face templates are saved before camera model download; progress is silent 
  assert.doesNotMatch(prep,/Modo offline preparado com/);
 });
 
-test('successful offline sync goes to the employee profile without waiting for managerial review of identity',()=>{
+test('offline sync requires server receipt and labels client time as pending review',()=>{
  assert.match(ui,/function showTerminalSyncNotice/);
- assert.match(ui,/sincronizada/);
- assert.match(ui,/official_time_confirmed===true/);assert.match(ui,/offline sincronizada\(s\) e confirmada\(s\)/);
+ assert.match(ui,/data\.received===true/);assert.match(ui,/identityMatches=data\.item\?\.device_id===config\.device_id/);assert.match(ui,/pendingReceipt=data\.requires_review===true&&data\.official_time_confirmed===false&&data\.item\?\.validation_status==='pending'/);assert.match(ui,/alreadyReviewedDuplicate=data\.duplicate===true&&data\.item\?\.validation_status==='validated'/);assert.match(ui,/legacyTestReceipt=data\.discarded_before_cutover===true&&data\.official_time_confirmed===false/);
+ assert.match(ui,/horário ainda não confirmado/);
+ assert.ok(ui.indexOf('if(!received)throw Error')<ui.indexOf('await deleteTerminalOfflineMark(mark.id)'));
  assert.doesNotMatch(ui,/recebida\(s\) pela gestão para conferência/);
 });
 
@@ -94,8 +95,8 @@ test('offline history presents saved marks with automatic sync status and no ret
 });
 
 test('service worker caches terminal bundle and the same version-pinned face assets without caching API responses',()=>{
- assert.match(sw,/certus-static-v88-terminal-settings-nondestructive-20261128/);
- assert.match(sw,/terminal\.js\?v=20261128-terminal-settings-nondestructive-v1/);
+ assert.match(sw,/certus-static-v89-offline-time-pending-20261128/);
+ assert.match(sw,/terminal\.js\?v=20261128-offline-time-pending-v1/);
  assert.match(sw,/face-api@1\.7\.15/);
  assert.match(sw,/url\.pathname\.includes\('\/api\/'\)/);
 });
@@ -106,7 +107,7 @@ test('offline UI confirms local registration without pretending the server has c
  assert.match(ui,/Offline, aguardando sincronização/);
  assert.match(ui,/Aguardando sincronização/);
  assert.match(ui,/data\.item\?\.employee_id[^;]*mark\.expected_employee_id/);
- assert.match(ui,/O servidor não confirmou o recebimento para o colaborador identificado; a marcação continua salva neste terminal/);
+ assert.match(ui,/O servidor não confirmou o recebimento desta tentativa pelo terminal; a cópia local foi mantida/);
 });
 
 
@@ -132,11 +133,12 @@ test('hidden status cards do not leave empty gold lines or reserve vertical spac
  assert.match(ui,/function setOfflinePreparationStatus\([\s\S]*?state!=='error'[\s\S]*?el\.hidden=true/);
 });
 
-test('sync reuses the employee match made offline, strips descriptor before upload, and requires server-confirmed terminal marks',()=>{
+test('sync reuses offline identity, strips descriptors, and removes a mark only after acknowledged receipt',()=>{
  assert.match(ui,/const\{face_descriptor,\.\.\.syncPayload\}=mark;if\(!syncPayload\.expected_employee_id&&syncPayload\.local_employee_id\)syncPayload\.expected_employee_id=syncPayload\.local_employee_id/);
  assert.match(ui,/data\.item\?\.device_id===config\.device_id[\s\S]*?data\.item\?\.employee_id[\s\S]*?mark\.expected_employee_id/);
- assert.match(ui,/data\.item\?\.validation_status==='validated'&&data\.official_time_confirmed===true/);
- assert.match(ui,/sincronizada/);
+ assert.match(ui,/data\.received===true/);assert.match(ui,/identityMatches=data\.item\?\.device_id===config\.device_id/);assert.match(ui,/pendingReceipt=data\.requires_review===true&&data\.official_time_confirmed===false&&data\.item\?\.validation_status==='pending'/);assert.match(ui,/alreadyReviewedDuplicate=data\.duplicate===true&&data\.item\?\.validation_status==='validated'/);assert.match(ui,/legacyTestReceipt=data\.discarded_before_cutover===true&&data\.official_time_confirmed===false/);
+ assert.match(ui,/horário ainda não confirmado/);
+ assert.match(ui,/O recebimento não confirma o horário/);
  assert.doesNotMatch(ui,/recebida\(s\) pela gestão para conferência/);
 });
 
