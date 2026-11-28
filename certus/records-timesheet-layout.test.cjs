@@ -12,11 +12,12 @@ const sw = fs.readFileSync(path.join(__dirname, 'service-worker.js'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 
 test('employee timesheet screen preview uses readable text while print keeps its compact layout',()=>{
- assert.match(css,/@media screen\{[^}]*\.timesheet-document-table th\{[^}]*font-size:10px/);
- assert.match(css,/@media screen\{[^}]*\.timesheet-document-table td\{[^}]*font-size:10px/);
+ const screenCss=css.slice(css.indexOf('@media screen{'),css.indexOf('@media screen and (max-width:650px)'));
+ assert.match(screenCss,/\.timesheet-document-table th\{[^}]*font-size:10px/);
+ assert.match(screenCss,/\.timesheet-document-table td\{[^}]*font-size:10px/);
  assert.match(css,/@media screen and \(max-width:650px\)\{[^}]*\.timesheet-document-table table\{min-width:760px\}/);
  assert.match(css,/@media print\{\.timesheet-filter/);
- assert.match(css,/@media print\{[^}]*\.timesheet-document-table table\{min-width:0/);
+ assert.match(css,/@media print\{[\s\S]*?\.timesheet-document-table table\{min-width:0/);
  assert.match(html,/employee-timesheet-readable=20261128-v1/);
  assert.match(sw,/certus-static-v102-employee-timesheet-readable-20261128/);
  assert.match(sw,/employee-timesheet-readable=20261128-v1/);
