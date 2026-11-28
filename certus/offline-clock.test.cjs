@@ -85,7 +85,7 @@ test('service worker registers on HTTPS and caches only the pinned public face a
   assert.match(html, /operacao\.js\?v=maxclean-partial-calculation-20261127/);
   assert.match(html, /operacao-mobile\.css\?v=visual-audit-20261126/);
   assert.match(sw, /operacao-mobile\.css\?v=visual-audit-20261126/);
-  assert.match(sw, /certus-static-v104-employee-timesheet-readable-v2-20261128/);
+  assert.match(sw, /certus-static-v105-employee-timesheet-readable-v3-20261128/);
   assert.match(sw, /login-fingerprint\.svg/);
 });
 
