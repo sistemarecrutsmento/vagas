@@ -82,7 +82,7 @@ test('preparation progress remains hidden and hidden status cards cannot produce
 test('offline sync never resends face vectors or blocks the rest of the queue on a 4xx item',()=>{
  assert.match(script,/const\{face_descriptor,\.\.\.syncPayload\}=mark;if\(!syncPayload\.expected_employee_id&&syncPayload\.local_employee_id\)/);
  assert.match(script,/if\(e\?\.httpStatus>=400&&e\?\.httpStatus<500\)continue;break/);
- assert.match(script,/data\.item\?\.validation_status/);
+ assert.match(script,/data\.received===true&&data\.item\?\.device_id===config\.device_id/);assert.match(script,/data\.item\?\.validation_status==='pending'/);assert.match(script,/official_time_confirmed:false/);
 });
 
 
