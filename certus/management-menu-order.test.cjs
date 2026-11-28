@@ -6,6 +6,7 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, 'operacao.js'), 'utf8');
 const index = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const serviceWorker = fs.readFileSync(path.join(__dirname, 'service-worker.js'), 'utf8');
+const styles = fs.readFileSync(path.join(__dirname, 'operacao.css'), 'utf8');
 
 test('Gestão mantém a ordem solicitada no menu principal em todas as empresas', () => {
   const match = source.match(/\(user\.role==='employee'\?Object\.entries\(views\):\[(.*?)\]\.map\(k=>\[k,views\[k\]\]\)\)/s);
@@ -25,14 +26,14 @@ test('desktop e mobile usam a mesma navegação lateral renderizada', () => {
 
 test('PWA atualiza o cache para a versão nova do menu', () => {
   assert.match(index, /operacao\.js\?v=maxclean-partial-calculation-20261127/);
-  assert.match(serviceWorker, /VERSION='certus-static-v103-employee-timesheet-mark-order-20261128'/);
+  assert.match(serviceWorker, /VERSION='certus-static-v104-employee-timesheet-readable-v2-20261128'/);
   assert.match(serviceWorker, /\.\/operacao\.js\?v=maxclean-partial-calculation-20261127/);
 });
 
 test('employee directory uses server-side search, filters, accurate totals, paging and refreshed assets',()=>{
  const start=source.indexOf("if(v==='employees'){"),end=source.indexOf("if(v==='branches'",start),directory=source.slice(start,end);
  assert.match(directory,/api\(`\/api\/employees\?\$\{new URLSearchParams/);assert.match(directory,/total_count/);assert.match(directory,/employeePageOffset/);assert.match(directory,/employeeBranch/);assert.match(directory,/employeeDepartment/);assert.match(directory,/employeeStatus/);assert.match(directory,/d\.next_offset/);
- assert.match(source,/employeePageOffset=Math\.max/);assert.match(source,/employeePageOffset=0;load\('employees'\)/);assert.match(index,/employee-directory-filters=20261128-v1/);assert.match(serviceWorker,/employee-directory-filters=20261128-v1/);assert.match(serviceWorker,/certus-static-v103-employee-timesheet-mark-order-20261128/);
+ assert.match(source,/employeePageOffset=Math\.max/);assert.match(source,/employeePageOffset=0;load\('employees'\)/);assert.match(index,/employee-directory-filters=20261128-v1/);assert.match(serviceWorker,/employee-directory-filters=20261128-v1/);assert.match(serviceWorker,/certus-static-v104-employee-timesheet-readable-v2-20261128/);
 });
 
 test('history views follow all pages and date filters use the company timezone',()=>{
@@ -104,12 +105,13 @@ test('notification center is a view of real scoped events with persistent prefer
  assert.match(source,/data-notification-preference/);
  assert.match(source,/CENTRAL DE AVISOS/);assert.match(source,/schedule_assignment:'Alterações de jornada'/);assert.match(source,/schedule_assignment:'Alterações de jornada'/);
  assert.match(source,/Regras de destinatários e permissões do sistema continuam valendo/);
+ assert.match(styles,/\.notification-list>\.notification-card\{width:100%;min-width:0\}/);assert.match(styles,/\.notification-card-head\{width:100%;display:grid;grid-template-columns:minmax\(0,1fr\) auto/);assert.match(styles,/\.notification-card-head time\{margin-left:auto;white-space:nowrap;text-align:right\}/);assert.match(styles,/@media\(max-width:600px\)\{\.notification-card-head\{grid-template-columns:minmax\(0,1fr\)/);
 });
 
 test('pending offline mark review loads every authorized API page',()=>{
  assert.match(source,/apiAllPages\('\/api\/offline\/clock-events\/pending',500\)/);
  assert.match(index,/offline-review-pagination=20261128-v1/);
- assert.match(serviceWorker,/offline-review-pagination=20261128-v1/);assert.match(serviceWorker,/certus-static-v103-employee-timesheet-mark-order-20261128/);
+ assert.match(serviceWorker,/offline-review-pagination=20261128-v1/);assert.match(serviceWorker,/certus-static-v104-employee-timesheet-readable-v2-20261128/);
 });
 
 test('adjustment requests retain all-page loading and support local-date range filtering in company timezone',()=>{
@@ -121,7 +123,7 @@ test('adjustment requests retain all-page loading and support local-date range f
  assert.match(source,/\$\('#requests-date-from'\)\?\.addEventListener\('change'/);assert.match(source,/\$\('#requests-date-to'\)\?\.addEventListener\('change'/);
  assert.match(index,/request-period-filter=20261128-v1/);
  assert.match(serviceWorker,/request-period-filter=20261128-v1/);
- assert.match(serviceWorker,/certus-static-v103-employee-timesheet-mark-order-20261128/);
+ assert.match(serviceWorker,/certus-static-v104-employee-timesheet-readable-v2-20261128/);
 });
 
 test('pending schedule reviews and employee schedule history load every bounded API page',()=>{
@@ -129,7 +131,7 @@ test('pending schedule reviews and employee schedule history load every bounded 
  assert.match(source,/apiAllPages\('\/api\/schedule-assignments\/pending',500\)/);
  assert.match(index,/schedule-history-pagination=20261128-v1/);
  assert.match(serviceWorker,/schedule-history-pagination=20261128-v1/);
- assert.match(serviceWorker,/certus-static-v103-employee-timesheet-mark-order-20261128/);
+ assert.match(serviceWorker,/certus-static-v104-employee-timesheet-readable-v2-20261128/);
 });
 
 test('calendar view consumes all bounded event pages for the existing date range',()=>{
