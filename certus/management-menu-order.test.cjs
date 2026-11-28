@@ -36,3 +36,12 @@ test('employee roster loads all bounded pages and uses a versioned PWA asset',()
   assert.match(serviceWorker,/employee-pagination=20261128-v1/);
   assert.match(serviceWorker,/const VERSION='certus-static-v90-employee-pagination-20261128'/);
 });
+
+test('history views follow all pages and date filters use the company timezone',()=>{
+ assert.match(source,/async function apiAllPages\(path,limit=500\)[\s\S]*?next_offset/);
+ assert.match(source,/apiAllPages\('\/api\/adjustment-requests',300\)/);
+ assert.match(source,/apiAllPages\('\/api\/clock-events',500\)/);
+ assert.match(source,/function companyLocalMidnightIso\(date,timeZone=user\?\.company\?\.timezone/);
+ assert.match(source,/companyLocalMidnightIso\(date\)[\s\S]*?companyLocalMidnightIso\(next\.toISOString\(\)\.slice\(0,10\)\)/);
+ assert.doesNotMatch(source,/T00:00:00-03:00/);
+});
