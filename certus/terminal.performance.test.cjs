@@ -59,7 +59,7 @@ test('local offline storage is not reported as a successful server registration'
  assert.doesNotMatch(script,/esc\(matched\?\.full_name\|\|'Colaborador'\)/);
  assert.match(script,/data\.item\?\.employee_id[\s\S]*?mark\.expected_employee_id/);
  assert.match(script,/O servidor não confirmou o recebimento para o colaborador identificado/);
- assert.match(script,/isso não confirma o horário/);assert.match(script,/data\.received===true&&data\.requires_review===true&&data\.official_time_confirmed===false/);
+ assert.match(script,/isso não confirma o horário/);assert.match(script,/identityMatches=data\.item\?\.device_id===config\.device_id/);assert.match(script,/alreadyReviewedDuplicate=data\.duplicate===true&&data\.item\?\.validation_status==='validated'/);
  assert.match(script,/error\.httpStatus=response\.status/);
  assert.match(script,/function offlineSyncFailureMessage\(error\)/);
 });
