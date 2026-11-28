@@ -25,16 +25,14 @@ test('desktop e mobile usam a mesma navegação lateral renderizada', () => {
 
 test('PWA atualiza o cache para a versão nova do menu', () => {
   assert.match(index, /operacao\.js\?v=maxclean-partial-calculation-20261127/);
-  assert.match(serviceWorker, /VERSION='certus-static-v96-dashboard-resilience-20261128'/);
+  assert.match(serviceWorker, /VERSION='certus-static-v97-employee-directory-20261128'/);
   assert.match(serviceWorker, /\.\/operacao\.js\?v=maxclean-partial-calculation-20261127/);
 });
 
-test('employee roster loads all bounded pages and uses a versioned PWA asset',()=>{
-  assert.match(source,/async function apiAllEmployees\(\)[\s\S]*?api\(`\/api\/employees\?limit=500&offset=\$\{offset\}`\)[\s\S]*?next_offset/);
-  assert.equal((source.match(/apiAllEmployees\(\)/g)||[]).length,8);
-  assert.match(index,/employee-pagination=20261128-v1/);
-  assert.match(serviceWorker,/employee-pagination=20261128-v1/);
-  assert.match(serviceWorker,/const VERSION='certus-static-v96-dashboard-resilience-20261128'/);
+test('employee directory uses server-side search, filters, accurate totals, paging and refreshed assets',()=>{
+ const start=source.indexOf("if(v==='employees'){"),end=source.indexOf("if(v==='branches'",start),directory=source.slice(start,end);
+ assert.match(directory,/api\(`\/api\/employees\?\$\{new URLSearchParams/);assert.match(directory,/total_count/);assert.match(directory,/employeePageOffset/);assert.match(directory,/employeeBranch/);assert.match(directory,/employeeDepartment/);assert.match(directory,/employeeStatus/);assert.match(directory,/d\.next_offset/);
+ assert.match(source,/employeePageOffset=Math\.max/);assert.match(source,/employeePageOffset=0;load\('employees'\)/);assert.match(index,/employee-directory-filters=20261128-v1/);assert.match(serviceWorker,/employee-directory-filters=20261128-v1/);assert.match(serviceWorker,/certus-static-v97-employee-directory-20261128/);
 });
 
 test('history views follow all pages and date filters use the company timezone',()=>{
@@ -121,4 +119,8 @@ test('absence dashboard shortcut preserves month, year and branch through the re
  assert.match(source,/new URLSearchParams\(\{month:String\(recordsMonth\),year:String\(recordsYear\),\.\.\.\(recordsBranch\?\{branch_id:recordsBranch\}:\{\}\),\.\.\.\(recordsDepartment\?\{department_id:recordsDepartment\}:\{\}\)\}\)/);
  assert.match(source,/recordsParams\.get\('branch_id'\)/);assert.match(source,/recordsParams\.get\('department_id'\)/);assert.match(source,/records-department-filter/);
  assert.match(source,/data-records-employee.*employee_id:recordsEmployeeId,month:String\(recordsMonth\),year:String\(recordsYear\),\.\.\.\(recordsBranch/);
+});
+
+test('employee directory query state survives rerender and exposes current page boundaries',()=>{
+ assert.match(source,/employeePageOffset=0;clearTimeout\(e\.currentTarget\._filterTimer\)/);assert.match(source,/employeePageMove=direction/);assert.match(source,/employeePageOffset\+\(d\.items\|\|\[\]\)\.length/);assert.match(source,/employeeDepartment=''/);assert.match(source,/Filial fora das permissões do perfil/);
 });
