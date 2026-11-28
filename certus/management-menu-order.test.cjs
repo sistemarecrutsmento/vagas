@@ -25,14 +25,14 @@ test('desktop e mobile usam a mesma navegação lateral renderizada', () => {
 
 test('PWA atualiza o cache para a versão nova do menu', () => {
   assert.match(index, /operacao\.js\?v=maxclean-partial-calculation-20261127/);
-  assert.match(serviceWorker, /VERSION='certus-static-v97-employee-directory-20261128'/);
+  assert.match(serviceWorker, /VERSION='certus-static-v98-schedule-change-notifications-20261128'/);
   assert.match(serviceWorker, /\.\/operacao\.js\?v=maxclean-partial-calculation-20261127/);
 });
 
 test('employee directory uses server-side search, filters, accurate totals, paging and refreshed assets',()=>{
  const start=source.indexOf("if(v==='employees'){"),end=source.indexOf("if(v==='branches'",start),directory=source.slice(start,end);
  assert.match(directory,/api\(`\/api\/employees\?\$\{new URLSearchParams/);assert.match(directory,/total_count/);assert.match(directory,/employeePageOffset/);assert.match(directory,/employeeBranch/);assert.match(directory,/employeeDepartment/);assert.match(directory,/employeeStatus/);assert.match(directory,/d\.next_offset/);
- assert.match(source,/employeePageOffset=Math\.max/);assert.match(source,/employeePageOffset=0;load\('employees'\)/);assert.match(index,/employee-directory-filters=20261128-v1/);assert.match(serviceWorker,/employee-directory-filters=20261128-v1/);assert.match(serviceWorker,/certus-static-v97-employee-directory-20261128/);
+ assert.match(source,/employeePageOffset=Math\.max/);assert.match(source,/employeePageOffset=0;load\('employees'\)/);assert.match(index,/employee-directory-filters=20261128-v1/);assert.match(serviceWorker,/employee-directory-filters=20261128-v1/);assert.match(serviceWorker,/certus-static-v98-schedule-change-notifications-20261128/);
 });
 
 test('history views follow all pages and date filters use the company timezone',()=>{
@@ -102,7 +102,7 @@ test('notification center is a view of real scoped events with persistent prefer
  assert.match(source,/api\('\/api\/notifications\/preferences'\)/);
  assert.match(source,/data-notification-read-type/);
  assert.match(source,/data-notification-preference/);
- assert.match(source,/CENTRAL DE AVISOS/);
+ assert.match(source,/CENTRAL DE AVISOS/);assert.match(source,/schedule_assignment:'Alterações de jornada'/);assert.match(source,/schedule_assignment:'Alterações de jornada'/);
  assert.match(source,/Regras de destinatários e permissões do sistema continuam valendo/);
 });
 
