@@ -109,7 +109,7 @@ test('notification center is a view of real scoped events with persistent prefer
 test('pending schedule reviews and employee schedule history load every bounded API page',()=>{
  assert.match(source,/apiAllPages\(`\/api\/employees\/\$\{encodeURIComponent\(employeeId\)\}\/schedule-assignments`,500\)/);
  assert.match(source,/apiAllPages\('\/api\/schedule-assignments\/pending',500\)/);
- assert.match(source,/schedule-history-pagination=20261128-v1/);
+ assert.match(index,/schedule-history-pagination=20261128-v1/);
  assert.match(serviceWorker,/schedule-history-pagination=20261128-v1/);
  assert.match(serviceWorker,/certus-static-v99-schedule-history-pagination-20261128/);
 });
