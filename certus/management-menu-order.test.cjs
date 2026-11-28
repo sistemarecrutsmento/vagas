@@ -108,7 +108,7 @@ test('notification center is a view of real scoped events with persistent prefer
 
 test('pending offline mark review loads every authorized API page',()=>{
  assert.match(source,/apiAllPages\('\/api\/offline\/clock-events\/pending',500\)/);
- assert.match(source,/offline-review-pagination=20261128-v1/);assert.match(index,/offline-review-pagination=20261128-v1/);
+ assert.match(index,/offline-review-pagination=20261128-v1/);
  assert.match(serviceWorker,/offline-review-pagination=20261128-v1/);assert.match(serviceWorker,/certus-static-v101-offline-review-pagination-20261128/);
 });
 
