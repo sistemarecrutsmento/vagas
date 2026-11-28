@@ -87,3 +87,10 @@ test('dashboard exposes month, year, branch and department filters specifically 
 test('records employee directory consumes every page while retaining its selected branch',()=>{
  assert.match(source,/apiAllPages\(`\/api\/management\/employees\$\{recordsBranch\?`\?branch_id=\$\{encodeURIComponent\(recordsBranch\)\}`:''\}`,500\)/);
 });
+
+test('records and inconsistency views traverse paginated official anomaly results',()=>{
+ assert.match(source,/async function apiAllClockAnomalies\(path\)[\s\S]*?employee_cursor/);
+ assert.match(source,/apiAllClockAnomalies\(`\/api\/clock-anomalies\?from=\$\{from\}&to=\$\{todayLocal\}`\)/);
+ assert.match(source,/apiAllClockAnomalies\('\/api\/clock-anomalies'\)/);
+ assert.match(source,/if\(next===cursor\)throw Error\('A paginação das inconsistências não avançou\.'\)/);
+});
