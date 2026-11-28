@@ -13,19 +13,19 @@ const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 
 test('employee timesheet screen preview uses readable text while print keeps its compact layout',()=>{
  const screenCss=css.slice(css.indexOf('@media screen{'),css.indexOf('@media screen and (max-width:650px)'));
- assert.match(screenCss,/\.timesheet-document-table th\{[^}]*font-size:10px/);
- assert.match(screenCss,/\.timesheet-document-table td\{[^}]*font-size:10px/);
- assert.match(css,/@media screen and \(max-width:650px\)\{[^}]*\.timesheet-document-table table\{min-width:760px\}/);
+ assert.match(screenCss,/\.timesheet-document-table th\{[^}]*font-size:12px/);
+ assert.match(screenCss,/\.timesheet-document-table td\{[^}]*font-size:12px/);
+ assert.match(css,/@media screen and \(max-width:650px\)\{[^}]*\.timesheet-document-table table\{min-width:800px\}/);
  assert.match(css,/@media print\{\.timesheet-filter/);
  assert.match(css,/@media print\{[\s\S]*?\.timesheet-document-table table\{min-width:0/);
- assert.match(html,/employee-timesheet-readable=20261128-v1/);
- assert.match(sw,/certus-static-v103-employee-timesheet-mark-order-20261128/);
- assert.match(sw,/employee-timesheet-readable=20261128-v1/);
+ assert.match(html,/employee-timesheet-readable=20261128-v2/);
+ assert.match(sw,/certus-static-v104-employee-timesheet-readable-v2-20261128/);
+ assert.match(sw,/employee-timesheet-readable=20261128-v2/);
 });
 
 test('employee report mark list is displayed chronologically by captured occurrence time',()=>{
  assert.match(ui,/marks=\(report\.rawMarks\|\|\[\]\)\.filter\([\s\S]*?\)\.sort\(\(a,b\)=>Date\.parse\(a\.timestamp\)-Date\.parse\(b\.timestamp\)\|\|String\(a\.id\)\.localeCompare\(String\(b\.id\)\)\)/);
- assert.match(html,/employee-timesheet-mark-order=20261128-v1/);assert.match(sw,/certus-static-v103-employee-timesheet-mark-order-20261128/);
+ assert.match(html,/employee-timesheet-mark-order=20261128-v1/);assert.match(sw,/certus-static-v104-employee-timesheet-readable-v2-20261128/);
 });
 
 test('management timesheet renders every daily-balance column cell in the right place', () => {
@@ -107,7 +107,7 @@ test('management and employee report UI contains no generic Conferir batidas lab
 
 
 test('PWA refreshes the management script for the corrected MaxClean report',()=>{
- assert.match(sw,/certus-static-v103-employee-timesheet-mark-order-20261128/);
+ assert.match(sw,/certus-static-v104-employee-timesheet-readable-v2-20261128/);
  assert.match(sw,/operacao\.js\?v=maxclean-partial-calculation-20261127/);
  assert.match(html,/operacao\.js\?v=maxclean-partial-calculation-20261127/);
 });
