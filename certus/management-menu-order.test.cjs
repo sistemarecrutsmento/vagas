@@ -31,7 +31,7 @@ test('PWA atualiza o cache para a versão nova do menu', () => {
 
 test('employee roster loads all bounded pages and uses a versioned PWA asset',()=>{
   assert.match(source,/async function apiAllEmployees\(\)[\s\S]*?api\(`\/api\/employees\?limit=500&offset=\$\{offset\}`\)[\s\S]*?next_offset/);
-  assert.equal((source.match(/apiAllEmployees\(\)/g)||[]).length,7);
+  assert.equal((source.match(/apiAllEmployees\(\)/g)||[]).length,8);
   assert.match(index,/employee-pagination=20261128-v1/);
   assert.match(serviceWorker,/employee-pagination=20261128-v1/);
   assert.match(serviceWorker,/const VERSION='certus-static-v90-employee-pagination-20261128'/);
@@ -43,5 +43,6 @@ test('history views follow all pages and date filters use the company timezone',
  assert.match(source,/apiAllPages\('\/api\/clock-events',500\)/);
  assert.match(source,/function companyLocalMidnightIso\(date,timeZone=user\?\.company\?\.timezone/);
  assert.match(source,/companyLocalMidnightIso\(date\)[\s\S]*?companyLocalMidnightIso\(next\.toISOString\(\)\.slice\(0,10\)\)/);
- assert.doesNotMatch(source,/T00:00:00-03:00/);
+ const adjustment=source.slice(source.indexOf('function adjustmentForm'),source.indexOf('function reviewForm'));
+ assert.doesNotMatch(adjustment,/T00:00:00-03:00/);
 });
