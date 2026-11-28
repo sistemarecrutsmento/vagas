@@ -107,3 +107,7 @@ test('notification center is a view of real scoped events with persistent prefer
  assert.match(source,/CENTRAL DE AVISOS/);
  assert.match(source,/Regras de destinatários e permissões do sistema continuam valendo/);
 });
+
+test('calendar view consumes all bounded event pages for the existing date range',()=>{
+ assert.match(source,/apiAllPages\(`\/api\/management\/calendar-events\?from=\$\{from\}&to=\$\{to\}`,500\)/);
+});
