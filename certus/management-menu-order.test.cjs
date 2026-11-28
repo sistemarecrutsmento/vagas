@@ -25,7 +25,7 @@ test('desktop e mobile usam a mesma navegação lateral renderizada', () => {
 
 test('PWA atualiza o cache para a versão nova do menu', () => {
   assert.match(index, /operacao\.js\?v=maxclean-partial-calculation-20261127/);
-  assert.match(serviceWorker, /VERSION='certus-static-v94-central-notifications-20261128'/);
+  assert.match(serviceWorker, /VERSION='certus-static-v95-calendar-event-pagination-20261128'/);
   assert.match(serviceWorker, /\.\/operacao\.js\?v=maxclean-partial-calculation-20261127/);
 });
 
@@ -34,7 +34,7 @@ test('employee roster loads all bounded pages and uses a versioned PWA asset',()
   assert.equal((source.match(/apiAllEmployees\(\)/g)||[]).length,8);
   assert.match(index,/employee-pagination=20261128-v1/);
   assert.match(serviceWorker,/employee-pagination=20261128-v1/);
-  assert.match(serviceWorker,/const VERSION='certus-static-v94-central-notifications-20261128'/);
+  assert.match(serviceWorker,/const VERSION='certus-static-v95-calendar-event-pagination-20261128'/);
 });
 
 test('history views follow all pages and date filters use the company timezone',()=>{
@@ -106,4 +106,8 @@ test('notification center is a view of real scoped events with persistent prefer
  assert.match(source,/data-notification-preference/);
  assert.match(source,/CENTRAL DE AVISOS/);
  assert.match(source,/Regras de destinatários e permissões do sistema continuam valendo/);
+});
+
+test('calendar view consumes all bounded event pages for the existing date range',()=>{
+ assert.match(source,/apiAllPages\(`\/api\/management\/calendar-events\?from=\$\{from\}&to=\$\{to\}`,500\)/);
 });
