@@ -12,7 +12,7 @@ test('Gestão mantém a ordem solicitada no menu principal em todas as empresas'
   assert.ok(match, 'não foi possível localizar a lista única do menu da Gestão');
   const keys = [...match[1].matchAll(/'([^']+)'/g)].map((item) => item[1]);
   assert.deepEqual(keys, [
-    'dashboard', 'employees', 'records', 'requests', 'anomalies', 'users',
+    'dashboard', 'notifications', 'employees', 'records', 'requests', 'anomalies', 'users',
     'bank', 'schedules', 'calendar', 'branches', 'terminals', 'reports', 'password',
     'settings', 'subscription',
   ]);
@@ -25,7 +25,7 @@ test('desktop e mobile usam a mesma navegação lateral renderizada', () => {
 
 test('PWA atualiza o cache para a versão nova do menu', () => {
   assert.match(index, /operacao\.js\?v=maxclean-partial-calculation-20261127/);
-  assert.match(serviceWorker, /VERSION='certus-static-v93-dashboard-absence-filters-20261128'/);
+  assert.match(serviceWorker, /VERSION='certus-static-v94-central-notifications-20261128'/);
   assert.match(serviceWorker, /\.\/operacao\.js\?v=maxclean-partial-calculation-20261127/);
 });
 
@@ -34,7 +34,7 @@ test('employee roster loads all bounded pages and uses a versioned PWA asset',()
   assert.equal((source.match(/apiAllEmployees\(\)/g)||[]).length,8);
   assert.match(index,/employee-pagination=20261128-v1/);
   assert.match(serviceWorker,/employee-pagination=20261128-v1/);
-  assert.match(serviceWorker,/const VERSION='certus-static-v93-dashboard-absence-filters-20261128'/);
+  assert.match(serviceWorker,/const VERSION='certus-static-v94-central-notifications-20261128'/);
 });
 
 test('history views follow all pages and date filters use the company timezone',()=>{
@@ -93,4 +93,17 @@ test('records and inconsistency views traverse paginated official anomaly result
  assert.match(source,/apiAllClockAnomalies\(`\/api\/clock-anomalies\?from=\$\{from\}&to=\$\{todayLocal\}`\)/);
  assert.match(source,/apiAllClockAnomalies\('\/api\/clock-anomalies'\)/);
  assert.match(source,/if\(next===cursor\)throw Error\('A paginação das inconsistências não avançou\.'\)/);
+});
+
+test('employee navigation includes direct timesheet and centralized personal notifications',()=>{
+ assert.match(source,/user\.role==='employee'\?\['worker','timesheet','notifications'\]\.includes\(k\)/);
+ assert.match(source,/notifications:'Avisos'/);
+});
+test('notification center is a view of real scoped events with persistent preferences and read state',()=>{
+ assert.match(source,/api\('\/api\/notifications\?limit=100&offset=0'\)/);
+ assert.match(source,/api\('\/api\/notifications\/preferences'\)/);
+ assert.match(source,/data-notification-read-type/);
+ assert.match(source,/data-notification-preference/);
+ assert.match(source,/CENTRAL DE AVISOS/);
+ assert.match(source,/Regras de destinatários e permissões do sistema continuam valendo/);
 });
