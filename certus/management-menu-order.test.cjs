@@ -25,7 +25,7 @@ test('desktop e mobile usam a mesma navegação lateral renderizada', () => {
 
 test('PWA atualiza o cache para a versão nova do menu', () => {
   assert.match(index, /operacao\.js\?v=maxclean-partial-calculation-20261127/);
-  assert.match(serviceWorker, /VERSION='certus-static-v92-bank-cycle-pagination-20261128'/);
+  assert.match(serviceWorker, /VERSION='certus-static-v93-dashboard-absence-filters-20261128'/);
   assert.match(serviceWorker, /\.\/operacao\.js\?v=maxclean-partial-calculation-20261127/);
 });
 
@@ -34,7 +34,7 @@ test('employee roster loads all bounded pages and uses a versioned PWA asset',()
   assert.equal((source.match(/apiAllEmployees\(\)/g)||[]).length,8);
   assert.match(index,/employee-pagination=20261128-v1/);
   assert.match(serviceWorker,/employee-pagination=20261128-v1/);
-  assert.match(serviceWorker,/const VERSION='certus-static-v92-bank-cycle-pagination-20261128'/);
+  assert.match(serviceWorker,/const VERSION='certus-static-v93-dashboard-absence-filters-20261128'/);
 });
 
 test('history views follow all pages and date filters use the company timezone',()=>{
@@ -72,4 +72,18 @@ test('bank cycle consumers load all server pages rather than silently stopping a
  assert.match(source,/const \[bank,cycles,alerts\]=await Promise\.all\(\[api\(`\/api\/employee\/timesheet/);
  assert.match(source,/apiAllPages\('\/api\/bank-hours\/cycles',500\)/);
  assert.match(source,/\[data,agreements,employees,cycles,alerts,policy,automation\]=await Promise\.all\(/);
+});
+
+test('dashboard exposes month, year, branch and department filters specifically for absence indicator',()=>{
+ const start=source.indexOf("if(v==='dashboard'){"),end=source.indexOf("if(v==='employees')",start),dashboard=source.slice(start,end);
+ assert.match(dashboard,/id=\"dashboard-overview-filter\"/);
+ assert.match(dashboard,/name=\"month\"/);assert.match(dashboard,/name=\"year\"/);
+ assert.match(dashboard,/name=\"branch_id\"/);assert.match(dashboard,/name=\"department_id\"/);
+ assert.match(dashboard,/overviewParams=new URLSearchParams/);
+ assert.match(dashboard,/os demais cartões mantêm o escopo geral autorizado/);
+ assert.match(source,/dashboard-overview-filter.*addEventListener\('submit'/);
+});
+
+test('records employee directory consumes every page while retaining its selected branch',()=>{
+ assert.match(source,/apiAllPages\(`\/api\/management\/employees\$\{recordsBranch\?`\?branch_id=\$\{encodeURIComponent\(recordsBranch\)\}`:''\}`,500\)/);
 });
