@@ -46,7 +46,7 @@ test('face templates are saved before camera model download; progress is silent 
 
 test('offline sync requires server receipt and labels client time as pending review',()=>{
  assert.match(ui,/function showTerminalSyncNotice/);
- assert.match(ui,/data\.received===true/);assert.match(ui,/data\.requires_review===true&&data\.official_time_confirmed===false/);assert.match(ui,/legacyTestReceipt=data\.discarded_before_cutover===true&&data\.official_time_confirmed===false/);
+ assert.match(ui,/data\.received===true/);assert.match(ui,/identityMatches=data\.item\?\.device_id===config\.device_id/);assert.match(ui,/pendingReceipt=data\.requires_review===true&&data\.official_time_confirmed===false/);assert.match(ui,/alreadyReviewedDuplicate=data\.duplicate===true&&data\.item\?\.validation_status==='validated'/);assert.match(ui,/legacyTestReceipt=data\.discarded_before_cutover===true&&data\.official_time_confirmed===false/);
  assert.match(ui,/horário pendente de conferência/);
  assert.ok(ui.indexOf('if(!received)throw Error')<ui.indexOf('await deleteTerminalOfflineMark(mark.id)'));
  assert.doesNotMatch(ui,/recebida\(s\) pela gestão para conferência/);
@@ -136,7 +136,7 @@ test('hidden status cards do not leave empty gold lines or reserve vertical spac
 test('sync reuses offline identity, strips descriptors, and removes a mark only after acknowledged receipt',()=>{
  assert.match(ui,/const\{face_descriptor,\.\.\.syncPayload\}=mark;if\(!syncPayload\.expected_employee_id&&syncPayload\.local_employee_id\)syncPayload\.expected_employee_id=syncPayload\.local_employee_id/);
  assert.match(ui,/data\.item\?\.device_id===config\.device_id[\s\S]*?data\.item\?\.employee_id[\s\S]*?mark\.expected_employee_id/);
- assert.match(ui,/data\.received===true/);assert.match(ui,/data\.requires_review===true&&data\.official_time_confirmed===false/);assert.match(ui,/legacyTestReceipt=data\.discarded_before_cutover===true&&data\.official_time_confirmed===false/);
+ assert.match(ui,/data\.received===true/);assert.match(ui,/identityMatches=data\.item\?\.device_id===config\.device_id/);assert.match(ui,/pendingReceipt=data\.requires_review===true&&data\.official_time_confirmed===false/);assert.match(ui,/alreadyReviewedDuplicate=data\.duplicate===true&&data\.item\?\.validation_status==='validated'/);assert.match(ui,/legacyTestReceipt=data\.discarded_before_cutover===true&&data\.official_time_confirmed===false/);
  assert.match(ui,/horário pendente de conferência/);
  assert.match(ui,/isso não confirma o horário/);
  assert.doesNotMatch(ui,/recebida\(s\) pela gestão para conferência/);
