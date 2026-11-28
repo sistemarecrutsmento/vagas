@@ -50,7 +50,7 @@ test('history views follow all pages and date filters use the company timezone',
 test('employee home exposes personal bank balance, cycles, ledger and authorized PDF links',()=>{
  const worker=source.slice(source.indexOf("if(v==='worker'){"),source.indexOf("if(v==='timesheet')"));
  assert.match(worker,/api\(`\/api\/employee\/timesheet\?year=/);
- assert.match(worker,/api\('\/api\/bank-hours\/cycles'\)/);
+ assert.match(worker,/apiAllPages\('\/api\/bank-hours\/cycles',500\)/);
  assert.match(worker,/api\('\/api\/bank-hours\/notifications'\)/);
  assert.match(worker,/Meu banco de horas/);
  assert.match(worker,/bankBalanceMinutes!==null&&bankSummary\.bankBalanceMinutes!==undefined/);
@@ -71,5 +71,5 @@ test('bank cycle consumers load all server pages rather than silently stopping a
  assert.equal((source.match(/apiAllPages\('\/api\/bank-hours\/cycles',500\)/g)||[]).length,3);
  assert.match(source,/const \[bank,cycles,alerts\]=await Promise\.all\(\[api\(`\/api\/employee\/timesheet/);
  assert.match(source,/apiAllPages\('\/api\/bank-hours\/cycles',500\)/);
- assert.match(source,/const \[data,agreements,employees,cycles,alerts,policy,automation\]=await Promise\.all\(/);
+ assert.match(source,/\[data,agreements,employees,cycles,alerts,policy,automation\]=await Promise\.all\(/);
 });
