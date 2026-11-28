@@ -6,6 +6,7 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, 'operacao.js'), 'utf8');
 const index = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const serviceWorker = fs.readFileSync(path.join(__dirname, 'service-worker.js'), 'utf8');
+const styles = fs.readFileSync(path.join(__dirname, 'operacao.css'), 'utf8');
 
 test('Gestão mantém a ordem solicitada no menu principal em todas as empresas', () => {
   const match = source.match(/\(user\.role==='employee'\?Object\.entries\(views\):\[(.*?)\]\.map\(k=>\[k,views\[k\]\]\)\)/s);
@@ -104,6 +105,7 @@ test('notification center is a view of real scoped events with persistent prefer
  assert.match(source,/data-notification-preference/);
  assert.match(source,/CENTRAL DE AVISOS/);assert.match(source,/schedule_assignment:'Alterações de jornada'/);assert.match(source,/schedule_assignment:'Alterações de jornada'/);
  assert.match(source,/Regras de destinatários e permissões do sistema continuam valendo/);
+ assert.match(styles,/\.notification-list>\.notification-card\{width:100%;min-width:0\}/);assert.match(styles,/\.notification-card-head\{width:100%;display:grid;grid-template-columns:minmax\(0,1fr\) auto/);assert.match(styles,/\.notification-card-head time\{margin-left:auto;white-space:nowrap;text-align:right\}/);assert.match(styles,/@media\(max-width:600px\)\{\.notification-card-head\{grid-template-columns:minmax\(0,1fr\)/);
 });
 
 test('pending offline mark review loads every authorized API page',()=>{
