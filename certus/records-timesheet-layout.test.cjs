@@ -90,7 +90,7 @@ test('management and employee report UI contains no generic Conferir batidas lab
 
 
 test('PWA refreshes the management script for the corrected MaxClean report',()=>{
- assert.match(sw,/certus-static-v96-dashboard-resilience-20261128/);
+ assert.match(sw,/certus-static-v97-employee-directory-20261128/);
  assert.match(sw,/operacao\.js\?v=maxclean-partial-calculation-20261127/);
  assert.match(html,/operacao\.js\?v=maxclean-partial-calculation-20261127/);
 });
