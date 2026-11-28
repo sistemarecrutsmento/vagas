@@ -66,3 +66,10 @@ test('employee cycle statement reads only the employee-scoped cycle API and rend
  assert.match(source,/data-employee-cycle-pdf/);
  assert.match(source,/timeZone:portalTimeZone/);
 });
+
+test('bank cycle consumers load all server pages rather than silently stopping at the first page',()=>{
+ assert.equal((source.match(/apiAllPages\('\/api\/bank-hours\/cycles',500\)/g)||[]).length,3);
+ assert.match(source,/const \[bank,cycles,alerts\]=await Promise\.all\(\[api\(`\/api\/employee\/timesheet/);
+ assert.match(source,/apiAllPages\('\/api\/bank-hours\/cycles',500\)/);
+ assert.match(source,/const \[data,agreements,employees,cycles,alerts,policy,automation\]=await Promise\.all\(/);
+});
