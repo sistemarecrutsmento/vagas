@@ -83,3 +83,7 @@ test('dashboard exposes month, year, branch and department filters specifically 
  assert.match(dashboard,/os demais cartões mantêm o escopo geral autorizado/);
  assert.match(source,/dashboard-overview-filter.*addEventListener\('submit'/);
 });
+
+test('records employee directory consumes every page while retaining its selected branch',()=>{
+ assert.match(source,/apiAllPages\(`\/api\/management\/employees\$\{recordsBranch\?`\?branch_id=\$\{encodeURIComponent\(recordsBranch\)\}`:''\}`,500\)/);
+});
