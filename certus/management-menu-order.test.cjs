@@ -28,3 +28,11 @@ test('PWA atualiza o cache para a versão nova do menu', () => {
   assert.match(serviceWorker, /VERSION='certus-static-v89-offline-time-pending-20261128'/);
   assert.match(serviceWorker, /\.\/operacao\.js\?v=maxclean-partial-calculation-20261127/);
 });
+
+test('employee roster loads all bounded pages and uses a versioned PWA asset',()=>{
+  assert.match(source,/async function apiAllEmployees\(\)[\s\S]*?api\(`\/api\/employees\?limit=500&offset=\$\{offset\}`\)[\s\S]*?next_offset/);
+  assert.equal((source.match(/apiAllEmployees\(\)/g)||[]).length,7);
+  assert.match(index,/employee-pagination=20261128-v1/);
+  assert.match(serviceWorker,/employee-pagination=20261128-v1/);
+  assert.match(serviceWorker,/const VERSION='certus-static-v90-employee-pagination-20261128'/);
+});
