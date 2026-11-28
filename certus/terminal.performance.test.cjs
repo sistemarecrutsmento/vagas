@@ -59,7 +59,7 @@ test('local offline storage is not reported as a successful server registration'
  assert.doesNotMatch(script,/esc\(matched\?\.full_name\|\|'Colaborador'\)/);
  assert.match(script,/data\.item\?\.employee_id[\s\S]*?mark\.expected_employee_id/);
  assert.match(script,/O servidor não confirmou o recebimento para o colaborador identificado/);
- assert.match(script,/horário pendente de conferência/);assert.match(script,/data\.received===true&&data\.item\?\.device_id===config\.device_id/);
+ assert.match(script,/isso não confirma o horário/);assert.match(script,/data\.received===true&&data\.requires_review===true&&data\.official_time_confirmed===false/);
  assert.match(script,/error\.httpStatus=response\.status/);
  assert.match(script,/function offlineSyncFailureMessage\(error\)/);
 });
@@ -82,7 +82,7 @@ test('preparation progress remains hidden and hidden status cards cannot produce
 test('offline sync never resends face vectors or blocks the rest of the queue on a 4xx item',()=>{
  assert.match(script,/const\{face_descriptor,\.\.\.syncPayload\}=mark;if\(!syncPayload\.expected_employee_id&&syncPayload\.local_employee_id\)/);
  assert.match(script,/if\(e\?\.httpStatus>=400&&e\?\.httpStatus<500\)continue;break/);
- assert.match(script,/data\.received===true&&data\.item\?\.device_id===config\.device_id/);assert.match(script,/data\.item\?\.validation_status==='pending'/);assert.match(script,/official_time_confirmed:false/);
+ assert.match(script,/data\.received===true&&identityMatches&&\(pendingReceipt\|\|legacyTestReceipt\|\|alreadyReviewedDuplicate\)/);assert.match(script,/official_time_confirmed:false/);
 });
 
 
