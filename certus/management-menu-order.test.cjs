@@ -25,7 +25,7 @@ test('desktop e mobile usam a mesma navegação lateral renderizada', () => {
 
 test('PWA atualiza o cache para a versão nova do menu', () => {
   assert.match(index, /operacao\.js\?v=maxclean-partial-calculation-20261127/);
-  assert.match(serviceWorker, /VERSION='certus-static-v95-calendar-event-pagination-20261128'/);
+  assert.match(serviceWorker, /VERSION='certus-static-v96-dashboard-resilience-20261128'/);
   assert.match(serviceWorker, /\.\/operacao\.js\?v=maxclean-partial-calculation-20261127/);
 });
 
@@ -34,7 +34,7 @@ test('employee roster loads all bounded pages and uses a versioned PWA asset',()
   assert.equal((source.match(/apiAllEmployees\(\)/g)||[]).length,8);
   assert.match(index,/employee-pagination=20261128-v1/);
   assert.match(serviceWorker,/employee-pagination=20261128-v1/);
-  assert.match(serviceWorker,/const VERSION='certus-static-v95-calendar-event-pagination-20261128'/);
+  assert.match(serviceWorker,/const VERSION='certus-static-v96-dashboard-resilience-20261128'/);
 });
 
 test('history views follow all pages and date filters use the company timezone',()=>{
@@ -110,4 +110,15 @@ test('notification center is a view of real scoped events with persistent prefer
 
 test('calendar view consumes all bounded event pages for the existing date range',()=>{
  assert.match(source,/apiAllPages\(`\/api\/management\/calendar-events\?from=\$\{from\}&to=\$\{to\}`,500\)/);
+});
+
+test('dashboard keeps successful cards visible when independent sources fail and labels missing data instead of zero',()=>{
+ const start=source.indexOf("if(v==='dashboard'){"),end=source.indexOf("if(v==='employees')",start),dashboard=source.slice(start,end);
+ assert.match(dashboard,/Promise\.allSettled/);assert.match(dashboard,/Algumas informações não foram carregadas/);assert.match(dashboard,/Indisponível/);assert.match(dashboard,/absenceOk=overviewOk&&!!absence/);assert.match(dashboard,/absenceBreakdownOk=absenceOk/);assert.match(dashboard,/Detalhamento de horas indisponível/);assert.match(dashboard,/Os cartões afetados mostram/);
+});
+test('absence dashboard shortcut preserves month, year and branch through the records directory and employee detail',()=>{
+ assert.match(source,/dashboard-open-absence-records.*recordsBranch=form\?\.elements\.branch_id\.value/);
+ assert.match(source,/new URLSearchParams\(\{month:String\(recordsMonth\),year:String\(recordsYear\),\.\.\.\(recordsBranch\?\{branch_id:recordsBranch\}:\{\}\)\}\)/);
+ assert.match(source,/recordsParams\.get\('branch_id'\)/);
+ assert.match(source,/data-records-employee.*employee_id:recordsEmployeeId,month:String\(recordsMonth\),year:String\(recordsYear\),\.\.\.\(recordsBranch/);
 });
