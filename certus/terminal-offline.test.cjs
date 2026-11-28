@@ -98,7 +98,7 @@ test('offline history presents saved marks with automatic sync status and no ret
 });
 
 test('service worker caches terminal bundle and the same version-pinned face assets without caching API responses',()=>{
- assert.match(sw,/certus-static-v89-offline-time-pending-20261128/);
+ assert.match(sw,/certus-static-v90-employee-pagination-20261128/);
  assert.match(sw,/terminal\.js\?v=20261128-offline-time-pending-v1/);
  assert.match(sw,/face-api@1\.7\.15/);
  assert.match(sw,/url\.pathname\.includes\('\/api\/'\)/);
