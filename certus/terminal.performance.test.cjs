@@ -59,7 +59,7 @@ test('local offline storage is not reported as a successful server registration'
  assert.doesNotMatch(script,/esc\(matched\?\.full_name\|\|'Colaborador'\)/);
  assert.match(script,/data\.item\?\.employee_id[\s\S]*?mark\.expected_employee_id/);
  assert.match(script,/O servidor não confirmou o recebimento para o colaborador identificado/);
- assert.match(script,/offline sincronizada\(s\) e confirmada\(s\)/);
+ assert.match(script,/horário pendente de conferência/);assert.match(script,/data\.received===true&&data\.item\?\.device_id===config\.device_id/);
  assert.match(script,/error\.httpStatus=response\.status/);
  assert.match(script,/function offlineSyncFailureMessage\(error\)/);
 });
@@ -93,6 +93,6 @@ test('shared terminal header title remains high-contrast and legible on mobile',
  assert.match(css,/@media\(max-width:650px\)\{\.topbar \.brand>div strong\{font-size:11px;font-weight:750\}\.topbar \.brand>div small\{font-size:10px;font-weight:650\}\}/);
  assert.match(css,/@media\(max-width:365px\)\{\.topbar \.brand>div strong\{font-size:10px\}\.topbar \.brand>div small\{font-size:9px\}\}/);
  assert.match(terminalHtml,/terminal-audit\.css\?v=20261126-terminal-header-contrast-v1/);
- assert.match(serviceWorker,/const VERSION='certus-static-v88-terminal-settings-nondestructive-20261128'/);
+ assert.match(serviceWorker,/const VERSION='certus-static-v89-offline-time-pending-20261128'/);
  assert.match(serviceWorker,/terminal-audit\.css\?v=20261126-terminal-header-contrast-v1/);
 });
