@@ -44,10 +44,11 @@ test('face templates are saved before camera model download; progress is silent 
  assert.doesNotMatch(prep,/Modo offline preparado com/);
 });
 
-test('successful offline sync goes to the employee profile without waiting for managerial review of identity',()=>{
+test('offline sync requires server receipt and labels client time as pending review',()=>{
  assert.match(ui,/function showTerminalSyncNotice/);
+ assert.match(ui,/data\.received===true&&data\.item\?\.device_id===config\.device_id/);
  assert.match(ui,/horário pendente de conferência/);
- assert.match(ui,/data\.received===true&&data\.item\?\.device_id===config\.device_id/);assert.match(ui,/horário pendente de conferência/);
+ assert.ok(ui.indexOf('if(!received)throw Error')<ui.indexOf('await deleteTerminalOfflineMark(mark.id)'));
  assert.doesNotMatch(ui,/recebida\(s\) pela gestão para conferência/);
 });
 
@@ -132,7 +133,7 @@ test('hidden status cards do not leave empty gold lines or reserve vertical spac
  assert.match(ui,/function setOfflinePreparationStatus\([\s\S]*?state!=='error'[\s\S]*?el\.hidden=true/);
 });
 
-test('sync reuses the employee match made offline, strips descriptor before upload, and requires server-confirmed terminal marks',()=>{
+test('sync reuses offline identity, strips descriptors, and removes a mark only after acknowledged receipt',()=>{
  assert.match(ui,/const\{face_descriptor,\.\.\.syncPayload\}=mark;if\(!syncPayload\.expected_employee_id&&syncPayload\.local_employee_id\)syncPayload\.expected_employee_id=syncPayload\.local_employee_id/);
  assert.match(ui,/data\.item\?\.device_id===config\.device_id[\s\S]*?data\.item\?\.employee_id[\s\S]*?mark\.expected_employee_id/);
  assert.match(ui,/data\.received===true&&data\.item\?\.device_id===config\.device_id/);
