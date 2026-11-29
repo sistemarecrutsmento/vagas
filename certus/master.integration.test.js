@@ -318,3 +318,18 @@ test('Master legal library lists immutable sources, hides them from public route
  assert.match(script,/não aprova/);
  assert.match(script,/não publica nem torna o documento vigente/);
 });
+
+test('Master generates only an unsigned draft from the selected active subscription snapshot and verifies the downloaded PDF hash',()=>{
+ assert.match(script,/apiGet\('\/api\/master\/companies\/'.*\/subscriptions/);
+ assert.match(script,/filter\(x=>x\.status==='active'\)/);
+ assert.match(script,/id="master-contract-generate-form"/);
+ assert.match(script,/\/contracts\/generate-draft/);
+ assert.match(script,/include_equipment_annex:false/);
+ assert.match(script,/Nenhum convite, aceite, cobrança, assinatura ou ativação será iniciado/);
+ assert.match(script,/data-master-contract-draft-pdf/);
+ assert.match(script,/X-Legal-Status/);
+ assert.match(script,/X-Draft-PDF-SHA256/);
+ assert.match(script,/crypto\.subtle\.digest\('SHA-256'/);
+ assert.match(script,/Baixar PDF de minuta não assinada/);
+ assert.doesNotMatch(script,/send.*contract.*signature/i);
+});
