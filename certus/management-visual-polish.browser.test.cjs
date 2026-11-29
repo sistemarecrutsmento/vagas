@@ -151,7 +151,7 @@ test('monthly closure close/reopen confirmation uses fictional data, validates r
    window.$=s=>document.querySelector(s);window.$$=s=>[...document.querySelectorAll(s)];
   },initial);
   await p.addScriptTag({content:controller});
-  await p.waitForFunction(()=>document.querySelector('#records-closure-content')?.textContent.includes('inconsistências pendentes')||document.querySelector('#records-closure-content')?.textContent.includes('2 pendentes')||document.querySelector('#records-closure-content')?.textContent.includes('2 pendente'));
+  await p.waitForFunction(()=>document.querySelector('#records-closure-content')?.querySelector('.records-closure-status,.records-closure-inline-error'));
   return p;
  };
  const openPage=await mockPage({closed:false});
