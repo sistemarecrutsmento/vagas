@@ -54,7 +54,7 @@ test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próp
   const sw = read('service-worker.js');
   assert.match(index, /management-visual-polish\.css\?v=20261129-pro-header-icons-v1/);
   assert.match(sw, /management-visual-polish\.css\?v=20261129-pro-header-icons-v1/);
-  assert.match(sw, /certus-static-v117-management-employees-polish-20261129/);
+  assert.match(sw, /certus-static-v118-management-employees-polish-20261129/);
   const app = read('operacao.js');
   assert.match(app, /finger:'<path d="M3 19 C3 10\.5 7 4 12 4 C17 4 21 10\.5 21 19"\/><path d="M5\.5 19 C5\.5 12 8\.2 7 12 7 C15\.8 7 18\.5 12 18\.5 19"/);
   const fingerSvg = read('login-fingerprint.svg');
@@ -67,7 +67,7 @@ test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próp
   assert.doesNotMatch(recordsIcon, /c0%202\./i);
   assert.match(index, /management-adjustments-polish\.css\?v=20261129-pro-adjustments-v1/);
   assert.match(sw, /management-adjustments-polish\.css\?v=20261129-pro-adjustments-v1/);
-  assert.match(sw, /certus-static-v117-management-employees-polish-20261129/);
+  assert.match(sw, /certus-static-v118-management-employees-polish-20261129/);
   assert.match(app, /requestCounts=d\.items\.reduce/);
   assert.match(app, /request-summary-grid/);
   assert.ok(app.includes("request-status ${{approved:'approved'"), 'status values are rendered as explicit visual chips');
@@ -87,30 +87,32 @@ test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próp
   await desktop.close(); await mobile.close();
 });
 
-function employeeDirectoryFixture(){return `<section class="employee-page-intro"><div class="employee-intro-icon">♙</div><div class="employee-intro-copy"><span class="employee-eyebrow">GESTÃO DE PESSOAS</span><h2>Funcionários</h2><p>Gerencie os colaboradores, seus vínculos e os acessos ao portal.</p></div><div class="employee-intro-actions"><button class="secondary employee-access-link">Acessos e senhas</button><button class="primary">＋ Cadastrar funcionário</button></div></section><section class="employee-summary-grid">${['total','active','inactive','portal'].map(x=>`<article class="employee-summary-card ${x}"><span class="employee-summary-icon">✓</span><span><small>${x}</small><strong>120</strong></span></article>`).join('')}</section><div class="filter-row employee-filters"><input id="employee-search" type="search" placeholder="Buscar nome, matrícula ou cargo"><select><option>Todas as filiais</option></select><select><option>Todos os departamentos</option></select><select><option>Todos os status</option></select></div><div class="table-wrap"><table><thead><tr>${Array.from({length:9},(_,i)=>`<th>Coluna ${i+1}</th>`).join('')}</tr></thead><tbody><tr><td>00001</td><td>Nome do funcionário</td><td>Assistente</td><td>Filial</td><td>Operacional</td><td>6×1</td><td><span class="employee-status-chip active">Ativo</span></td><td><span class="employee-portal-chip available">Ativo</span></td><td><button class="small">Editar</button></td></tr></tbody></table></div>`;}
+function employeeDirectoryFixture(){return `<section class="employee-page-intro"><div class="employee-intro-icon">♙</div><div class="employee-intro-copy"><span class="employee-eyebrow">GESTÃO DE PESSOAS</span><h2>Funcionários</h2><p>Gerencie os colaboradores, seus vínculos e os acessos ao portal.</p></div><div class="employee-intro-actions"><button class="secondary employee-access-link">Acessos e senhas</button><button class="primary">＋ Cadastrar funcionário</button></div></section><section class="employee-summary-grid">${['total','active','inactive','portal'].map(x=>`<article class="employee-summary-card ${x}"><span class="employee-summary-icon">✓</span><span><small>${x}</small><strong>120</strong></span></article>`).join('')}</section><section class="employee-filter-panel"><label class="employee-search-field"><input id="employee-search" type="search" placeholder="Buscar por nome, matrícula ou cargo"></label><div class="employee-filter-selects">${['Filial','Departamento','Jornada','Status'].map(x=>`<select><option>Todos ${x}</option></select>`).join('')}</div><div class="employee-filter-summary"><span>120 funcionários encontrados</span><button>Limpar filtros</button></div></section><section class="employee-table-card"><div class="table-wrap employee-directory-table"><table><thead><tr>${['Funcionário','Filial','Departamento','Jornada','Status','Acesso ao portal','Ações'].map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody><tr><td><div class="employee-identity"><span class="employee-avatar">JC</span><span class="employee-identity-copy"><strong>Januário Cirillo Júnior</strong><small>00001 · Assistente</small></span></div></td><td>Filial</td><td>Operacional</td><td><span class="employee-schedule-name">6×1 · 44h semanais</span><button class="employee-schedule-link">Ver vigências</button></td><td><span class="employee-status-chip active">Ativo</span></td><td><span class="employee-portal-chip available">Ativo</span></td><td><details class="employee-row-menu"><summary aria-label="Ações">•••</summary></details></td></tr></tbody></table></div></section>`;}
 test('Funcionários integram acessos/senhas e mantêm o painel responsivo',async t=>{
  const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
  const source=read('operacao.js'),index=read('index.html'),sw=read('service-worker.js');
- assert.match(source,/employeeCounts=\{active:allEmployees\.filter/);
+ assert.match(source,/employeeCounts=\{total:Number\(allEmployeeData\.total_count\|\|allEmployees\.length\),active:allEmployees\.filter/);
  assert.match(source,/data-view="users">Acessos e senhas/);
  assert.match(source,/if\(v==='users'\)\{if\(!\['company_admin','hr'\]\.includes\(user\.role\)\)/);
  assert.match(source,/data-reset-password/);assert.match(source,/data-edit-access/);assert.match(source,/data-link-employee/);
  const managementNav=source.match(/\(user\.role==='employee'\?Object\.entries\(views\):\[(.*?)\]\.map\(k=>\[k,views\[k\]\]\)\)/s);assert.ok(managementNav);assert.doesNotMatch(managementNav[1],/'users'/,'Acessos não deve permanecer no menu lateral');
- assert.match(index,/management-employees-polish\.css\?v=20261129-pro-employees-v1/);
- assert.match(sw,/management-employees-polish\.css\?v=20261129-pro-employees-v1/);
- assert.match(sw,/certus-static-v117-management-employees-polish-20261129/);
+ assert.match(index,/management-employees-polish\.css\?v=20261129-pro-employees-v2/);
+ assert.match(sw,/management-employees-polish\.css\?v=20261129-pro-employees-v2/);
+ assert.match(sw,/certus-static-v118-management-employees-polish-20261129/);
  const p=await makePage(browser,1365,900);await p.locator('#content').evaluate((el,html)=>{el.innerHTML=html;},employeeDirectoryFixture());
  assert.equal(await p.locator('.employee-summary-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),4);
- assert.match(await p.locator('.table-wrap th').first().evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient/);
+ assert.equal(await p.locator('.employee-directory-table th').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(250, 247, 248)');
  assert.match(await p.locator('.employee-status-chip.active').evaluate(el=>getComputedStyle(el).backgroundColor),/rgb/);
+ assert.equal(await p.locator('.employee-directory-table th').count(),7);
  await p.setViewportSize({width:430,height:900});
  assert.equal(await p.locator('.employee-summary-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);
- assert.equal(await p.locator('.employee-filters').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),1);
- assert.equal(await p.locator('.table-wrap').evaluate(el=>el.scrollWidth>el.clientWidth),true);
+ assert.equal(await p.locator('.employee-filter-selects').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);
+ assert.equal(await p.locator('.employee-directory-table').evaluate(el=>el.scrollWidth>el.clientWidth),true);
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'the page itself must not grow wider than the mobile viewport');
  await p.close();
  const narrow=await makePage(browser,375,812);await narrow.locator('#content').evaluate((el,html)=>{el.innerHTML=html;},employeeDirectoryFixture());
  assert.equal(await narrow.locator('.employee-summary-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),1);
+ assert.equal(await narrow.locator('.employee-filter-selects').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),1);
  assert.equal(await narrow.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await narrow.close();
 });
