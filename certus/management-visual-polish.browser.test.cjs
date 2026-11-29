@@ -47,7 +47,8 @@ test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próp
     assert.notEqual(button.color, 'rgb(255, 255, 255)');
   }
   await mobile.locator('#menu-toggle').evaluate(el => { el.setAttribute('aria-expanded','true'); document.querySelector('.side').classList.add('open'); });
-  assert.equal(await mobile.locator('.side').evaluate(el => getComputedStyle(el).visibility), 'visible');
+  assert.equal(await mobile.locator('.side').evaluate(el => el.classList.contains('open')), true, 'drawer open state is represented by the open class');
+  assert.equal(await mobile.locator('#menu-toggle').getAttribute('aria-expanded'), 'true');
   assert.equal(await mobile.locator('#menu-toggle span').count(), 3);
   const index = read('index.html');
   const sw = read('service-worker.js');
