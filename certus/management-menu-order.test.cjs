@@ -8,12 +8,12 @@ const index = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const serviceWorker = fs.readFileSync(path.join(__dirname, 'service-worker.js'), 'utf8');
 const styles = fs.readFileSync(path.join(__dirname, 'operacao.css'), 'utf8');
 
-test('Gestão mantém a ordem solicitada no menu principal em todas as empresas', () => {
+test('Gestão mantém a ordem solicitada no menu e agrupa acessos dentro de Funcionários', () => {
   const match = source.match(/\(user\.role==='employee'\?Object\.entries\(views\):\[(.*?)\]\.map\(k=>\[k,views\[k\]\]\)\)/s);
   assert.ok(match, 'não foi possível localizar a lista única do menu da Gestão');
   const keys = [...match[1].matchAll(/'([^']+)'/g)].map((item) => item[1]);
   assert.deepEqual(keys, [
-    'dashboard', 'employees', 'records', 'requests', 'anomalies', 'users',
+    'dashboard', 'employees', 'records', 'requests', 'anomalies',
     'bank', 'schedules', 'calendar', 'branches', 'terminals', 'reports', 'password',
     'settings', 'subscription',
   ]);
@@ -68,9 +68,11 @@ test('dashboard preserves exact date, branch and department context when opening
  assert.match(source,/reportForm\.requestSubmit\(\)/);
  assert.match(source,/employeeById\.get\(x\.employee_id\)\?\.department_id/);
 });
-test('employee directory uses server-side search, filters, accurate totals, paging and refreshed assets',()=>{
+test('employee directory uses server-side search, accurate summary, paging and nested portal access',()=>{
  const start=source.indexOf("if(v==='employees'){"),end=source.indexOf("if(v==='branches'",start),directory=source.slice(start,end);
- assert.match(directory,/api\(`\/api\/employees\?\$\{new URLSearchParams/);assert.match(directory,/total_count/);assert.match(directory,/employeePageOffset/);assert.match(directory,/employeeBranch/);assert.match(directory,/employeeDepartment/);assert.match(directory,/employeeStatus/);assert.match(directory,/d\.next_offset/);
+ assert.match(directory,/api\(`\/api\/employees\?\$\{new URLSearchParams/);assert.match(directory,/allEmployeeData\.items/);assert.match(directory,/employee-summary-grid/);assert.match(directory,/data-view=\"users\">Acessos e senhas/);assert.match(directory,/total_count/);assert.match(directory,/employeePageOffset/);assert.match(directory,/employeeBranch/);assert.match(directory,/employeeDepartment/);assert.match(directory,/employeeStatus/);assert.match(directory,/d\.next_offset/);
+ const nav=source.match(/\(user\.role==='employee'\?Object\.entries\(views\):\[(.*?)\]\.map\(k=>\[k,views\[k\]\]\)\)/s);assert.ok(nav);assert.doesNotMatch(nav[1],/'users'/);
+ assert.match(source,/if\(v==='users'\)\{if\(!\['company_admin','hr'\]\.includes\(user\.role\)\)/);assert.match(source,/data-reset-password/);assert.match(source,/data-edit-access/);assert.match(source,/data-link-employee/);
  assert.match(source,/employeePageOffset=Math\.max/);assert.match(source,/employeePageOffset=0;load\('employees'\)/);assert.match(index,/employee-directory-filters=20261128-v1/);assert.match(serviceWorker,/employee-directory-filters=20261128-v1/);assert.match(serviceWorker,/certus-static-v\d+-[^']+/);
 });
 

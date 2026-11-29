@@ -95,7 +95,7 @@ test('Funcionários integram acessos/senhas e mantêm o painel responsivo',async
  assert.match(source,/data-view="users">Acessos e senhas/);
  assert.match(source,/if\(v==='users'\)\{if\(!\['company_admin','hr'\]\.includes\(user\.role\)\)/);
  assert.match(source,/data-reset-password/);assert.match(source,/data-edit-access/);assert.match(source,/data-link-employee/);
- assert.doesNotMatch(source,/\['dashboard','employees','records','requests','anomalies','bank'/,'Acessos não deve permanecer no menu lateral');
+ const managementNav=source.match(/\(user\.role==='employee'\?Object\.entries\(views\):\[(.*?)\]\.map\(k=>\[k,views\[k\]\]\)\)/s);assert.ok(managementNav);assert.doesNotMatch(managementNav[1],/'users'/,'Acessos não deve permanecer no menu lateral');
  assert.match(index,/management-employees-polish\.css\?v=20261129-pro-employees-v1/);
  assert.match(sw,/management-employees-polish\.css\?v=20261129-pro-employees-v1/);
  assert.match(sw,/certus-static-v117-management-employees-polish-20261129/);
