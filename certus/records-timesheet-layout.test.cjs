@@ -10,6 +10,7 @@ const ui = fs.readFileSync(path.join(__dirname, 'operacao.js'), 'utf8');
 const css = fs.readFileSync(path.join(__dirname, 'operacao.css'), 'utf8');
 const sw = fs.readFileSync(path.join(__dirname, 'service-worker.js'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+const recordsCss=fs.readFileSync(path.join(__dirname,'records-reform.css'),'utf8');
 
 test('employee timesheet screen preview uses readable text while print keeps its compact layout',()=>{
  const screenCss=css.slice(css.indexOf('@media screen{'),css.indexOf('@media screen and (max-width:650px)'));
@@ -121,4 +122,25 @@ test('timesheet classifies daily result by signed balance, so early departure an
  assert.equal(classify({dailyBalanceMinutes:0,extra50Minutes:0,extra100Minutes:0,calculationBasis:'recorded_partial_compared_with_schedule'}),'—');
  assert.equal(classify({dailyBalanceMinutes:60,extra50Minutes:60,extra100Minutes:0}),'Extra 50%');
  assert.equal(classify({dailyBalanceMinutes:0,extra50Minutes:60,extra100Minutes:0}),'—');
+});
+
+
+test('monthly closure is removed from the employee picker and tied to the open individual report',()=>{
+ const a=ui.indexOf("if(v==='records'){"),b=ui.indexOf("if(v==='anomalies'",a),records=ui.slice(a,b);
+ const picker=records.slice(records.indexOf("if(!employeeId){"),records.indexOf("recordsEmployeeId=employeeId;"));
+ assert.doesNotMatch(picker,/Fechamento mensal do espelho|native-timesheet-closure-form|native-closure-employee/);
+ assert.match(records,/records-closure-card/);assert.match(records,/data-employee=\"\$\{esc\(employeeId\)\}\" data-year=\"\$\{year\}\" data-month=\"\$\{month\}\"/);
+ assert.match(records,/records-sidebar-stack/);assert.match(records,/records-closure-dialog/);
+ assert.match(records,/name=\"reason\" minlength=\"8\" maxlength=\"2000\" required/);
+ assert.match(ui,/api\(`/api/management/employee-timesheet/\$\{encodeURIComponent\(employee\)\}\/closure\?year=\$\{year\}\&month=\$\{month\}`\)/);
+ assert.match(ui,/apiAllClockAnomalies\(`/api/clock-anomalies\?from=\$\{monthFrom\}\&to=\$\{monthTo\}`\)/);
+ assert.match(ui,/monthTo=new Date\(Date\.UTC\(year,month,0\)\)\.toISOString\(\)\.slice\(0,10\)/);
+ assert.match(ui,/\/\$\{action\}.*method:'POST',body:JSON\.stringify\(\{year:closureCurrent\.year,month:closureCurrent\.month,reason\}\)/);
+ assert.match(ui,/await load\('records'\)/);
+ assert.match(records,/records-closure-audit-note/);
+ assert.match(recordsCss,/records-sidebar-stack/);assert.match(recordsCss,/grid-template-columns:minmax\(0,1fr\) minmax\(270px,300px\)/);
+ assert.match(recordsCss,/records-balance-value\.positive/);assert.match(recordsCss,/records-balance-value\.negative/);assert.match(recordsCss,/records-balance-value\.zero/);
+ assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-layout\{grid-template-columns:minmax\(0,1fr\)/);
+ assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-calendar\{min-width:830px\}/);
+ assert.match(html,/records-reform\.css\?v=records-reform-20261129-v1/);assert.match(sw,/records-reform\.css\?v=records-reform-20261129-v1/);assert.match(sw,/certus-static-v119-records-reform-20261129/);
 });
