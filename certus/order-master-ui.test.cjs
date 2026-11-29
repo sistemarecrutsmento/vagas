@@ -69,7 +69,7 @@ test('native monthly closure is bound to the individual report and retains audit
 
 test('customer Journeys UI keeps legacy and migration controls out while retaining assignment',()=>{assert.ok(scheduleView.includes('schedule-assignment-form'));assert.ok(scheduleView.includes('schedule-history-details'));assert.ok(scheduleView.includes('id=\"new-schedule\"'));assert.ok(scheduleView.includes('data-edit-schedule='));assert.doesNotMatch(scheduleView,/migration-readiness|schedule-pending-list|legacy-schedule-regularization-form|native-cycle-preview|schedule-policy-form/);});
 
-test('journey catalog and assignment layout has shared desktop and mobile responsive rules',()=>{assert.match(css,/\.schedule-catalog\{display:grid/);assert.match(css,/@media\(max-width:760px\)\{\.schedule-page-heading/);assert.match(css,/\.schedule-week-overview\{grid-template-columns:repeat\(4/);assert.match(css,/\.schedule-effective-dates\{display:grid/);});
+test('journey catalog and assignment layout has shared desktop and mobile responsive rules',()=>{assert.match(css,/\.schedule-catalog\{display:grid/);assert.match(css,/@media\(max-width:760px\)\{\.schedule-page-heading/);assert.match(css,/\.schedule-week-overview\{display:grid;grid-template-columns:repeat\(4/);assert.match(css,/\.schedule-effective-dates\{display:grid/);});
 
 test('employee row actions stay compact and readable in the responsive roster table',()=>{assert.match(ui,/employee-action-cell/);assert.match(ui,/employee-row-menu/);assert.match(ui,/data-employee-records/);assert.match(employeeCss,/\.employee-row-menu summary/);assert.match(employeeCss,/\.employee-row-menu-panel/);assert.match(employeeCss,/@media\(max-width:760px\)/)});
 
