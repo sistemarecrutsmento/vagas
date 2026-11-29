@@ -61,7 +61,8 @@ test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próp
   assert.doesNotMatch(fingerSvg, /c0\s*2\.|c0\s*3\.|c0\s*4\./i, 'no long lower fingerprint scribbles');
   const recordsIcon = await desktop.locator('[data-view="records"]').evaluate(el => { const s = getComputedStyle(el, '::before'); return [s.maskImage, s.webkitMaskImage].map(x => decodeURIComponent(x)).join(' '); });
   assert.match(recordsIcon, /M3 19 C3 10\.5/);
-  assert.equal((recordsIcon.match(/<path /g) || []).length, 4);
+  assert.equal((recordsIcon.match(/<path /g) || []).length, 8, 'two browser mask properties each carry the same four ridges');
+  assert.equal((recordsIcon.match(/M3 19 C3 10\.5/g) || []).length, 2, 'standard and WebKit masks both use the top-half fingerprint');
   assert.doesNotMatch(recordsIcon, /c0%202\./i);
   await desktop.close(); await mobile.close();
 });
