@@ -135,6 +135,17 @@ test('legal draft review is Master-authenticated, individual, hash-pinned and no
  assert.match(script,/owner_reviewed|owner_approved_for_legal_review|changes_requested/);
 });
 
+test('contract party profiles are tenant-specific, versioned and do not claim authority verification',()=>{
+ assert.match(script,/function contractorProfilePanel\(item\)/);
+ assert.match(script,/function companyContractPartyProfilePanel\(company,item\)/);
+ assert.match(script,/apiGet\('\/api\/master\/contracts\/contractor-profile'\)/);
+ assert.match(script,/apiWrite\('\/api\/master\/contracts\/contractor-profile','PUT'/);
+ assert.match(script,/contract-party-profile/);
+ assert.match(script,/representative_email/);
+ assert.match(script,/pendentes de conferência documental/);
+ assert.match(script,/nothing will be sent|nada será enviado/i);
+});
+
 const companyPortalScript=fs.readFileSync('certus/operacao.js','utf8');
 test('Master support entry restores session before asynchronous persistence and skips employee refresh storage',()=>{
   assert.match(companyPortalScript,/certus_master_return/);
