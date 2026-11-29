@@ -157,7 +157,7 @@ test('monthly closure close/reopen confirmation uses fictional data, validates r
  const openPage=await mockPage({closed:false});
  assert.match(await openPage.locator('#records-closure-content').innerText(),/Em aberto/);
  assert.match(await openPage.locator('#records-closure-content').innerText(),/2 pendentes/);
- assert.equal(await openPage.evaluate(()=>window.anomalyPath),'/api/clock-anomalies?from=2026-11-01&to=2026-11-30','pending count is queried for full month, not current date filters');
+ const anomalyPath=await openPage.evaluate(()=>window.anomalyPath),anomalyParams=new URLSearchParams(anomalyPath.split('?')[1]);assert.equal(anomalyParams.get('from'),'2026-11-01','count starts at the competence boundary');assert.ok(anomalyParams.get('to')>='2026-11-01'&&anomalyParams.get('to')<='2026-11-30','count covers all elapsed days of the whole competence, not the display-filter range');
  await openPage.locator('[data-closure-action="close"]').click();
  assert.equal(await openPage.locator('#records-closure-dialog').evaluate(el=>el.open),true);
  assert.match(await openPage.locator('#records-closure-facts').innerText(),/Colaboradora Fictícia/);

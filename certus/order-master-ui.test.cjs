@@ -56,7 +56,7 @@ test('native monthly closure is bound to the individual report and retains audit
  assert.match(ui,/body:JSON\.stringify\(\{year:closureCurrent\.year,month:closureCurrent\.month,reason\}\)/);
  assert.match(ui,/name="reason" minlength="8" maxlength="2000" required/);
  assert.match(ui,/await load\('records'\)/);
- assert.ok(ui.includes('apiAllClockAnomalies(`/api/clock-anomalies?from=${monthFrom}&to=${monthTo}`)'));
+ assert.ok(ui.includes('apiAllClockAnomalies(`/api/clock-anomalies?from=${monthFrom}&to=${anomalyTo}`)'));
  assert.match(ui,/records-closure-audit-note/);
  assert.match(recordsCss,/\.records-closure-card/);
  assert.match(recordsCss,/\.records-closure-status\.closed/);
