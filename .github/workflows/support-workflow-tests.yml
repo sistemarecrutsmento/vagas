@@ -9,6 +9,7 @@ on:
       - 'certus/academy-content.js'
       - 'certus/service-worker.js'
       - 'certus/offline-clock.test.cjs'
+      - 'certus/management-menu-order.test.cjs'
       - 'certus/assets/academy/**'
       - 'certus/index.html'
       - 'certus/master.html'
@@ -29,6 +30,7 @@ on:
       - 'certus/academy-content.js'
       - 'certus/service-worker.js'
       - 'certus/offline-clock.test.cjs'
+      - 'certus/management-menu-order.test.cjs'
       - 'certus/assets/academy/**'
       - 'certus/index.html'
       - 'certus/master.html'
@@ -52,7 +54,7 @@ jobs:
       - run: npm install --no-save playwright@1.55.0
       - run: npx playwright install --with-deps chromium
       - run: mkdir -p artifacts
-      - run: node --test certus/support-workflow.test.js certus/support-reference.browser.test.cjs certus/login-motion-e2e.browser.test.cjs
+      - run: node --test certus/management-menu-order.test.cjs certus/support-workflow.test.js certus/support-reference.browser.test.cjs certus/login-motion-e2e.browser.test.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
