@@ -6,10 +6,10 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const root = __dirname;
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
-const styles = ['operacao.css', 'operacao-mobile.css', 'login-premium.css', 'login-support.css', 'management-visual-polish.css', 'management-adjustments-polish.css'];
+const styles = ['operacao.css', 'operacao-mobile.css', 'login-premium.css', 'login-support.css', 'management-visual-polish.css', 'management-adjustments-polish.css', 'management-employees-polish.css'];
 const markup = `<!doctype html><html lang="pt-BR"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body>
 <div class="layout management-layout"><aside class="side" id="company-sidebar"><div class="side-heading"><div class="brand"><img class="brand-logo" alt="Certus"></div><button class="close-menu" id="close-menu" aria-label="Fechar menu">×</button></div><div class="org"><small>EMPRESA</small><b>MaxClean soluções em limpeza e higiene Ltda</b></div><nav aria-label="Menu principal">
-<button data-view="dashboard">Visão geral</button><button data-view="employees">Funcionários</button><button data-view="records">Registros de ponto</button><button data-view="requests">Ajustes</button><button data-view="anomalies">Inconsistências diárias</button><button data-view="users">Acessos de funcionários</button><button data-view="bank">Banco de horas</button><button data-view="schedules">Jornadas</button><button data-view="calendar">Calendário e eventos</button><button data-view="branches">Filiais</button><button data-view="terminals">Terminais e dispositivos</button><button data-view="reports">Relatórios e exportações</button><button data-view="password">Segurança</button><button data-view="settings">Configurações</button><button data-view="subscription">Assinatura</button></nav><div class="side-bottom"><button class="logout">Sair da conta</button></div></aside><button class="nav-scrim" hidden aria-label="Fechar menu"></button>
+<button data-view="dashboard">Visão geral</button><button data-view="employees">Funcionários</button><button data-view="records">Registros de ponto</button><button data-view="requests">Ajustes</button><button data-view="anomalies">Inconsistências diárias</button><button data-view="bank">Banco de horas</button><button data-view="schedules">Jornadas</button><button data-view="calendar">Calendário e eventos</button><button data-view="branches">Filiais</button><button data-view="terminals">Terminais e dispositivos</button><button data-view="reports">Relatórios e exportações</button><button data-view="password">Segurança</button><button data-view="settings">Configurações</button><button data-view="subscription">Assinatura</button></nav><div class="side-bottom"><button class="logout">Sair da conta</button></div></aside><button class="nav-scrim" hidden aria-label="Fechar menu"></button>
 <main class="main"><header><button id="menu-toggle" class="menu-toggle" aria-label="Abrir menu" aria-expanded="false"><span></span><span></span><span></span></button><div class="page-heading"><small id="crumb">MaxClean soluções em limpeza e higiene Ltda</small><h1>Visão geral</h1></div><div class="header-account-actions"><button class="header-notification-button" aria-label="Notificações"><svg class="dashboard-inline-icon" viewBox="0 0 24 24"><path d="M12 4v16"/></svg></button><button class="support-session-return">Voltar ao Master</button><details class="header-account-menu"><summary><span id="identity">Suporte Certus · Administrador titular</span><span class="header-account-avatar">SC</span><span class="header-account-chevron">⌄</span></summary></details></div></header><section id="content"><h2>Conteúdo do portal</h2></section></main></div></body></html>`;
 async function makePage(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
@@ -25,7 +25,7 @@ test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próp
   const desktopSide = await desktop.locator('.side').evaluate(el => getComputedStyle(el).backgroundImage);
   assert.match(desktopHeader, /radial-gradient/);
   assert.match(desktopSide, /linear-gradient/);
-  for (const view of ['dashboard','employees','records','requests','anomalies','users','bank','schedules','calendar','branches','terminals','reports','password','settings','subscription']) {
+  for (const view of ['dashboard','employees','records','requests','anomalies','bank','schedules','calendar','branches','terminals','reports','password','settings','subscription']) {
     const icon = await desktop.locator(`.side nav button[data-view="${view}"]`).evaluate(el => getComputedStyle(el, '::before').maskImage);
     assert.match(icon, /data:image\/svg\+xml/, `missing vector for ${view}`);
   }
@@ -54,7 +54,7 @@ test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próp
   const sw = read('service-worker.js');
   assert.match(index, /management-visual-polish\.css\?v=20261129-pro-header-icons-v1/);
   assert.match(sw, /management-visual-polish\.css\?v=20261129-pro-header-icons-v1/);
-  assert.match(sw, /certus-static-v116-management-adjustments-polish-20261129/);
+  assert.match(sw, /certus-static-v117-management-employees-polish-20261129/);
   const app = read('operacao.js');
   assert.match(app, /finger:'<path d="M3 19 C3 10\.5 7 4 12 4 C17 4 21 10\.5 21 19"\/><path d="M5\.5 19 C5\.5 12 8\.2 7 12 7 C15\.8 7 18\.5 12 18\.5 19"/);
   const fingerSvg = read('login-fingerprint.svg');
@@ -67,7 +67,7 @@ test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próp
   assert.doesNotMatch(recordsIcon, /c0%202\./i);
   assert.match(index, /management-adjustments-polish\.css\?v=20261129-pro-adjustments-v1/);
   assert.match(sw, /management-adjustments-polish\.css\?v=20261129-pro-adjustments-v1/);
-  assert.match(sw, /certus-static-v116-management-adjustments-polish-20261129/);
+  assert.match(sw, /certus-static-v117-management-employees-polish-20261129/);
   assert.match(app, /requestCounts=d\.items\.reduce/);
   assert.match(app, /request-summary-grid/);
   assert.ok(app.includes("request-status ${{approved:'approved'"), 'status values are rendered as explicit visual chips');
@@ -85,4 +85,32 @@ test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próp
   assert.equal(await adjustmentPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'mobile page does not expand the viewport');
   await adjustmentPage.close();
   await desktop.close(); await mobile.close();
+});
+
+function employeeDirectoryFixture(){return `<section class="employee-page-intro"><div class="employee-intro-icon">♙</div><div class="employee-intro-copy"><span class="employee-eyebrow">GESTÃO DE PESSOAS</span><h2>Funcionários</h2><p>Gerencie os colaboradores, seus vínculos e os acessos ao portal.</p></div><div class="employee-intro-actions"><button class="secondary employee-access-link">Acessos e senhas</button><button class="primary">＋ Cadastrar funcionário</button></div></section><section class="employee-summary-grid">${['total','active','inactive','portal'].map(x=>`<article class="employee-summary-card ${x}"><span class="employee-summary-icon">✓</span><span><small>${x}</small><strong>120</strong></span></article>`).join('')}</section><div class="filter-row employee-filters"><input id="employee-search" type="search" placeholder="Buscar nome, matrícula ou cargo"><select><option>Todas as filiais</option></select><select><option>Todos os departamentos</option></select><select><option>Todos os status</option></select></div><div class="table-wrap"><table><thead><tr>${Array.from({length:9},(_,i)=>`<th>Coluna ${i+1}</th>`).join('')}</tr></thead><tbody><tr><td>00001</td><td>Nome do funcionário</td><td>Assistente</td><td>Filial</td><td>Operacional</td><td>6×1</td><td><span class="employee-status-chip active">Ativo</span></td><td><span class="employee-portal-chip available">Ativo</span></td><td><button class="small">Editar</button></td></tr></tbody></table></div>`;}
+test('Funcionários integram acessos/senhas e mantêm o painel responsivo',async t=>{
+ const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
+ const source=read('operacao.js'),index=read('index.html'),sw=read('service-worker.js');
+ assert.match(source,/employeeCounts=\{active:allEmployees\.filter/);
+ assert.match(source,/data-view="users">Acessos e senhas/);
+ assert.match(source,/if\(v==='users'\)\{if\(!\['company_admin','hr'\]\.includes\(user\.role\)\)/);
+ assert.match(source,/data-reset-password/);assert.match(source,/data-edit-access/);assert.match(source,/data-link-employee/);
+ assert.doesNotMatch(source,/\['dashboard','employees','records','requests','anomalies','bank'/,'Acessos não deve permanecer no menu lateral');
+ assert.match(index,/management-employees-polish\.css\?v=20261129-pro-employees-v1/);
+ assert.match(sw,/management-employees-polish\.css\?v=20261129-pro-employees-v1/);
+ assert.match(sw,/certus-static-v117-management-employees-polish-20261129/);
+ const p=await makePage(browser,1365,900);await p.locator('#content').evaluate((el,html)=>{el.innerHTML=html;},employeeDirectoryFixture());
+ assert.equal(await p.locator('.employee-summary-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),4);
+ assert.match(await p.locator('.table-wrap th').first().evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient/);
+ assert.match(await p.locator('.employee-status-chip.active').evaluate(el=>getComputedStyle(el).backgroundColor),/rgb/);
+ await p.setViewportSize({width:430,height:900});
+ assert.equal(await p.locator('.employee-summary-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);
+ assert.equal(await p.locator('.employee-filters').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),1);
+ assert.equal(await p.locator('.table-wrap').evaluate(el=>el.scrollWidth>el.clientWidth),true);
+ assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'the page itself must not grow wider than the mobile viewport');
+ await p.close();
+ const narrow=await makePage(browser,375,812);await narrow.locator('#content').evaluate((el,html)=>{el.innerHTML=html;},employeeDirectoryFixture());
+ assert.equal(await narrow.locator('.employee-summary-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),1);
+ assert.equal(await narrow.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await narrow.close();
 });
