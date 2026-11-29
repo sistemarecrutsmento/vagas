@@ -26,7 +26,7 @@ test('desktop e mobile usam a mesma navegação lateral renderizada', () => {
 
 test('PWA atualiza o cache para a versão nova do menu', () => {
   assert.match(index, /operacao\.js\?v=maxclean-partial-calculation-20261127/);
-  assert.match(serviceWorker, /VERSION='certus-static-v106-navigation-read-cache-20261129'/);
+  assert.match(serviceWorker, /VERSION='certus-static-v107-management-dashboard-20261129'/);
   assert.match(serviceWorker, /\.\/operacao\.js\?v=maxclean-partial-calculation-20261127/);
 });
 
@@ -40,14 +40,37 @@ test('navigation caches only safe reference lists briefly in memory and ignores 
  assert.match(source,/renderSequence!==viewRenderSequence/);
  assert.doesNotMatch(source,/localStorage\.setItem\([^)]*navigationReadCache|sessionStorage\.setItem\([^)]*navigationReadCache/);
  assert.match(index,/navigation-read-cache=20261129-v1/);
- assert.match(serviceWorker,/certus-static-v106-navigation-read-cache-20261129/);
+ assert.match(serviceWorker,/certus-static-v107-management-dashboard-20261129/);
  assert.match(serviceWorker,/navigation-read-cache=20261129-v1/);
 });
 
+test('management dashboard uses a compact global date/org filter and reads official API sections independently',()=>{
+ const start=source.indexOf("if(v==='dashboard'){"),end=source.indexOf("if(v==='employees')",start),dashboard=source.slice(start,end);
+ assert.match(dashboard,/renderDashboardShell\(\)/);assert.doesNotMatch(dashboard,/apiAllEmployees\(\)|apiAllPages\('\/api\/clock-events'/);
+ assert.match(source,/id=\"dashboard-global-filters\"/);assert.match(source,/name=\"from\" type=\"date\"/);assert.match(source,/name=\"to\" type=\"date\"/);assert.match(source,/name=\"branch_id\"/);assert.match(source,/name=\"department_id\"/);
+ assert.match(source,/api\(dashboardQuery\('summary'\)\)/);assert.match(source,/api\(dashboardQuery\('attendance'\)\)/);assert.match(source,/epoch!==dashboardRenderEpoch/);
+ assert.match(source,/NAVIGATION_READ_CACHE_PATHS/);assert.match(index,/dashboard-360=20261129-v1/);assert.match(serviceWorker,/dashboard-360=20261129-v1/);
+});
+test('dashboard renders only API values, reports unsupported historical roster context, and has real module shortcuts',()=>{
+ assert.match(source,/historical_roster_status!=='current'/);assert.match(source,/unavailable_historical_population/);assert.match(source,/Sem dados para apuração/);
+ assert.match(source,/official-export-form/);assert.match(source,/dashboardQuickAction/);assert.match(source,/data-dashboard-action/);assert.match(source,/dashboardNavigate\('reports'\)/);
+ assert.match(styles,/--certus-wine:#4d0620/);assert.match(styles,/--certus-bordeaux:#850b35/);assert.match(styles,/grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);assert.match(styles,/@media\(max-width:760px\)/);
+ assert.match(source,/header-account-popover/);assert.match(source,/account-signout/);assert.match(source,/master-return/);
+});
+
+test('dashboard preserves exact date, branch and department context when opening native detail modules',()=>{
+ assert.match(source,/dashboardFilterState=dashboardFreshDefaults\(\)/);
+ assert.match(source,/dash_from:state\.from,dash_to:state\.to/);
+ assert.match(source,/dashboardContext\?\.from/);
+ assert.match(source,/recordsContextFrom/);
+ assert.match(source,/records-open-context-report/);
+ assert.match(source,/reportForm\.requestSubmit\(\)/);
+ assert.match(source,/employeeById\.get\(x\.employee_id\)\?\.department_id/);
+});
 test('employee directory uses server-side search, filters, accurate totals, paging and refreshed assets',()=>{
  const start=source.indexOf("if(v==='employees'){"),end=source.indexOf("if(v==='branches'",start),directory=source.slice(start,end);
  assert.match(directory,/api\(`\/api\/employees\?\$\{new URLSearchParams/);assert.match(directory,/total_count/);assert.match(directory,/employeePageOffset/);assert.match(directory,/employeeBranch/);assert.match(directory,/employeeDepartment/);assert.match(directory,/employeeStatus/);assert.match(directory,/d\.next_offset/);
- assert.match(source,/employeePageOffset=Math\.max/);assert.match(source,/employeePageOffset=0;load\('employees'\)/);assert.match(index,/employee-directory-filters=20261128-v1/);assert.match(serviceWorker,/employee-directory-filters=20261128-v1/);assert.match(serviceWorker,/certus-static-v106-navigation-read-cache-20261129/);
+ assert.match(source,/employeePageOffset=Math\.max/);assert.match(source,/employeePageOffset=0;load\('employees'\)/);assert.match(index,/employee-directory-filters=20261128-v1/);assert.match(serviceWorker,/employee-directory-filters=20261128-v1/);assert.match(serviceWorker,/certus-static-v107-management-dashboard-20261129/);
 });
 
 test('history views follow all pages and date filters use the company timezone',()=>{
@@ -87,14 +110,14 @@ test('bank cycle consumers load all server pages rather than silently stopping a
  assert.match(source,/\[data,agreements,employees,cycles,alerts,policy,automation\]=await Promise\.all\(/);
 });
 
-test('dashboard exposes month, year, branch and department filters specifically for absence indicator',()=>{
+test('management Overview uses the global date, branch and department filters',()=>{
  const start=source.indexOf("if(v==='dashboard'){"),end=source.indexOf("if(v==='employees')",start),dashboard=source.slice(start,end);
- assert.match(dashboard,/id=\"dashboard-overview-filter\"/);
- assert.match(dashboard,/name=\"month\"/);assert.match(dashboard,/name=\"year\"/);
- assert.match(dashboard,/name=\"branch_id\"/);assert.match(dashboard,/name=\"department_id\"/);
- assert.match(dashboard,/overviewParams=new URLSearchParams/);
- assert.match(dashboard,/os demais cartões mantêm o escopo geral autorizado/);
- assert.match(source,/dashboard-overview-filter.*addEventListener\('submit'/);
+ assert.match(dashboard,/renderDashboardShell\(\)/);assert.match(source,/id="dashboard-global-filters"/);
+ assert.match(source,/name="from" type="date"/);assert.match(source,/name="to" type="date"/);
+ assert.match(source,/name="branch_id"/);assert.match(source,/name="department_id"/);
+ assert.match(source,/dashboardFreshDefaults\(\)/);assert.match(source,/A data final não pode ser posterior a hoje/);
+ assert.match(source,/api\(dashboardQuery\('summary'\)\)/);assert.match(source,/api\(dashboardQuery\('attendance'\)\)/);
+ assert.match(source,/dashboardRenderEpoch/);assert.match(styles,/dashboard-global-filters/);
 });
 
 test('records employee directory consumes every page while retaining its selected branch',()=>{
@@ -125,7 +148,7 @@ test('notification center is a view of real scoped events with persistent prefer
 test('pending offline mark review loads every authorized API page',()=>{
  assert.match(source,/apiAllPages\('\/api\/offline\/clock-events\/pending',500\)/);
  assert.match(index,/offline-review-pagination=20261128-v1/);
- assert.match(serviceWorker,/offline-review-pagination=20261128-v1/);assert.match(serviceWorker,/certus-static-v106-navigation-read-cache-20261129/);
+ assert.match(serviceWorker,/offline-review-pagination=20261128-v1/);assert.match(serviceWorker,/certus-static-v107-management-dashboard-20261129/);
 });
 
 test('adjustment requests retain all-page loading and support local-date range filtering in company timezone',()=>{
@@ -137,7 +160,7 @@ test('adjustment requests retain all-page loading and support local-date range f
  assert.match(source,/\$\('#requests-date-from'\)\?\.addEventListener\('change'/);assert.match(source,/\$\('#requests-date-to'\)\?\.addEventListener\('change'/);
  assert.match(index,/request-period-filter=20261128-v1/);
  assert.match(serviceWorker,/request-period-filter=20261128-v1/);
- assert.match(serviceWorker,/certus-static-v106-navigation-read-cache-20261129/);
+ assert.match(serviceWorker,/certus-static-v107-management-dashboard-20261129/);
 });
 
 test('pending schedule reviews and employee schedule history load every bounded API page',()=>{
@@ -145,22 +168,24 @@ test('pending schedule reviews and employee schedule history load every bounded 
  assert.match(source,/apiAllPages\('\/api\/schedule-assignments\/pending',500\)/);
  assert.match(index,/schedule-history-pagination=20261128-v1/);
  assert.match(serviceWorker,/schedule-history-pagination=20261128-v1/);
- assert.match(serviceWorker,/certus-static-v106-navigation-read-cache-20261129/);
+ assert.match(serviceWorker,/certus-static-v107-management-dashboard-20261129/);
 });
 
 test('calendar view consumes all bounded event pages for the existing date range',()=>{
  assert.match(source,/apiAllPages\(`\/api\/management\/calendar-events\?from=\$\{from\}&to=\$\{to\}`,500\)/);
 });
 
-test('dashboard keeps successful cards visible when independent sources fail and labels missing data instead of zero',()=>{
- const start=source.indexOf("if(v==='dashboard'){"),end=source.indexOf("if(v==='employees')",start),dashboard=source.slice(start,end);
- assert.match(dashboard,/Promise\.allSettled/);assert.match(dashboard,/Algumas informações não foram carregadas/);assert.match(dashboard,/Indisponível/);assert.match(dashboard,/absenceOk=overviewOk&&!!absence/);assert.match(dashboard,/absenceBreakdownOk=absenceOk/);assert.match(dashboard,/Detalhamento de horas indisponível/);assert.match(dashboard,/Os cartões afetados mostram/);
+test('dashboard summary and attendance fail independently and discard stale results',()=>{
+ assert.match(source,/summaryPromise=api\(dashboardQuery\('summary'\)\)/);assert.match(source,/attendancePromise=api\(dashboardQuery\('attendance'\)\)/);
+ assert.match(source,/summaryPromise\.then/);assert.match(source,/attendancePromise\.then/);assert.match(source,/epoch!==dashboardRenderEpoch/);
+ assert.match(source,/setDashboardError\('dashboard-metrics'/);assert.match(source,/setDashboardError\('dashboard-absence'/);
+ assert.match(source,/Indisponível/);assert.match(source,/Sem dados para apuração/);
 });
-test('absence dashboard shortcut preserves month, year and branch through the records directory and employee detail',()=>{
- assert.match(source,/dashboard-open-absence-records.*recordsBranch=form\?\.elements\.branch_id\.value/);assert.match(source,/recordsDepartment=form\?\.elements\.department_id\.value/);
- assert.match(source,/new URLSearchParams\(\{month:String\(recordsMonth\),year:String\(recordsYear\),\.\.\.\(recordsBranch\?\{branch_id:recordsBranch\}:\{\}\),\.\.\.\(recordsDepartment\?\{department_id:recordsDepartment\}:\{\}\)\}\)/);
+test('dashboard preserves the exact date and organization context through records and native reports',()=>{
+ assert.match(source,/dash_from:state\.from,dash_to:state\.to/);assert.match(source,/recordsContextFrom=state\.from/);assert.match(source,/recordsContextTo=state\.to/);
+ assert.match(source,/records-open-context-report/);assert.match(source,/reportForm\.requestSubmit\(\)/);
+ assert.match(source,/recordsContextFrom\?\{from:recordsContextFrom\}:\{\}/);assert.match(source,/employeeById\.get\(x\.employee_id\)\?\.department_id/);
  assert.match(source,/recordsParams\.get\('branch_id'\)/);assert.match(source,/recordsParams\.get\('department_id'\)/);assert.match(source,/records-department-filter/);
- assert.match(source,/data-records-employee.*employee_id:recordsEmployeeId,month:String\(recordsMonth\),year:String\(recordsYear\),\.\.\.\(recordsBranch/);
 });
 
 test('employee directory search resets the server page and preserves filter state across rerenders',()=>{
