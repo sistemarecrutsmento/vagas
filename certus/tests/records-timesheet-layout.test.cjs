@@ -109,8 +109,8 @@ test('management and employee report UI contains no generic Conferir batidas lab
 
 test('PWA refreshes the management script for the corrected MaxClean report',()=>{
  assert.match(sw,/certus-static-v113-management-maintenance-20261129/);
- assert.match(sw,/operacao-schedules-v1\.js\?v=schedules-module-20261129/);
- assert.match(html,/operacao-schedules-v1\.js\?v=schedules-module-20261129/);
+ assert.match(sw,/operacao-schedules-v2\.js\?v=schedules-module-20261129/);
+ assert.match(html,/operacao-schedules-v2\.js\?v=schedules-module-20261129/);
 });
 
 test('timesheet classifies daily result by signed balance, so early departure and overtime cannot coexist',()=>{

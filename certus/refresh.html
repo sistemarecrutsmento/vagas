@@ -35,7 +35,7 @@
           await Promise.all(keys.filter(key=>key.startsWith('certus-static-')).map(key=>caches.delete(key)));
         }
         status.textContent='Arquivos atualizados. Abrindo o portal…';
-        setTimeout(()=>location.replace('./index.html?cache-refresh=20261129-v127'),350);
+        setTimeout(()=>location.replace('./index.html?cache-refresh=20261129-v128'),350);
       }catch(error){
         status.textContent='A atualização automática não foi concluída. Toque em “Abrir o portal” e recarregue a página.';
       }
