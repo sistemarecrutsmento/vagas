@@ -9,12 +9,13 @@ const css=fs.readFileSync(path.join(__dirname,'operacao.css'),'utf8');
 const index=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');
 const serviceWorker=fs.readFileSync(path.join(__dirname,'service-worker.js'),'utf8');
 const employeeCss=fs.readFileSync(path.join(__dirname,'management-employees-polish.css'),'utf8');
+const recordsCss=fs.readFileSync(path.join(__dirname,'records-reform.css'),'utf8');
 
 test('former Order Master features now live in the authenticated native Certus modules',()=>{
  for(const feature of [
   'schedule-assignment-form','schedule-assignment-history','schedule-pending-list','native-cycle-preview',
   'native-calendar-form','native-calendar-history','labor-overrides-form',
-  'native-timesheet-closure-form','official-monthly-export-form','bank-automation-form'
+  'records-closure-card','records-closure-confirm-form','official-monthly-export-form','bank-automation-form'
  ])assert.ok(ui.includes(feature),`native module missing ${feature}`);
  for(const route of [
   '/api/employees/${encodeURIComponent(employee)}/schedule-assignments','/api/schedule-assignments/pending',
@@ -50,10 +51,16 @@ test('12x36 preview remains read-only and delegates the cycle projection to the 
  assert.match(ui,/Nenhuma jornada ou marcação é alterada pela prévia/);
 });
 
-test('native closure and exports retain audit reasons and official API routes',()=>{
- assert.match(ui,/employee-timesheet\/\$\{encodeURIComponent\(employee\)\}\/\$\{action\}/);
- assert.match(ui,/body=\{year:Number\(closureForm\.elements\.year\.value\),month:Number\(closureForm\.elements\.month\.value\),reason\}/);
- assert.match(ui,/method:'POST',body:JSON\.stringify\(body\)/);
+test('native monthly closure is bound to the individual report and retains audited existing endpoints',()=>{
+ assert.ok(ui.includes('api(`/api/management/employee-timesheet/${encodeURIComponent(closureCurrent.employee)}/${action}`'));
+ assert.match(ui,/body:JSON\.stringify\(\{year:closureCurrent\.year,month:closureCurrent\.month,reason\}\)/);
+ assert.match(ui,/name="reason" minlength="8" maxlength="2000" required/);
+ assert.match(ui,/await load\('records'\)/);
+ assert.ok(ui.includes('apiAllClockAnomalies(`/api/clock-anomalies?from=${monthFrom}&to=${monthTo}`)'));
+ assert.match(ui,/records-closure-audit-note/);
+ assert.match(recordsCss,/\.records-closure-card/);
+ assert.match(recordsCss,/\.records-closure-status\.closed/);
+ assert.match(recordsCss,/\.records-closure-dialog/);
  assert.match(ui,/monthly-timesheets\.xlsx/);
  assert.match(ui,/monthly-payroll\.csv/);
 });
