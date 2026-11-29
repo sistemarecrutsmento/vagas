@@ -133,7 +133,7 @@ test('monthly closure is removed from the employee picker and tied to the open i
  assert.match(records,/records-sidebar-stack/);assert.match(records,/records-closure-dialog/);assert.match(ui,/viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10"/);assert.match(recordsCss,/--records-wine:#7b0636/);assert.match(recordsCss,/--records-ink:#191316/);assert.match(recordsCss,/--records-graphite:#343137/);assert.match(recordsCss,/--records-ice:#f6f5f6/);
  assert.match(records,/name=\"reason\" minlength=\"8\" maxlength=\"2000\" required/);
  assert.ok(ui.includes('api(`/api/management/employee-timesheet/${encodeURIComponent(employee)}/closure?year=${year}&month=${month}`)'));
- assert.ok(ui.includes('apiAllClockAnomalies(`/api/clock-anomalies?from=${monthFrom}&to=${monthTo}`)'));
+ assert.ok(ui.includes('apiAllClockAnomalies(`/api/clock-anomalies?from=${monthFrom}&to=${anomalyTo}`)'));assert.match(ui,/anomalyTo=monthFrom>todayLocal\?null:monthTo>todayLocal\?todayLocal:monthTo/);
  assert.match(ui,/monthTo=new Date\(Date\.UTC\(year,month,0\)\)\.toISOString\(\)\.slice\(0,10\)/);
  assert.ok(ui.includes("/${action}`,{method:'POST',body:JSON.stringify({year:closureCurrent.year,month:closureCurrent.month,reason})}"));
  assert.match(ui,/await load\('records'\)/);
