@@ -130,7 +130,7 @@ test('monthly closure is removed from the employee picker and tied to the open i
  const picker=records.slice(records.indexOf("if(!employeeId){"),records.indexOf("recordsEmployeeId=employeeId;"));
  assert.doesNotMatch(picker,/Fechamento mensal do espelho|native-timesheet-closure-form|native-closure-employee/);
  assert.match(records,/records-closure-card/);assert.match(records,/data-employee=\"\$\{esc\(employeeId\)\}\" data-year=\"\$\{year\}\" data-month=\"\$\{month\}\"/);
- assert.match(records,/records-sidebar-stack/);assert.match(records,/records-closure-dialog/);
+ assert.match(records,/records-sidebar-stack/);assert.match(records,/records-closure-dialog/);assert.match(ui,/viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10"/);assert.match(recordsCss,/--records-wine:#7b0636/);assert.match(recordsCss,/--records-ink:#191316/);assert.match(recordsCss,/--records-graphite:#343137/);assert.match(recordsCss,/--records-ice:#f6f5f6/);
  assert.match(records,/name=\"reason\" minlength=\"8\" maxlength=\"2000\" required/);
  assert.ok(ui.includes('api(`/api/management/employee-timesheet/${encodeURIComponent(employee)}/closure?year=${year}&month=${month}`)'));
  assert.ok(ui.includes('apiAllClockAnomalies(`/api/clock-anomalies?from=${monthFrom}&to=${monthTo}`)'));
@@ -142,5 +142,5 @@ test('monthly closure is removed from the employee picker and tied to the open i
  assert.match(recordsCss,/records-balance-value\.positive/);assert.match(recordsCss,/records-balance-value\.negative/);assert.match(recordsCss,/records-balance-value\.zero/);
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-layout\{grid-template-columns:minmax\(0,1fr\)/);
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-calendar\{min-width:830px\}/);
- assert.match(html,/records-reform\.css\?v=records-reform-20261129-v1/);assert.match(sw,/records-reform\.css\?v=records-reform-20261129-v1/);assert.match(sw,/certus-static-v119-records-reform-20261129/);
+ assert.match(html,/records-reform\.css\?v=records-reform-20261129-v1/);assert.match(sw,/records-reform\.css\?v=records-reform-20261129-v1/);assert.match(sw,/certus-static-v120-records-reform-20261129/);
 });
