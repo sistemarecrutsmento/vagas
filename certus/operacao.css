@@ -440,3 +440,5 @@ body:has(.certus-dashboard){background:var(--certus-dashboard-bg);color:var(--ce
 .layout.management-layout>.main>header .header-account-menu #identity{display:block!important;width:auto!important;max-width:210px!important;flex:none!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;color:#fff!important;overflow:visible!important;text-align:left!important}
 .layout.management-layout>.main>header .dashboard-inline-icon{display:block!important;width:23px!important;height:23px!important;max-width:100%!important;flex:none!important}
 @media(max-width:760px){.layout.management-layout>.main>header .header-account-menu #identity{max-width:110px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}}
+
+.layout.management-layout>.side{transition:none!important}
