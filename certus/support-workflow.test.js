@@ -32,7 +32,10 @@ test('Master support inbox offers public response, private note and audited upda
   assert.match(masterHtml, /Respostas públicas ficam disponíveis no portal da empresa/);
 });
 test('company support shortcut is removed from primary navigation and placed in sidebar footer', () => {
-  assert.match(company, /\['dashboard','employees','records','requests','anomalies','users'/);
+  const managementNav=company.match(/\(user\.role==='employee'\?Object\.entries\(views\):\[(.*?)\]\.map\(k=>\[k,views\[k\]\]\)\)/s);
+  assert.ok(managementNav);
+  assert.doesNotMatch(managementNav[1], /'users'/, 'employee access management should be nested under the Employees module, not the sidebar');
+  assert.match(company, /data-view=\"users\">Acessos e senhas/);
   assert.doesNotMatch(company, /\['dashboard','support','employees'/);
   assert.match(company, /data-view=\"support\" class=\"side-help\"/);
   assert.match(company, /<strong>Ajuda<\/strong><span>Abertura de chamados<\/span>/);
