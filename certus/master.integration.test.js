@@ -143,6 +143,8 @@ test('contract party profiles are tenant-specific, versioned and do not claim au
  assert.match(script,/contract-party-profile/);
  assert.match(script,/representative_email/);
  assert.match(script,/pendentes de conferência documental/);
+ assert.match(script,/partyProfile\.item\|\|partyProfile\.suggested/);
+ assert.match(script,/Campos sugeridos a partir do cadastro existente/);
  assert.match(script,/nothing will be sent|nada será enviado/i);
 });
 
