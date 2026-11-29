@@ -110,14 +110,14 @@ test('bank cycle consumers load all server pages rather than silently stopping a
  assert.match(source,/\[data,agreements,employees,cycles,alerts,policy,automation\]=await Promise\.all\(/);
 });
 
-test('dashboard exposes month, year, branch and department filters specifically for absence indicator',()=>{
+test('management Overview uses the global date, branch and department filters',()=>{
  const start=source.indexOf("if(v==='dashboard'){"),end=source.indexOf("if(v==='employees')",start),dashboard=source.slice(start,end);
- assert.match(dashboard,/id=\"dashboard-overview-filter\"/);
- assert.match(dashboard,/name=\"month\"/);assert.match(dashboard,/name=\"year\"/);
- assert.match(dashboard,/name=\"branch_id\"/);assert.match(dashboard,/name=\"department_id\"/);
- assert.match(dashboard,/overviewParams=new URLSearchParams/);
- assert.match(dashboard,/os demais cartões mantêm o escopo geral autorizado/);
- assert.match(source,/dashboard-overview-filter.*addEventListener\('submit'/);
+ assert.match(dashboard,/renderDashboardShell\(\)/);assert.match(source,/id="dashboard-global-filters"/);
+ assert.match(source,/name="from" type="date"/);assert.match(source,/name="to" type="date"/);
+ assert.match(source,/name="branch_id"/);assert.match(source,/name="department_id"/);
+ assert.match(source,/dashboardFreshDefaults\(\)/);assert.match(source,/A data final não pode ser posterior a hoje/);
+ assert.match(source,/api\(dashboardQuery\('summary'\)\)/);assert.match(source,/api\(dashboardQuery\('attendance'\)\)/);
+ assert.match(source,/dashboardRenderEpoch/);assert.match(styles,/dashboard-global-filters/);
 });
 
 test('records employee directory consumes every page while retaining its selected branch',()=>{
@@ -175,15 +175,17 @@ test('calendar view consumes all bounded event pages for the existing date range
  assert.match(source,/apiAllPages\(`\/api\/management\/calendar-events\?from=\$\{from\}&to=\$\{to\}`,500\)/);
 });
 
-test('dashboard keeps successful cards visible when independent sources fail and labels missing data instead of zero',()=>{
- const start=source.indexOf("if(v==='dashboard'){"),end=source.indexOf("if(v==='employees')",start),dashboard=source.slice(start,end);
- assert.match(dashboard,/Promise\.allSettled/);assert.match(dashboard,/Algumas informações não foram carregadas/);assert.match(dashboard,/Indisponível/);assert.match(dashboard,/absenceOk=overviewOk&&!!absence/);assert.match(dashboard,/absenceBreakdownOk=absenceOk/);assert.match(dashboard,/Detalhamento de horas indisponível/);assert.match(dashboard,/Os cartões afetados mostram/);
+test('dashboard summary and attendance fail independently and discard stale results',()=>{
+ assert.match(source,/summaryPromise=api\(dashboardQuery\('summary'\)\)/);assert.match(source,/attendancePromise=api\(dashboardQuery\('attendance'\)\)/);
+ assert.match(source,/summaryPromise\.then/);assert.match(source,/attendancePromise\.then/);assert.match(source,/epoch!==dashboardRenderEpoch/);
+ assert.match(source,/setDashboardError\('dashboard-metrics'/);assert.match(source,/setDashboardError\('dashboard-absence'/);
+ assert.match(source,/Indisponível/);assert.match(source,/Sem dados para apuração/);
 });
-test('absence dashboard shortcut preserves month, year and branch through the records directory and employee detail',()=>{
- assert.match(source,/dashboard-open-absence-records.*recordsBranch=form\?\.elements\.branch_id\.value/);assert.match(source,/recordsDepartment=form\?\.elements\.department_id\.value/);
- assert.match(source,/new URLSearchParams\(\{month:String\(recordsMonth\),year:String\(recordsYear\),\.\.\.\(recordsBranch\?\{branch_id:recordsBranch\}:\{\}\),\.\.\.\(recordsDepartment\?\{department_id:recordsDepartment\}:\{\}\)\}\)/);
+test('dashboard preserves the exact date and organization context through records and native reports',()=>{
+ assert.match(source,/dash_from:state\.from,dash_to:state\.to/);assert.match(source,/recordsContextFrom=state\.from/);assert.match(source,/recordsContextTo=state\.to/);
+ assert.match(source,/records-open-context-report/);assert.match(source,/reportForm\.requestSubmit\(\)/);
+ assert.match(source,/recordsContextFrom\?\{from:recordsContextFrom\}:\{\}/);assert.match(source,/employeeById\.get\(x\.employee_id\)\?\.department_id/);
  assert.match(source,/recordsParams\.get\('branch_id'\)/);assert.match(source,/recordsParams\.get\('department_id'\)/);assert.match(source,/records-department-filter/);
- assert.match(source,/data-records-employee.*employee_id:recordsEmployeeId,month:String\(recordsMonth\),year:String\(recordsYear\),\.\.\.\(recordsBranch/);
 });
 
 test('employee directory search resets the server page and preserves filter state across rerenders',()=>{
