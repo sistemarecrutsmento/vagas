@@ -50,7 +50,7 @@ test('former Order Master features now live in the authenticated native Certus m
 
 test('internal 12x36 projection is not rendered in the customer-facing Journeys view',()=>{
  assert.doesNotMatch(scheduleView,/Prévia de escala 12×36|native-cycle-preview|cycle-preview/);
- assert.match(scheduleView,/12h de trabalho · 36h de descanso/);
+ assert.match(scheduleView,/12h de plantão · 36h de descanso/);
 });
 
 test('native monthly closure is bound to the individual report and retains audited existing endpoints',()=>{
