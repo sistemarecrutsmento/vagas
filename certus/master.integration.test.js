@@ -123,6 +123,18 @@ test('Master access view uses published company-admin reset routes, not missing 
  assert.match(script,/apiGet\('\/api\/master\/companies\/'.*\/accounts/);
 });
 
+test('legal draft review is Master-authenticated, individual, hash-pinned and non-activating',()=>{
+ assert.match(script,/function legalDocumentReviewPanel\(items\)/);
+ assert.match(script,/apiGet\('\/api\/master\/legal-document-reviews'\)/);
+ assert.match(script,/apiWrite\('\/api\/master\/legal-document-reviews\/'.*,'POST'/);
+ assert.match(script,/data-key=\"\$\{esc\(d\.key\)\}\"/);
+ assert.match(script,/data-sha256=\"\$\{esc\(d\.sha256\)\}\"/);
+ assert.match(script,/Revisado pelo proprietário/);
+ assert.match(script,/Encaminhar para revisão jurídica/);
+ assert.match(script,/não torna documento vigente nem envia contrato/);
+ assert.match(script,/owner_reviewed|owner_approved_for_legal_review|changes_requested/);
+});
+
 const companyPortalScript=fs.readFileSync('certus/operacao.js','utf8');
 test('Master support entry restores session before asynchronous persistence and skips employee refresh storage',()=>{
   assert.match(companyPortalScript,/certus_master_return/);
