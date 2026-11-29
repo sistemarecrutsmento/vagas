@@ -91,17 +91,17 @@ function employeeDirectoryFixture(){return `<section class="employee-page-intro"
 test('Funcionários integram acessos/senhas e mantêm o painel responsivo',async t=>{
  const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
  const source=read('operacao.js'),index=read('index.html'),sw=read('service-worker.js');
- assert.match(source,/employeeCounts=\{active:allEmployees\.filter/);
+ assert.match(source,/employeeCounts=\{total:Number\(allEmployeeData\.total_count\|\|allEmployees\.length\),active:allEmployees\.filter/);
  assert.match(source,/data-view="users">Acessos e senhas/);
  assert.match(source,/if\(v==='users'\)\{if\(!\['company_admin','hr'\]\.includes\(user\.role\)\)/);
  assert.match(source,/data-reset-password/);assert.match(source,/data-edit-access/);assert.match(source,/data-link-employee/);
  const managementNav=source.match(/\(user\.role==='employee'\?Object\.entries\(views\):\[(.*?)\]\.map\(k=>\[k,views\[k\]\]\)\)/s);assert.ok(managementNav);assert.doesNotMatch(managementNav[1],/'users'/,'Acessos não deve permanecer no menu lateral');
- assert.match(index,/management-employees-polish\.css\?v=20261129-pro-employees-v1/);
- assert.match(sw,/management-employees-polish\.css\?v=20261129-pro-employees-v1/);
+ assert.match(index,/management-employees-polish\.css\?v=20261129-pro-employees-v2/);
+ assert.match(sw,/management-employees-polish\.css\?v=20261129-pro-employees-v2/);
  assert.match(sw,/certus-static-v118-management-employees-polish-20261129/);
  const p=await makePage(browser,1365,900);await p.locator('#content').evaluate((el,html)=>{el.innerHTML=html;},employeeDirectoryFixture());
  assert.equal(await p.locator('.employee-summary-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),4);
- assert.match(await p.locator('.table-wrap th').first().evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient/);
+ assert.equal(await p.locator('.employee-directory-table th').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(250, 247, 248)');
  assert.match(await p.locator('.employee-status-chip.active').evaluate(el=>getComputedStyle(el).backgroundColor),/rgb/);
  assert.equal(await p.locator('.employee-directory-table th').count(),7);
  await p.setViewportSize({width:430,height:900});
