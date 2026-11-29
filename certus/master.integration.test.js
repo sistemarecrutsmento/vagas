@@ -137,7 +137,7 @@ test('legal draft review is Master-authenticated, individual, hash-pinned and no
 
 test('contract party profiles are tenant-specific, versioned and do not claim authority verification',()=>{
  assert.match(script,/function contractorProfilePanel\(item\)/);
- assert.match(script,/function companyContractPartyProfilePanel\(company,item\)/);
+ assert.match(script,/function companyContractPartyProfilePanel\(company,item,suggested=false\)/);
  assert.match(script,/apiGet\('\/api\/master\/contracts\/contractor-profile'\)/);
  assert.match(script,/apiWrite\('\/api\/master\/contracts\/contractor-profile','PUT'/);
  assert.match(script,/contract-party-profile/);
