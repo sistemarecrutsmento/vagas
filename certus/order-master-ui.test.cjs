@@ -8,6 +8,7 @@ const legacy=fs.readFileSync(path.join(__dirname,'order-master.html'),'utf8');
 const css=fs.readFileSync(path.join(__dirname,'operacao.css'),'utf8');
 const index=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');
 const serviceWorker=fs.readFileSync(path.join(__dirname,'service-worker.js'),'utf8');
+const employeeCss=fs.readFileSync(path.join(__dirname,'management-employees-polish.css'),'utf8');
 
 test('former Order Master features now live in the authenticated native Certus modules',()=>{
  for(const feature of [
@@ -57,7 +58,7 @@ test('native closure and exports retain audit reasons and official API routes',(
  assert.match(ui,/monthly-payroll\.csv/);
 });
 
-test('employee actions stay readable in the responsive roster table',()=>{assert.match(ui,/employee-action-cell/);assert.match(ui,/employee-actions/);assert.match(css,/\.employee-actions\{display:flex;flex-wrap:wrap/);assert.match(css,/employee-action-cell \.small\{width:auto;min-width:max-content/)});
+test('employee row actions stay compact and readable in the responsive roster table',()=>{assert.match(ui,/employee-action-cell/);assert.match(ui,/employee-row-menu/);assert.match(ui,/data-employee-records/);assert.match(employeeCss,/\.employee-row-menu summary/);assert.match(employeeCss,/\.employee-row-menu-panel/);assert.match(employeeCss,/@media\(max-width:760px\)/)});
 
 test('employee action style is cache-busted in the Portal and PWA shell',()=>{assert.match(index,/operacao\.css\?v=offline-mark-symbol-20261125&employee-actions=nowrap-v1/);assert.match(serviceWorker,/operacao\.css\?v=offline-mark-symbol-20261125&employee-actions=nowrap-v1/)});
 
