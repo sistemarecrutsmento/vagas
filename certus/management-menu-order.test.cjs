@@ -34,7 +34,7 @@ test('navigation caches only safe reference lists briefly in memory and ignores 
  assert.match(source,/NAVIGATION_READ_CACHE_PATHS=new Set\(\['\/api\/branches','\/api\/departments','\/api\/schedules'\]\)/);
  assert.match(source,/NAVIGATION_READ_CACHE_TTL_MS=5000/);
  assert.match(source,/navigationReadCache=new Map\(\)/);
- assert.match(source,/if\(method!=='GET'\)\{navigationReadCacheEpoch\+\+;navigationReadCache\.clear\(\)\}/);
+ assert.match(source,/if\(method!=='GET'\)\{navigationReadCacheEpoch\+\+;navigationReadCache\.clear\(\);try\{return await apiUncached/);
  assert.match(source,/async function apiUncached\(path,opts=\{\}\)/);
  assert.match(source,/const renderSequence=\+\+viewRenderSequence/);
  assert.match(source,/renderSequence!==viewRenderSequence/);
