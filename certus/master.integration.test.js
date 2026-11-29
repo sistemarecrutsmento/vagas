@@ -266,3 +266,15 @@ test('Master forms share responsive controls without changing transactional hand
 });
 
 test('bank-hours page exposes an all-company read-only historical reconciliation preview',()=>{assert.match(script,/master-reconciliation-preview/);assert.match(script,/master-reconciliation-result/);assert.match(script,/apiGet\('\/api\/master\/operations\/reconciliation-preview'\)/);assert.match(script,/Somente leitura/);assert.match(script,/Não altera dados/)});
+
+
+test('Portal Master waits for its TOTP code before accepting the global admin session',()=>{
+ const html=fs.readFileSync('certus/master.html','utf8');
+ const login=html.slice(html.indexOf('async function login(e)'),html.indexOf('function shell()'));
+ assert.match(html,/id="master-totp-label" hidden/);
+ assert.match(html,/name="totp_code"[^>]*autocomplete="one-time-code"/);
+ assert.match(login,/d\.two_factor_required===true/);
+ assert.match(login,/API\+'\/api\/auth\/totp\/verify'/);
+ assert.match(login,/masterTotpChallenge/);
+ assert.match(login,/access_token/);
+});

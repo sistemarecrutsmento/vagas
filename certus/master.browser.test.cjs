@@ -47,3 +47,33 @@ test('Master creates an InfinitePay checkout only after confirmation and display
   const link=page.locator('a[href="https://buy.infinitepay.io/ci-fixture"]').first();await link.waitFor();assert.equal(await link.getAttribute('rel'),'noopener noreferrer');
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
 });
+
+
+test('Portal Master requires and verifies a second factor before opening an admin session',async()=>{
+ let origin;const server=http.createServer((req,res)=>{
+  if(req.url==='/certus/master.html'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(html.replace('<head>','<head><base href="'+origin+'/certus/">'))}
+  const logo=req.url==='/certus/certus-logo-color.png'?'certus-logo-color.png':req.url==='/certus/certus-logo-white.png'?'certus-logo-white.png':null;
+  if(logo){res.writeHead(200,{'content-type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,logo)))}
+  res.writeHead(404);res.end('Not found');
+ });
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin=`http://127.0.0.1:${server.address().port}`;
+ const browser=await chromium.launch({headless:true}),page=await browser.newPage(),calls=[];
+ await page.route('https://certus-api.onrender.com/**',async route=>{
+  const req=route.request(),u=new URL(req.url()),body=req.postDataJSON?.()||{},headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
+  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+  calls.push({path:u.pathname,method:req.method(),body});
+  if(u.pathname==='/api/master/auth/login'&&req.method()==='POST')return route.fulfill({status:200,contentType:'application/json',headers,body:JSON.stringify({two_factor_required:true,challenge_token:'fixture-master-totp-challenge',expires_in:300})});
+  if(u.pathname==='/api/auth/totp/verify'&&req.method()==='POST'){
+   assert.equal(body.challenge_token,'fixture-master-totp-challenge');assert.equal(body.code,'123456');
+   return route.fulfill({status:200,contentType:'application/json',headers,body:JSON.stringify({access_token:'fixture-master-session',expires_in:7200,user:{id:'fixture-master',name:'Master 2FA Fixture',email:'master@example.test',role:'master'}})});
+  }
+  return route.fulfill({status:200,contentType:'application/json',headers,body:JSON.stringify({items:[],companies:[],total:0})});
+ });
+ try{
+  await page.goto(`${origin}/certus/master.html`,{waitUntil:'domcontentloaded'});
+  await page.getByLabel('E-mail Master').fill('master@example.test');await page.getByLabel('Senha',{exact:true}).fill('fake-only-password');await page.getByRole('button',{name:'Entrar'}).click();
+  const otp=page.getByLabel('Código do autenticador');await otp.waitFor({state:'visible'});assert.equal(calls.filter(c=>c.path==='/api/master/auth/login').length,1);assert.equal(calls.filter(c=>c.path==='/api/auth/totp/verify').length,0);
+  await otp.fill('123456');await page.getByRole('button',{name:'Confirmar código'}).click();await page.getByText(/Olá, Master 2FA Fixture/).waitFor();
+  assert.equal(calls.filter(c=>c.path==='/api/auth/totp/verify').length,1);
+ }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
+});
