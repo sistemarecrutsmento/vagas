@@ -9,11 +9,11 @@ const match = html.match(/<script>([\s\S]*?)<\/script>/);
 assert.ok(match, 'embedded Master script exists');
 const script = match[1];
 
-test('all 15 navigation screens route to a data view', () => {
+test('all 17 navigation screens route to a data view', () => {
   const start = script.indexOf('const nav=[');
   const end = script.indexOf('];', start);
   const nav = script.slice(start, end);
-  assert.equal((nav.match(/\['/g) || []).length, 15);
+  assert.equal((nav.match(/\['/g) || []).length, 17);
   assert.match(script, /b\.onclick=\(\)=>\{active=Number\(b\.dataset\.page\)/);
   assert.match(script, /loadData\(active\)/);
 });
@@ -302,4 +302,19 @@ test('Portal Master waits for its TOTP code before accepting the global admin se
  assert.match(login,/API\+'\/api\/auth\/totp\/verify'/);
  assert.match(login,/masterTotpChallenge/);
  assert.match(login,/access_token/);
+});
+
+
+test('Master legal library lists immutable sources, hides them from public routes, and links versioned audit history',()=>{
+ assert.match(script,/\['Jurídico e Contratos','⚖','Clientes e Comercial'\]/);
+ assert.match(script,/apiGet\('\/api\/master\/legal-document-library'\)/);
+ assert.match(script,/function legalDocumentLibraryView\(items\)/);
+ assert.match(script,/required_dynamic_fields/);
+ assert.match(script,/internal_pages/);
+ assert.match(script,/X-Document-SHA256/);
+ assert.match(script,/crypto\.subtle\.digest\('SHA-256'/);
+ assert.match(script,/legal-document-library\/.*\/events/);
+ assert.match(script,/legal_review_reference/);
+ assert.match(script,/não aprova/);
+ assert.match(script,/não publica nem torna o documento vigente/);
 });
