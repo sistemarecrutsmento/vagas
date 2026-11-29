@@ -22,7 +22,7 @@ test('settings form includes an audit reason and does not enable alerts or closu
  assert.match(source,/name="audit_note" minlength="8" maxlength="500" required/);
  assert.match(source,/alertas não poderão ser entregues/);
  assert.match(source,/As opções começam desligadas para cada empresa/);
- assert.match(shell,/operacao-schedules-v1\.js\?v=schedules-module-20261129&automation=bank-hours-automation-settings-20261128-v1/);
+ assert.match(shell,/operacao-schedules-v2\.js\?v=schedules-module-20261129&automation=bank-hours-automation-settings-20261128-v1/);
  assert.match(sw,/certus-static-v88-terminal-settings-nondestructive-20261128/);
- assert.match(sw,/operacao-schedules-v1\.js\?v=schedules-module-20261129&automation=bank-hours-automation-settings-20261128-v1/);
+ assert.match(sw,/operacao-schedules-v2\.js\?v=schedules-module-20261129&automation=bank-hours-automation-settings-20261128-v1/);
 });

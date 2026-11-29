@@ -111,7 +111,7 @@ test('management and employee report UI contains no generic Conferir batidas lab
 test('PWA refreshes the management script for the corrected MaxClean report',()=>{
  assert.match(sw,/certus-static-v\d+-[^']+/);
  assert.match(sw,/operacao\.js\?v=maxclean-partial-calculation-20261127/);
- assert.match(html,/operacao-schedules-v1\.js\?v=schedules-module-20261129/);
+ assert.match(html,/operacao-schedules-v2\.js\?v=schedules-module-20261129/);
 });
 
 test('timesheet classifies daily result by signed balance, so early departure and overtime cannot coexist',()=>{
@@ -142,5 +142,5 @@ test('monthly closure is removed from the employee picker and tied to the open i
  assert.match(recordsCss,/records-balance-value\.positive/);assert.match(recordsCss,/records-balance-value\.negative/);assert.match(recordsCss,/records-balance-value\.zero/);
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-layout\{grid-template-columns:minmax\(0,1fr\)/);
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-calendar\{min-width:830px\}/);
- assert.match(html,/records-reform\.css\?v=records-reform-20261129-v1/);assert.match(sw,/records-reform\.css\?v=records-reform-20261129-v1/);assert.match(sw,/certus-static-v127-isolated-schedules-asset-20261129/);
+ assert.match(html,/records-reform\.css\?v=records-reform-20261129-v1/);assert.match(sw,/records-reform\.css\?v=records-reform-20261129-v1/);assert.match(sw,/certus-static-v128-isolated-schedules-v2-20261129/);
 });
