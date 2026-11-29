@@ -25,9 +25,10 @@ test('12x36 schedule end time is derived from the 12-hour shift, including overn
 });
 
 test('12x36 schedules display the cycle, shift times, interval duration and rotating rest', () => {
-  assert.match(source, /template_type==='12x36'\?'12h de plantão · 36h de descanso'/);
-  assert.match(source, /schedule12x36End\(x\.rules\?\.cycle_anchor_start\|\|''/);
-  assert.match(source, /'36h por ciclo'/);
+  assert.match(source,/isCycle=rules\.template_type==='12x36',summary=isCycle\?'12h de plantão · 36h de descanso'/);
+  assert.match(source, /schedule12x36End\(rules\.cycle_anchor_start,Number\(rules\.work_minutes\?\?720\)\)/);
+  assert.match(source,/12h de plantão · 36h de descanso/);
+  assert.match(source, /breakInfo=`Intervalo: \$\{breakMinutes\} min/);
   assert.match(source, /' \(horário não fixado\)'/);
 });
 
