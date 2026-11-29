@@ -77,7 +77,9 @@ test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próp
   assert.match(await adjustmentPage.locator('.table-wrap th').first().evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient/);
   assert.match(await adjustmentPage.locator('.request-status.approved').evaluate(el => getComputedStyle(el).backgroundColor), /rgb/);
   await adjustmentPage.setViewportSize({ width: 390, height: 844 });
-  assert.equal(await adjustmentPage.locator('.request-summary-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length), 2, 'summary becomes two readable columns on mobile');
+  assert.equal(await adjustmentPage.locator('.request-summary-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length), 1, 'very narrow phones use a single comfortable card column');
+  await adjustmentPage.setViewportSize({ width: 500, height: 844 });
+  assert.equal(await adjustmentPage.locator('.request-summary-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length), 2, 'mobile summary uses two readable columns');
   assert.equal(await adjustmentPage.locator('.filter-row #requests-search').evaluate(el => getComputedStyle(el).gridColumn), '1 / -1', 'search spans the filter width on mobile');
   assert.equal(await adjustmentPage.locator('.table-wrap').evaluate(el => el.scrollWidth > el.clientWidth), true, 'wide table scrolls inside its own container');
   assert.equal(await adjustmentPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'mobile page does not expand the viewport');
