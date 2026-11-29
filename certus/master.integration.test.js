@@ -143,12 +143,22 @@ test('company-portal Master logout returns to the Master login even without a sa
  assert.match(companyPortalScript,/location\.replace\('master\.html\?returned-from-support=1&login=1'\)/);
 });
 
-test('company portal JavaScript parses and Master support banner is interpolated safely',()=>{
+test('company portal JavaScript parses and compact Master return control remains safely rendered',()=>{
  const vm=require('node:vm');
  assert.doesNotThrow(()=>new vm.Script(companyPortalScript), 'company portal script must parse before publishing');
- assert.match(companyPortalScript,/const supportBanner=user\.support_session\?/);
- assert.match(companyPortalScript,/\$\{supportBanner\}/);
- assert.doesNotMatch(companyPortalScript,/\$\{user\.support_session\?'<div class=/);
+ assert.match(companyPortalScript,/const supportReturnControl=user\.support_session\?/);
+ assert.match(companyPortalScript,/\$\{supportReturnControl\}/);
+ assert.doesNotMatch(companyPortalScript,/support-session-banner/);
+ assert.match(companyPortalScript,/Encerrar sessão de suporte e voltar ao Master/);
+});
+
+test('management maintenance screen ends after 30 November 2026, bypasses support and retains employee point access',()=>{
+ assert.match(companyPortalScript,/user\.role==='employee'\|\|user\.support_session===true/);
+ assert.match(companyPortalScript,/timeZone:'America\/Sao_Paulo'/);
+ assert.match(companyPortalScript,/2026-11-30/);
+ assert.match(companyPortalScript,/Estamos em manutenção até <strong>30\/11\/2026<\/strong>/);
+ assert.match(companyPortalScript,/registro de ponto está funcionando normalmente/);
+ assert.match(companyPortalScript,/https:\/\/wa\.me\/5516988300435/);
 });
 
 test('Master UI exposes audited manual monthly subscription and PIX entry without creating a checkout',()=>{
