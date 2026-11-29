@@ -6,7 +6,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const root = __dirname;
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
-const styles = ['operacao.css', 'operacao-mobile.css', 'login-premium.css', 'login-support.css', 'management-visual-polish.css'];
+const styles = ['operacao.css', 'operacao-mobile.css', 'login-premium.css', 'login-support.css', 'management-visual-polish.css', 'management-adjustments-polish.css'];
 const markup = `<!doctype html><html lang="pt-BR"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body>
 <div class="layout management-layout"><aside class="side" id="company-sidebar"><div class="side-heading"><div class="brand"><img class="brand-logo" alt="Certus"></div><button class="close-menu" id="close-menu" aria-label="Fechar menu">×</button></div><div class="org"><small>EMPRESA</small><b>MaxClean soluções em limpeza e higiene Ltda</b></div><nav aria-label="Menu principal">
 <button data-view="dashboard">Visão geral</button><button data-view="employees">Funcionários</button><button data-view="records">Registros de ponto</button><button data-view="requests">Ajustes</button><button data-view="anomalies">Inconsistências diárias</button><button data-view="users">Acessos de funcionários</button><button data-view="bank">Banco de horas</button><button data-view="schedules">Jornadas</button><button data-view="calendar">Calendário e eventos</button><button data-view="branches">Filiais</button><button data-view="terminals">Terminais e dispositivos</button><button data-view="reports">Relatórios e exportações</button><button data-view="password">Segurança</button><button data-view="settings">Configurações</button><button data-view="subscription">Assinatura</button></nav><div class="side-bottom"><button class="logout">Sair da conta</button></div></aside><button class="nav-scrim" hidden aria-label="Fechar menu"></button>
@@ -54,7 +54,7 @@ test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próp
   const sw = read('service-worker.js');
   assert.match(index, /management-visual-polish\.css\?v=20261129-pro-header-icons-v1/);
   assert.match(sw, /management-visual-polish\.css\?v=20261129-pro-header-icons-v1/);
-  assert.match(sw, /certus-static-v115-management-fingerprint-arches-20261129/);
+  assert.match(sw, /certus-static-v116-management-adjustments-polish-20261129/);
   const app = read('operacao.js');
   assert.match(app, /finger:'<path d="M3 19 C3 10\.5 7 4 12 4 C17 4 21 10\.5 21 19"\/><path d="M5\.5 19 C5\.5 12 8\.2 7 12 7 C15\.8 7 18\.5 12 18\.5 19"/);
   const fingerSvg = read('login-fingerprint.svg');
@@ -65,5 +65,22 @@ test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próp
   assert.equal((recordsIcon.match(/<path /g) || []).length, 8, 'two browser mask properties each carry the same four ridges');
   assert.equal((recordsIcon.match(/M3 19 C3 10\.5/g) || []).length, 2, 'standard and WebKit masks both use the top-half fingerprint');
   assert.doesNotMatch(recordsIcon, /c0%202\./i);
+  assert.match(index, /management-adjustments-polish\.css\?v=20261129-pro-adjustments-v1/);
+  assert.match(sw, /management-adjustments-polish\.css\?v=20261129-pro-adjustments-v1/);
+  assert.match(sw, /certus-static-v116-management-adjustments-polish-20261129/);
+  assert.match(app, /requestCounts=d\.items\.reduce/);
+  assert.match(app, /request-summary-grid/);
+  assert.ok(app.includes("request-status ${{approved:'approved'"), 'status values are rendered as explicit visual chips');
+  const adjustmentPage = await makePage(browser, 1280, 900);
+  await adjustmentPage.locator('#content').evaluate(el => { el.innerHTML = `<article class="card"><h2>Solicitações de ajuste</h2><p>Decisões são registradas em trilha de auditoria; a marcação original é preservada.</p></article><section class="request-summary-grid">${['total','pending','approved','rejected','reviewing'].map((status,i)=>`<article class="request-summary-card ${status}"><span class="request-summary-icon">✓</span><span class="request-summary-copy"><span>${status}</span><strong>${i}</strong></span></article>`).join('')}</section><div class="filter-row"><input id="requests-search"><select id="requests-status"><option>Todos</option></select><label>De <input type="date"></label><label>Até <input type="date"></label><span class="muted">12 de 12 solicitações</span></div><div class="table-wrap"><table><thead><tr>${Array.from({length:7},(_,i)=>`<th>Coluna ${i}</th>`).join('')}</tr></thead><tbody><tr><td>Funcionário</td><td>Tipo</td><td>Data</td><td>Justificativa</td><td>Anexo</td><td><span class="request-status approved">Aprovado</span></td><td><button class="small">Ver</button></td></tr></tbody></table></div>`; });
+  assert.equal(await adjustmentPage.locator('.request-summary-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length), 5, 'summary uses five balanced cards on desktop');
+  assert.match(await adjustmentPage.locator('.table-wrap th').first().evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient/);
+  assert.match(await adjustmentPage.locator('.request-status.approved').evaluate(el => getComputedStyle(el).backgroundColor), /rgb/);
+  await adjustmentPage.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await adjustmentPage.locator('.request-summary-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length), 2, 'summary becomes two readable columns on mobile');
+  assert.equal(await adjustmentPage.locator('.filter-row #requests-search').evaluate(el => getComputedStyle(el).gridColumn), '1 / -1', 'search spans the filter width on mobile');
+  assert.equal(await adjustmentPage.locator('.table-wrap').evaluate(el => el.scrollWidth > el.clientWidth), true, 'wide table scrolls inside its own container');
+  assert.equal(await adjustmentPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'mobile page does not expand the viewport');
+  await adjustmentPage.close();
   await desktop.close(); await mobile.close();
 });
