@@ -13,7 +13,7 @@ test('Gestão mantém a ordem solicitada no menu principal em todas as empresas'
   assert.ok(match, 'não foi possível localizar a lista única do menu da Gestão');
   const keys = [...match[1].matchAll(/'([^']+)'/g)].map((item) => item[1]);
   assert.deepEqual(keys, [
-    'dashboard', 'notifications', 'employees', 'records', 'requests', 'anomalies', 'users',
+    'dashboard', 'employees', 'records', 'requests', 'anomalies', 'users',
     'bank', 'schedules', 'calendar', 'branches', 'terminals', 'reports', 'password',
     'settings', 'subscription',
   ]);
@@ -26,7 +26,7 @@ test('desktop e mobile usam a mesma navegação lateral renderizada', () => {
 
 test('PWA atualiza o cache para a versão nova do menu', () => {
   assert.match(index, /operacao\.js\?v=maxclean-partial-calculation-20261127/);
-  assert.match(serviceWorker, /VERSION='certus-static-v110-dashboard-mobile-nav-20261129'/);
+  assert.match(serviceWorker, /VERSION='certus-static-v111-notification-center-20261129'/);
   assert.match(serviceWorker, /\.\/operacao\.js\?v=maxclean-partial-calculation-20261127/);
 });
 
@@ -40,7 +40,7 @@ test('navigation caches only safe reference lists briefly in memory and ignores 
  assert.match(source,/renderSequence!==viewRenderSequence/);
  assert.doesNotMatch(source,/localStorage\.setItem\([^)]*navigationReadCache|sessionStorage\.setItem\([^)]*navigationReadCache/);
  assert.match(index,/navigation-read-cache=20261129-v1/);
- assert.match(serviceWorker,/certus-static-v110-dashboard-mobile-nav-20261129/);
+ assert.match(serviceWorker,/certus-static-v111-notification-center-20261129/);
  assert.match(serviceWorker,/navigation-read-cache=20261129-v1/);
 });
 
@@ -71,7 +71,7 @@ test('dashboard preserves exact date, branch and department context when opening
 test('employee directory uses server-side search, filters, accurate totals, paging and refreshed assets',()=>{
  const start=source.indexOf("if(v==='employees'){"),end=source.indexOf("if(v==='branches'",start),directory=source.slice(start,end);
  assert.match(directory,/api\(`\/api\/employees\?\$\{new URLSearchParams/);assert.match(directory,/total_count/);assert.match(directory,/employeePageOffset/);assert.match(directory,/employeeBranch/);assert.match(directory,/employeeDepartment/);assert.match(directory,/employeeStatus/);assert.match(directory,/d\.next_offset/);
- assert.match(source,/employeePageOffset=Math\.max/);assert.match(source,/employeePageOffset=0;load\('employees'\)/);assert.match(index,/employee-directory-filters=20261128-v1/);assert.match(serviceWorker,/employee-directory-filters=20261128-v1/);assert.match(serviceWorker,/certus-static-v110-dashboard-mobile-nav-20261129/);
+ assert.match(source,/employeePageOffset=Math\.max/);assert.match(source,/employeePageOffset=0;load\('employees'\)/);assert.match(index,/employee-directory-filters=20261128-v1/);assert.match(serviceWorker,/employee-directory-filters=20261128-v1/);assert.match(serviceWorker,/certus-static-v111-notification-center-20261129/);
 });
 
 test('history views follow all pages and date filters use the company timezone',()=>{
@@ -132,24 +132,13 @@ test('records and inconsistency views traverse paginated official anomaly result
  assert.match(source,/if\(next===cursor\)throw Error\('A paginação das inconsistências não avançou\.'\)/);
 });
 
-test('employee navigation includes direct timesheet and centralized personal notifications',()=>{
- assert.match(source,/user\.role==='employee'\?\['worker','timesheet','notifications'\]\.includes\(k\)/);
- assert.match(source,/notifications:'Avisos'/);
-});
-test('notification center is a view of real scoped events with persistent preferences and read state',()=>{
- assert.match(source,/api\('\/api\/notifications\?limit=100&offset=0'\)/);
- assert.match(source,/api\('\/api\/notifications\/preferences'\)/);
- assert.match(source,/data-notification-read-type/);
- assert.match(source,/data-notification-preference/);
- assert.match(source,/CENTRAL DE AVISOS/);assert.match(source,/schedule_assignment:'Alterações de jornada'/);assert.match(source,/schedule_assignment:'Alterações de jornada'/);
- assert.match(source,/Regras de destinatários e permissões do sistema continuam valendo/);
- assert.match(styles,/\.notification-list>\.notification-card\{width:100%;min-width:0\}/);assert.match(styles,/\.notification-card-head\{width:100%;display:grid;grid-template-columns:minmax\(0,1fr\) auto/);assert.match(styles,/\.notification-card-head time\{margin-left:auto;white-space:nowrap;text-align:right\}/);assert.match(styles,/@media\(max-width:600px\)\{\.notification-card-head\{grid-template-columns:minmax\(0,1fr\)/);
-});
+test('employee navigation labels the personal notification route without restoring it to the management sidebar',()=>{assert.match(source,/user\.role==='employee'\?\['worker','timesheet','notifications'\]\.includes\(k\)/);assert.match(source,/notifications:'Notificações'/);assert.doesNotMatch(source,/\['dashboard','notifications','employees'/)});
+test('notification center uses official feed and read APIs, server filters, and no preference controls',()=>{assert.match(source,/api\(`\/api\/notifications\?\$\{params\}`\)/);assert.match(source,/api\('\/api\/notifications\?limit=6&offset=0'\)/);assert.match(source,/api\('\/api\/notifications\/read-all'/);assert.match(source,/data-notification-read-filter/);assert.match(source,/notification-center-shortcut/);assert.match(source,/notification-quick-panel/);assert.doesNotMatch(source,/data-notification-preference/);assert.match(source,/notificationGroupedList/);assert.match(styles,/notification-quick-panel/);assert.match(styles,/notification-date-group/);});
 
 test('pending offline mark review loads every authorized API page',()=>{
  assert.match(source,/apiAllPages\('\/api\/offline\/clock-events\/pending',500\)/);
  assert.match(index,/offline-review-pagination=20261128-v1/);
- assert.match(serviceWorker,/offline-review-pagination=20261128-v1/);assert.match(serviceWorker,/certus-static-v110-dashboard-mobile-nav-20261129/);
+ assert.match(serviceWorker,/offline-review-pagination=20261128-v1/);assert.match(serviceWorker,/certus-static-v111-notification-center-20261129/);
 });
 
 test('adjustment requests retain all-page loading and support local-date range filtering in company timezone',()=>{
@@ -161,7 +150,7 @@ test('adjustment requests retain all-page loading and support local-date range f
  assert.match(source,/\$\('#requests-date-from'\)\?\.addEventListener\('change'/);assert.match(source,/\$\('#requests-date-to'\)\?\.addEventListener\('change'/);
  assert.match(index,/request-period-filter=20261128-v1/);
  assert.match(serviceWorker,/request-period-filter=20261128-v1/);
- assert.match(serviceWorker,/certus-static-v110-dashboard-mobile-nav-20261129/);
+ assert.match(serviceWorker,/certus-static-v111-notification-center-20261129/);
 });
 
 test('pending schedule reviews and employee schedule history load every bounded API page',()=>{
@@ -169,7 +158,7 @@ test('pending schedule reviews and employee schedule history load every bounded 
  assert.match(source,/apiAllPages\('\/api\/schedule-assignments\/pending',500\)/);
  assert.match(index,/schedule-history-pagination=20261128-v1/);
  assert.match(serviceWorker,/schedule-history-pagination=20261128-v1/);
- assert.match(serviceWorker,/certus-static-v110-dashboard-mobile-nav-20261129/);
+ assert.match(serviceWorker,/certus-static-v111-notification-center-20261129/);
 });
 
 test('calendar view consumes all bounded event pages for the existing date range',()=>{
