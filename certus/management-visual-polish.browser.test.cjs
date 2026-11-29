@@ -53,8 +53,15 @@ test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próp
   const sw = read('service-worker.js');
   assert.match(index, /management-visual-polish\.css\?v=20261129-pro-header-icons-v1/);
   assert.match(sw, /management-visual-polish\.css\?v=20261129-pro-header-icons-v1/);
-  assert.match(sw, /certus-static-v114-management-visual-polish-20261129/);
+  assert.match(sw, /certus-static-v115-management-fingerprint-arches-20261129/);
   const app = read('operacao.js');
-  assert.match(app, /finger:'<path d="M12 11a2 2 0 0 0-2 2v1"/);
+  assert.match(app, /finger:'<path d="M3 19 C3 10\.5 7 4 12 4 C17 4 21 10\.5 21 19"\/><path d="M5\.5 19 C5\.5 12 8\.2 7 12 7 C15\.8 7 18\.5 12 18\.5 19"/);
+  const fingerSvg = read('login-fingerprint.svg');
+  assert.equal((fingerSvg.match(/<path /g) || []).length, 4);
+  assert.doesNotMatch(fingerSvg, /c0\s*2\.|c0\s*3\.|c0\s*4\./i, 'no long lower fingerprint scribbles');
+  const recordsIcon = await desktop.locator('[data-view="records"]').evaluate(el => { const s = getComputedStyle(el, '::before'); return [s.maskImage, s.webkitMaskImage].map(x => decodeURIComponent(x)).join(' '); });
+  assert.match(recordsIcon, /M3 19 C3 10\.5/);
+  assert.equal((recordsIcon.match(/<path /g) || []).length, 4);
+  assert.doesNotMatch(recordsIcon, /c0%202\./i);
   await desktop.close(); await mobile.close();
 });
