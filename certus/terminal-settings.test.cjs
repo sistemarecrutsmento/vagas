@@ -27,5 +27,5 @@ test('service worker precaches the bumped terminal script and HTML points to the
   const asset = 'terminal.js?v=20261128-offline-time-pending-v1';
   assert.ok(page.includes(asset));
   assert.ok(sw.includes(`'./${asset}'`));
-  assert.match(sw, /certus-static-v105-employee-timesheet-readable-v3-20261128/);
+  assert.match(sw, /certus-static-v106-navigation-read-cache-20261129/);
 });
