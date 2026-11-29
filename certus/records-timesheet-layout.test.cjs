@@ -132,10 +132,10 @@ test('monthly closure is removed from the employee picker and tied to the open i
  assert.match(records,/records-closure-card/);assert.match(records,/data-employee=\"\$\{esc\(employeeId\)\}\" data-year=\"\$\{year\}\" data-month=\"\$\{month\}\"/);
  assert.match(records,/records-sidebar-stack/);assert.match(records,/records-closure-dialog/);
  assert.match(records,/name=\"reason\" minlength=\"8\" maxlength=\"2000\" required/);
- assert.match(ui,/api\(`/api/management/employee-timesheet/\$\{encodeURIComponent\(employee\)\}\/closure\?year=\$\{year\}\&month=\$\{month\}`\)/);
- assert.match(ui,/apiAllClockAnomalies\(`/api/clock-anomalies\?from=\$\{monthFrom\}\&to=\$\{monthTo\}`\)/);
+ assert.ok(ui.includes('api(`/api/management/employee-timesheet/${encodeURIComponent(employee)}/closure?year=${year}&month=${month}`)'));
+ assert.ok(ui.includes('apiAllClockAnomalies(`/api/clock-anomalies?from=${monthFrom}&to=${monthTo}`)'));
  assert.match(ui,/monthTo=new Date\(Date\.UTC\(year,month,0\)\)\.toISOString\(\)\.slice\(0,10\)/);
- assert.match(ui,/\/\$\{action\}.*method:'POST',body:JSON\.stringify\(\{year:closureCurrent\.year,month:closureCurrent\.month,reason\}\)/);
+ assert.ok(ui.includes("/${action}`,{method:'POST',body:JSON.stringify({year:closureCurrent.year,month:closureCurrent.month,reason})}"));
  assert.match(ui,/await load\('records'\)/);
  assert.match(records,/records-closure-audit-note/);
  assert.match(recordsCss,/records-sidebar-stack/);assert.match(recordsCss,/grid-template-columns:minmax\(0,1fr\) minmax\(270px,300px\)/);
