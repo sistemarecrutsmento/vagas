@@ -10,16 +10,17 @@ const index=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');
 const serviceWorker=fs.readFileSync(path.join(__dirname,'service-worker.js'),'utf8');
 const employeeCss=fs.readFileSync(path.join(__dirname,'management-employees-polish.css'),'utf8');
 const recordsCss=fs.readFileSync(path.join(__dirname,'records-reform.css'),'utf8');
+const schedulesStart=ui.indexOf("if(v==='schedules'){");
+const scheduleView=ui.slice(schedulesStart,ui.indexOf("if(v==='calendar')",schedulesStart));
 
 test('former Order Master features now live in the authenticated native Certus modules',()=>{
  for(const feature of [
-  'schedule-assignment-form','schedule-assignment-history','schedule-pending-list','native-cycle-preview',
+  'schedule-assignment-form','schedule-assignment-history',
   'native-calendar-form','native-calendar-history','labor-overrides-form',
   'records-closure-card','records-closure-confirm-form','official-monthly-export-form','bank-automation-form'
  ])assert.ok(ui.includes(feature),`native module missing ${feature}`);
  for(const route of [
-  '/api/employees/${encodeURIComponent(employee)}/schedule-assignments','/api/schedule-assignments/pending',
-  '/api/schedules/cycle-preview','/api/management/calendar-events','/api/management/calendar-events/${encodeURIComponent',
+  '/api/employees/${encodeURIComponent(employee)}/schedule-assignments','/api/management/calendar-events','/api/management/calendar-events/${encodeURIComponent',
   '/api/company/labor-catalog','/api/company/labor-catalog/overrides',
   '/api/management/employee-timesheet/${encodeURIComponent(employee)}/closure',
   '/api/management/monthly-timesheets.csv','/api/management/monthly-timesheets.xlsx','/api/management/monthly-payroll.csv',
@@ -29,8 +30,10 @@ test('former Order Master features now live in the authenticated native Certus m
  assert.ok(ui.includes("'monthly-timesheets.xlsx':'/api/management/monthly-timesheets.xlsx'"));
  assert.ok(ui.includes("'monthly-payroll.csv':'/api/management/monthly-payroll.csv'"));
  assert.match(ui,/calendar:'Calendário e eventos'/);
- assert.ok(ui.includes('/api/schedule-assignments/migration-readiness'));
- assert.match(ui,/data-regularize-schedule/);
+ assert.match(scheduleView,/Escalas cadastradas/);
+ assert.match(scheduleView,/Associar escala a um colaborador/);
+ assert.match(scheduleView,/schedule-history-details/);
+ assert.doesNotMatch(scheduleView,/Compatibilidade de jornadas antigas|Regularização histórica|Revisões pendentes|Prévia de escala 12×36|Política de aprovação de jornadas|migration-readiness|schedule-pending-list|native-cycle-preview|schedule-policy-form/);
  assert.ok(ui.includes("form.elements.valid_from.value=''"));
  assert.match(ui,/name=\"schedule_valid_from\" type=\"date\"/);
  assert.match(ui,/name=\"schedule_audit_note\" minlength=\"8\"/);
@@ -45,10 +48,9 @@ test('former Order Master features now live in the authenticated native Certus m
  assert.match(legacy,/location\.replace\('\.\/index\.html\?view=schedules'\)/);
 });
 
-test('12x36 preview remains read-only and delegates the cycle projection to the API',()=>{
- assert.match(ui,/cycle_schedule:cycle,from,to/);
- assert.match(ui,/r\.item\.notice/);
- assert.match(ui,/Nenhuma jornada ou marcação é alterada pela prévia/);
+test('internal 12x36 projection is not rendered in the customer-facing Journeys view',()=>{
+ assert.doesNotMatch(scheduleView,/Prévia de escala 12×36|native-cycle-preview|cycle-preview/);
+ assert.match(scheduleView,/12h de plantão · 36h de descanso/);
 });
 
 test('native monthly closure is bound to the individual report and retains audited existing endpoints',()=>{
@@ -65,9 +67,14 @@ test('native monthly closure is bound to the individual report and retains audit
  assert.match(ui,/monthly-payroll\.csv/);
 });
 
+test('customer Journeys UI keeps legacy and migration controls out while retaining assignment',()=>{assert.ok(scheduleView.includes('schedule-assignment-form'));assert.ok(scheduleView.includes('schedule-history-details'));assert.ok(scheduleView.includes('id=\"new-schedule\"'));assert.ok(scheduleView.includes('data-edit-schedule='));assert.doesNotMatch(scheduleView,/migration-readiness|schedule-pending-list|legacy-schedule-regularization-form|native-cycle-preview|schedule-policy-form/);});
+
+test('journey catalog and assignment layout has shared desktop and mobile responsive rules',()=>{assert.match(css,/\.schedule-catalog\{display:grid/);assert.match(css,/@media\(max-width:760px\)\{\.schedule-page-heading/);assert.match(css,/\.schedule-week-overview\{display:grid;grid-template-columns:repeat\(4/);assert.match(css,/\.schedule-effective-dates\{display:grid/);});
+test('dashboard quick action labels stay readable in the narrow panel',()=>{assert.match(css,/\.dashboard-shortcuts \.dashboard-shortcut-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);assert.match(css,/\.dashboard-shortcuts \.dashboard-shortcut span\{display:block;min-width:0;overflow-wrap:normal;word-break:normal/);});
+
 test('employee row actions stay compact and readable in the responsive roster table',()=>{assert.match(ui,/employee-action-cell/);assert.match(ui,/employee-row-menu/);assert.match(ui,/data-employee-records/);assert.match(employeeCss,/\.employee-row-menu summary/);assert.match(employeeCss,/\.employee-row-menu-panel/);assert.match(employeeCss,/@media\(max-width:760px\)/)});
 
-test('employee action style is cache-busted in the Portal and PWA shell',()=>{assert.match(index,/operacao\.css\?v=offline-mark-symbol-20261125&employee-actions=nowrap-v1/);assert.match(serviceWorker,/operacao\.css\?v=offline-mark-symbol-20261125&employee-actions=nowrap-v1/)});
+test('employee action style is cache-busted in the Portal and PWA shell',()=>{assert.match(index,/operacao\.css\?v=offline-mark-symbol-20261125&employee-actions=nowrap-v1/);assert.match(serviceWorker,/operacao\.css\?v=offline-mark-symbol-20261125&employee-actions=nowrap-v1/);assert.match(index,/schedule-catalog=20261129-v1/);assert.match(serviceWorker,/certus-static-v122-schedule-catalog-20261129/)});
 
 
 test('calendar supports exact schedule-version scope and exports cache-busted canonical ledger client',()=>{assert.match(ui,/value=\"schedule\"/);assert.match(ui,/name=\"schedule_key\"/);assert.match(ui,/body\.schedule_id=schedule_id;body\.schedule_version=Number\(schedule_version\)/);assert.ok(ui.includes("api('/api/schedules')"));assert.match(index,/bank-calendar=canonical-movements-20261128-v1/);assert.match(serviceWorker,/bank-calendar=canonical-movements-20261128-v1/) });
