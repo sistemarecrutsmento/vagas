@@ -442,3 +442,5 @@ body:has(.certus-dashboard){background:var(--certus-dashboard-bg);color:var(--ce
 @media(max-width:760px){.layout.management-layout>.main>header .header-account-menu #identity{max-width:110px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}}
 
 .layout.management-layout>.side{transition:none!important}
+
+@media(max-width:920px){.layout.management-layout>.side{z-index:100!important}.layout.management-layout .nav-scrim{z-index:90!important}}
