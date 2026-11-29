@@ -147,7 +147,7 @@ test('monthly closure close/reopen confirmation uses fictional data, validates r
    window.mockState=initial;window.mockCalls=[];window.reloadViews=[];
    window.api=async(path,opts={})=>{window.mockCalls.push({path,opts});if(opts.method==='POST'){const body=JSON.parse(opts.body||'{}');if(path.endsWith('/close'))window.mockState={closed:true,item:{reason:body.reason,created_at:'2026-11-29T12:00:00Z',actor_name:'Gestora fictícia'}};if(path.endsWith('/reopen'))window.mockState={closed:false};return{ok:true}}return window.mockState};
    window.apiAllClockAnomalies=async(path)=>{window.anomalyPath=path;return{items:[{employee_id:'employee-fixture-1',work_date:'2026-11-03'},{employee_id:'employee-fixture-1',work_date:'2026-11-28'},{employee_id:'other-employee',work_date:'2026-11-28'},{employee_id:'employee-fixture-1',work_date:'2026-12-01'}]}};
-   window.esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));window.formatDateTime=v=>String(v);window.recordsReport={item:{employeeName:'Colaboradora Fictícia'}};window.user={company:{timezone:'America/Sao_Paulo'}};window.message=()=>{};window.load=async view=>{window.reloadViews.push(view)};
+   window.esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));window.dashboardIcon=()=>'<svg aria-hidden="true"></svg>';window.formatDateTime=v=>String(v);window.recordsReport={item:{employeeName:'Colaboradora Fictícia'}};window.user={company:{timezone:'America/Sao_Paulo'}};window.message=()=>{};window.load=async view=>{window.reloadViews.push(view)};
    window.$=s=>document.querySelector(s);window.$$=s=>[...document.querySelectorAll(s)];
   },initial);
   await p.addScriptTag({content:controller});
