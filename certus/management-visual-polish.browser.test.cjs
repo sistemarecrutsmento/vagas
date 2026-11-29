@@ -6,7 +6,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const root = __dirname;
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
-const styles = ['operacao.css', 'operacao-mobile.css', 'login-premium.css', 'login-support.css', 'management-visual-polish.css', 'management-adjustments-polish.css', 'management-employees-polish.css'];
+const styles = ['operacao.css', 'operacao-mobile.css', 'login-premium.css', 'login-support.css', 'management-visual-polish.css', 'management-adjustments-polish.css', 'management-employees-polish.css', 'records-reform.css'];
 const markup = `<!doctype html><html lang="pt-BR"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body>
 <div class="layout management-layout"><aside class="side" id="company-sidebar"><div class="side-heading"><div class="brand"><img class="brand-logo" alt="Certus"></div><button class="close-menu" id="close-menu" aria-label="Fechar menu">×</button></div><div class="org"><small>EMPRESA</small><b>MaxClean soluções em limpeza e higiene Ltda</b></div><nav aria-label="Menu principal">
 <button data-view="dashboard">Visão geral</button><button data-view="employees">Funcionários</button><button data-view="records">Registros de ponto</button><button data-view="requests">Ajustes</button><button data-view="anomalies">Inconsistências diárias</button><button data-view="bank">Banco de horas</button><button data-view="schedules">Jornadas</button><button data-view="calendar">Calendário e eventos</button><button data-view="branches">Filiais</button><button data-view="terminals">Terminais e dispositivos</button><button data-view="reports">Relatórios e exportações</button><button data-view="password">Segurança</button><button data-view="settings">Configurações</button><button data-view="subscription">Assinatura</button></nav><div class="side-bottom"><button class="logout">Sair da conta</button></div></aside><button class="nav-scrim" hidden aria-label="Fechar menu"></button>
@@ -54,7 +54,7 @@ test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próp
   const sw = read('service-worker.js');
   assert.match(index, /management-visual-polish\.css\?v=20261129-pro-header-icons-v1/);
   assert.match(sw, /management-visual-polish\.css\?v=20261129-pro-header-icons-v1/);
-  assert.match(sw, /certus-static-v118-management-employees-polish-20261129/);
+  assert.match(sw, /certus-static-v119-records-reform-20261129/);
   const app = read('operacao.js');
   assert.match(app, /finger:'<path d="M3 19 C3 10\.5 7 4 12 4 C17 4 21 10\.5 21 19"\/><path d="M5\.5 19 C5\.5 12 8\.2 7 12 7 C15\.8 7 18\.5 12 18\.5 19"/);
   const fingerSvg = read('login-fingerprint.svg');
@@ -67,7 +67,7 @@ test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próp
   assert.doesNotMatch(recordsIcon, /c0%202\./i);
   assert.match(index, /management-adjustments-polish\.css\?v=20261129-pro-adjustments-v1/);
   assert.match(sw, /management-adjustments-polish\.css\?v=20261129-pro-adjustments-v1/);
-  assert.match(sw, /certus-static-v118-management-employees-polish-20261129/);
+  assert.match(sw, /certus-static-v119-records-reform-20261129/);
   assert.match(app, /requestCounts=d\.items\.reduce/);
   assert.match(app, /request-summary-grid/);
   assert.ok(app.includes("request-status ${{approved:'approved'"), 'status values are rendered as explicit visual chips');
@@ -98,7 +98,8 @@ test('Funcionários integram acessos/senhas e mantêm o painel responsivo',async
  const managementNav=source.match(/\(user\.role==='employee'\?Object\.entries\(views\):\[(.*?)\]\.map\(k=>\[k,views\[k\]\]\)\)/s);assert.ok(managementNav);assert.doesNotMatch(managementNav[1],/'users'/,'Acessos não deve permanecer no menu lateral');
  assert.match(index,/management-employees-polish\.css\?v=20261129-pro-employees-v2/);
  assert.match(sw,/management-employees-polish\.css\?v=20261129-pro-employees-v2/);
- assert.match(sw,/certus-static-v118-management-employees-polish-20261129/);
+ assert.match(sw,/certus-static-v119-records-reform-20261129/);
+ assert.match(index,/records-reform\.css\?v=records-reform-20261129-v1/);assert.match(sw,/records-reform\.css\?v=records-reform-20261129-v1/);
  const p=await makePage(browser,1365,900);await p.locator('#content').evaluate((el,html)=>{el.innerHTML=html;},employeeDirectoryFixture());
  assert.equal(await p.locator('.employee-summary-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),4);
  assert.equal(await p.locator('.employee-directory-table th').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(250, 247, 248)');
@@ -115,4 +116,66 @@ test('Funcionários integram acessos/senhas e mantêm o painel responsivo',async
  assert.equal(await narrow.locator('.employee-filter-selects').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),1);
  assert.equal(await narrow.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await narrow.close();
+});
+
+
+test('individual records page keeps details and monthly closure in the right rail, then stacks on mobile',async t=>{
+ const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
+ const page=await makePage(browser,1440,900);
+ await page.locator('#content').evaluate(el=>{el.innerHTML=`<section class="records-page"><header class="records-heading"><button>← Colaboradores</button><div class="records-heading-identity"><h2>Colaborador</h2><p>Matrícula · Cargo · Filial</p><div class="records-contract-meta"><span><small>Jornada contratual</small><strong>Conforme jornada</strong></span><span><small>Carga horária semanal</small><strong>44 h/semana</strong></span></div></div></header><div class="records-layout"><div class="records-table-area"><div class="table-wrap"><table class="records-calendar"><thead><tr>${Array.from({length:8},()=>'<th>Coluna</th>').join('')}</tr></thead><tbody><tr><td><span class="records-balance-value positive">+01h</span></td></tr></tbody></table></div><div class="records-totals"><div class="timesheet-period-total">${Array.from({length:20},()=>'<div><small>Total</small><strong>00h</strong></div>').join('')}</div></div><details class="records-audit"><summary>Histórico de Auditoria</summary></details></div><div class="records-sidebar-stack"><aside class="records-day-panel"><h3>Detalhes do Dia</h3></aside><section class="records-closure-card"><h3>Fechamento mensal do espelho</h3><span class="records-closure-status open">Em aberto</span><button class="primary">Fechar espelho de ponto</button></section></div></div><dialog class="dialog records-closure-dialog"><form class="card dialog-card records-closure-dialog-card"><label class="records-closure-reason-label">Justificativa<textarea required minlength="8"></textarea></label><div class="records-closure-dialog-actions"><button>Cancelar</button><button class="primary">Confirmar</button></div></form></dialog></section>`});
+ assert.equal(await page.locator('.records-layout').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);
+ assert.equal(await page.locator('.records-sidebar-stack').locator('> *').count(),2);
+ assert.equal(await page.locator('.records-table-area .table-wrap').evaluate(el=>el.scrollWidth>el.clientWidth),true);
+ assert.equal(await page.locator('.records-closure-card button').count(),1);
+ assert.equal(await page.locator('.records-closure-reason-label textarea').getAttribute('minlength'),'8');
+ await page.setViewportSize({width:390,height:844});
+ assert.equal(await page.locator('.records-layout').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),1);
+ assert.equal(await page.locator('.records-sidebar-stack').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),1);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await page.close();
+});
+
+test('monthly closure close/reopen confirmation uses fictional data, validates reasons and calls existing audited endpoints',async t=>{
+ const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
+ const source=read('operacao.js'),start=source.indexOf("const closureCard=$('#records-closure-card')"),end=source.indexOf("$$('[data-records-day]')",start);
+ assert.ok(start>=0&&end>start,'monthly closure controller exists and is extractable for isolated UI testing');
+ const controller=source.slice(start,end);
+ const mockPage=async initial=>{
+  const p=await browser.newPage({viewport:{width:900,height:800}});
+  await p.setContent(`<main id="content"><section class="records-page"><div class="records-layout"><div class="records-table-area"><table class="records-calendar"><tr><td>Teste fictício</td></tr></table></div><div class="records-sidebar-stack"><aside class="records-day-panel"><h3>Detalhes do Dia</h3></aside><section class="records-closure-card" id="records-closure-card" data-employee="employee-fixture-1" data-year="2026" data-month="11"><header class="records-closure-heading"><h3>Fechamento mensal do espelho</h3></header><div id="records-closure-content" class="records-closure-content" aria-live="polite"><p>Consultando…</p></div><p class="records-closure-audit-note">O fechamento e a reabertura ficam registrados no histórico de auditoria.</p></section></div></div><dialog id="records-closure-dialog"><form method="dialog" id="records-closure-confirm-form"><button type="button" id="records-closure-dialog-x">×</button><span id="records-closure-dialog-eyebrow"></span><h2 id="records-closure-dialog-title"></h2><p id="records-closure-dialog-lead"></p><div id="records-closure-facts"></div><label>Justificativa obrigatória<textarea id="records-closure-reason" name="reason" minlength="8" maxlength="2000" required></textarea></label><p id="records-closure-dialog-error" role="alert" hidden></p><button type="button" id="records-closure-cancel">Cancelar</button><button type="submit" id="records-closure-confirm">Confirmar</button></form></dialog></section></main>`);
+  await p.evaluate(initial=>{
+   window.mockState=initial;window.mockCalls=[];window.reloadViews=[];
+   window.api=async(path,opts={})=>{window.mockCalls.push({path,opts});if(opts.method==='POST'){const body=JSON.parse(opts.body||'{}');if(path.endsWith('/close'))window.mockState={closed:true,item:{reason:body.reason,created_at:'2026-11-29T12:00:00Z',actor_name:'Gestora fictícia'}};if(path.endsWith('/reopen'))window.mockState={closed:false};return{ok:true}}return window.mockState};
+   window.apiAllClockAnomalies=async(path)=>{window.anomalyPath=path;return{items:[{employee_id:'employee-fixture-1',work_date:'2026-11-03'},{employee_id:'employee-fixture-1',work_date:'2026-11-28'},{employee_id:'other-employee',work_date:'2026-11-28'},{employee_id:'employee-fixture-1',work_date:'2026-12-01'}]}};
+   window.esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));window.formatDateTime=v=>String(v);window.recordsReport={item:{employeeName:'Colaboradora Fictícia'}};window.user={company:{timezone:'America/Sao_Paulo'}};window.message=()=>{};window.load=async view=>{window.reloadViews.push(view)};
+   window.$=s=>document.querySelector(s);window.$$=s=>[...document.querySelectorAll(s)];
+  },initial);
+  await p.addScriptTag({content:controller});
+  await p.waitForFunction(()=>document.querySelector('#records-closure-content')?.textContent.includes('inconsistências pendentes')||document.querySelector('#records-closure-content')?.textContent.includes('2 pendentes')||document.querySelector('#records-closure-content')?.textContent.includes('2 pendente'));
+  return p;
+ };
+ const openPage=await mockPage({closed:false});
+ assert.match(await openPage.locator('#records-closure-content').innerText(),/Em aberto/);
+ assert.match(await openPage.locator('#records-closure-content').innerText(),/2 pendentes/);
+ assert.equal(await openPage.evaluate(()=>window.anomalyPath),'/api/clock-anomalies?from=2026-11-01&to=2026-11-30','pending count is queried for full month, not current date filters');
+ await openPage.locator('[data-closure-action="close"]').click();
+ assert.equal(await openPage.locator('#records-closure-dialog').evaluate(el=>el.open),true);
+ assert.match(await openPage.locator('#records-closure-facts').innerText(),/Colaboradora Fictícia/);
+ assert.match(await openPage.locator('#records-closure-facts').innerText(),/novembro de 2026/i);
+ await openPage.locator('#records-closure-reason').fill('x');await openPage.locator('#records-closure-confirm').click();
+ assert.equal(await openPage.evaluate(()=>window.mockCalls.filter(x=>x.opts.method==='POST').length),0,'invalid short reason must not reach the endpoint');
+ await openPage.locator('#records-closure-reason').fill('Encerramento fictício após conferência mensal');await openPage.locator('#records-closure-confirm').click();
+ await openPage.waitForFunction(()=>window.mockCalls.some(x=>x.opts.method==='POST'));
+ const closeCall=await openPage.evaluate(()=>window.mockCalls.find(x=>x.opts.method==='POST'));
+ assert.match(closeCall.path,/employee-fixture-1\/close$/);assert.equal(JSON.parse(closeCall.opts.body).year,2026);assert.equal(JSON.parse(closeCall.opts.body).month,11);assert.equal(JSON.parse(closeCall.opts.body).reason,'Encerramento fictício após conferência mensal');
+ assert.deepEqual(await openPage.evaluate(()=>window.reloadViews),['records'],'successful closure reloads the currently open report to refresh status');
+ await openPage.close();
+ const closedPage=await mockPage({closed:true,item:{created_at:'2026-11-29T12:00:00Z',actor_name:'Gestora fictícia',reason:'Fechamento de teste'}});
+ const closedText=await closedPage.locator('#records-closure-content').innerText();assert.match(closedText,/Fechado/);assert.match(closedText,/Gestora fictícia/);assert.match(closedText,/Consultar justificativa/);
+ await closedPage.locator('[data-closure-action="reopen"]').click();assert.match(await closedPage.locator('#records-closure-dialog-title').innerText(),/reabertura/i);
+ await closedPage.locator('#records-closure-reason').fill('Reabertura fictícia para correção de teste');await closedPage.locator('#records-closure-confirm').click();
+ await closedPage.waitForFunction(()=>window.mockCalls.some(x=>x.opts.method==='POST'));
+ const reopenCall=await closedPage.evaluate(()=>window.mockCalls.find(x=>x.opts.method==='POST'));
+ assert.match(reopenCall.path,/employee-fixture-1\/reopen$/);assert.equal(JSON.parse(reopenCall.opts.body).reason,'Reabertura fictícia para correção de teste');
+ assert.deepEqual(await closedPage.evaluate(()=>window.reloadViews),['records']);await closedPage.close();
 });

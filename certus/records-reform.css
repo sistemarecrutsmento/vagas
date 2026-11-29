@@ -1,0 +1,152 @@
+/* CERTUS Gestão — reorganização de Registros de Ponto; identidade oficial vinho, grafite e gelo. */
+:root{--records-wine:#7b0636;--records-wine-deep:#510823;--records-ink:#191316;--records-graphite:#343137;--records-ice:#f6f5f6;--records-line:#e7e3e6;--records-muted:#706970;}
+#content:has(.records-page),#content:has(.records-home){min-width:0;}
+.records-home{display:grid;gap:12px;min-width:0;}
+.records-home>.toolbar{margin:0;padding:14px 16px;border:1px solid var(--records-line);border-left:3px solid var(--records-wine);border-radius:11px;background:#fff;}
+.records-home>.toolbar h2{margin:2px 0 3px;color:var(--records-ink);font-size:20px;letter-spacing:-.02em;}
+.records-home>.toolbar p{margin:0;color:var(--records-muted);font-size:11px;}
+.records-home .dashboard-period-context{margin:0;padding:10px 12px;border:1px solid #e9e0e4;border-radius:9px;background:#fcf9fa;color:#61545b;font-size:11px;}
+.records-home .dashboard-period-context strong{color:#34232a;}
+.records-home .dashboard-period-context button{border:0;background:transparent;color:var(--records-wine);font-size:11px;font-weight:750;text-decoration:underline;cursor:pointer;}
+.records-home .records-filters{display:grid;grid-template-columns:minmax(240px,1.5fr) repeat(2,minmax(175px,1fr));gap:9px;margin:0;padding:11px;border:1px solid var(--records-line);border-radius:10px;background:#fff;box-shadow:0 2px 8px rgba(34,21,28,.025);}
+.records-home .records-filters input,.records-home .records-filters select{box-sizing:border-box;width:100%;min-width:0;height:39px;padding:0 11px;border:1px solid #ded9dc;border-radius:7px;background:#fff;color:#302a2e;font:inherit;font-size:11px;}
+.records-home .records-filters input:focus,.records-home .records-filters select:focus,.records-period-controls input:focus,.records-period-controls select:focus{border-color:#9e4566;outline:0;box-shadow:0 0 0 3px rgba(123,6,54,.1);}
+.records-list-section{display:grid;gap:8px;min-width:0;}
+.records-list-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:1px 2px;}
+.records-list-heading h3{margin:0;color:var(--records-ink);font-size:14px;}
+.records-list-heading p{margin:3px 0 0;color:var(--records-muted);font-size:10px;}
+.records-list-count{flex:none;padding:4px 8px;border:1px solid #e5dce0;border-radius:999px;background:#fff;color:#675961;font-size:10px;font-weight:700;}
+.records-employee-list{display:grid;gap:7px;min-width:0;}
+.records-employee{display:grid;grid-template-columns:minmax(220px,1.5fr) minmax(120px,.75fr) minmax(125px,.68fr) auto 16px;align-items:center;gap:12px;min-width:0;padding:9px 12px;border:1px solid var(--records-line);border-radius:9px;background:#fff;color:var(--records-graphite);text-align:left;box-shadow:0 2px 8px rgba(34,21,28,.025);transition:border-color .15s,background .15s;}
+.records-employee:hover{border-color:#c99dad;background:#fdf9fb;}
+.records-person{display:flex;align-items:center;gap:9px;min-width:0;font-weight:400;}
+.records-person-avatar{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border:1px solid #e9d7df;border-radius:50%;background:#f8edf2;color:var(--records-wine);font-size:10px;font-weight:800;}
+.records-person-copy{display:grid;gap:2px;min-width:0;}
+.records-person-copy strong{overflow:hidden;color:#30242a;font-size:11px;font-weight:750;text-overflow:ellipsis;white-space:nowrap;}
+.records-person-copy small,.records-person-branch small{display:block;margin:0;color:#82777d;font-size:9px;line-height:1.35;}
+.records-person-branch{display:grid;gap:3px;min-width:0;}
+.records-person-branch>strong{overflow:hidden;color:#50464b;font-size:10px;font-weight:650;text-overflow:ellipsis;white-space:nowrap;}
+.records-status{width:max-content;max-width:100%;padding:2px 7px;border:1px solid #e6e1e3;border-radius:999px;background:#f5f3f4;color:#655d62;font-size:9px!important;font-weight:700;}
+.records-status.active{border-color:#cfe4d3;background:#edf7ef;color:#2f6f40;}
+.records-status.inactive{background:#f1eff0;color:#71686d;}
+.records-status.leave{border-color:#eedfb9;background:#fff8e8;color:#86631f;}
+.records-alert{display:grid;grid-template-columns:auto auto;align-items:center;justify-content:start;gap:0 5px;color:#6c6469;font-size:9px;}
+.records-alert>strong{grid-row:span 2;color:#936313;font-size:15px;}
+.records-alert.has-anomaly{color:#795b1f;}
+.records-alert>small{font-size:9px;}
+.records-alert:not(.has-anomaly){grid-template-columns:14px auto;color:#39704b;}
+.records-alert:not(.has-anomaly)>i{grid-row:span 2;font-style:normal;font-size:13px;}
+.records-open-label{color:var(--records-wine);font-size:9px;font-weight:750;white-space:nowrap;}
+.records-employee>b{color:#9b8b92;font-size:19px;font-weight:500;text-align:right;}
+.records-page{display:grid;gap:11px;min-width:0;}
+.records-heading{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:13px;padding:11px 13px;border:1px solid var(--records-line);border-left:3px solid var(--records-wine);border-radius:10px;background:#fff;}
+.records-heading>button{min-height:34px;padding:7px 10px;border:1px solid #e3dce0;border-radius:7px;background:#fff;color:#55464e;font-size:10px;font-weight:700;}
+.records-heading>button:hover{border-color:#c79bad;background:#faf6f8;color:var(--records-wine);}
+.records-heading-identity{min-width:0;}
+.records-heading-identity h2{margin:0 0 4px;color:var(--records-ink);font-size:16px;font-weight:800;letter-spacing:-.015em;}
+.records-heading-identity>p{display:flex;flex-wrap:wrap;gap:3px 12px;margin:0;color:#6c6268;font-size:10px;}
+.records-contract-meta{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px;}
+.records-contract-meta>span{display:grid;gap:2px;min-width:145px;padding:5px 8px;border:1px solid #eee9eb;border-radius:6px;background:#fbfafb;}
+.records-contract-meta small{color:#7a7075;font-size:8px;font-weight:700;letter-spacing:.035em;text-transform:uppercase;}
+.records-contract-meta strong{color:#40353b;font-size:10px;font-weight:700;}
+.records-period-controls{grid-template-columns:auto minmax(150px,1fr) auto;gap:8px;padding:9px 10px;border-color:var(--records-line);border-radius:9px;box-shadow:0 2px 8px rgba(34,21,28,.025);}
+.records-period-controls>h3{color:#3b2a32;font-size:14px;font-weight:750;}
+.records-period-controls>button{min-height:33px;padding:6px 10px;border:1px solid #e4dde1;border-radius:7px;background:#fff;color:#55464e;font-size:10px;font-weight:700;white-space:nowrap;}
+.records-period-controls>button:hover{border-color:#c79bad;color:var(--records-wine);}
+.records-period-controls form{gap:8px;}
+.records-period-controls label{gap:4px;color:#5d5359;font-size:9px;font-weight:700;}
+.records-period-controls input,.records-period-controls select{min-height:34px;border-color:#e0dade;border-radius:6px;font-size:10px;}
+.records-layout{grid-template-columns:minmax(0,1fr) minmax(270px,300px);gap:11px;align-items:start;min-width:0;}
+.records-table-area{min-width:0;}
+.records-table-area .table-wrap{max-width:100%;border:1px solid #e5e0e3;border-radius:8px;background:#fff;overscroll-behavior:contain;scrollbar-color:#b49ba5 #f5f2f4;scrollbar-width:thin;}
+.records-calendar{min-width:870px;}
+.records-calendar th{padding:8px 6px;background:#6f0a32;color:#fff;font-size:8px;font-weight:750;letter-spacing:.025em;}
+.records-calendar td{padding:7px 6px;border-bottom:1px solid #eeebed;color:#393238;font-size:9px;line-height:1.35;}
+.records-calendar tbody tr:nth-child(even):not(.records-day-dsr):not(.records-day-abono):not(.records-day-abono-hours):not(.records-day-holiday):not(.records-day-leave){background:#fcfbfc;}
+.records-calendar tbody tr:hover,.records-calendar tbody tr.selected{background:#f5eaf0;}
+.records-calendar tbody tr.records-day-dsr{background:#f4eef1;}
+.records-calendar tbody tr.records-day-holiday{background:#f3f0f2;}
+.records-calendar tbody tr.records-day-leave{background:#f2f0f4;}
+.records-calendar tbody tr.records-day-abono,.records-calendar tbody tr.records-day-abono-hours{background:#fbf4dc;}
+.records-calendar tbody tr.records-day-abono td:first-child,.records-calendar tbody tr.records-day-abono-hours td:first-child{box-shadow:inset 3px 0 #c5a34c;}
+.records-balance-value{display:inline-block;min-width:54px;font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap;}
+.records-balance-value.positive{color:#287445;}
+.records-balance-value.negative{color:#a02f3a;}
+.records-balance-value.zero,.records-balance-value.neutral{color:#716970;font-weight:600;}
+.records-sidebar-stack{display:grid;gap:10px;min-width:0;}
+.records-day-panel{position:sticky;top:10px;max-height:min(52vh,560px);overflow:auto;padding:13px;border:1px solid var(--records-line);border-top:2px solid var(--records-wine);border-radius:9px;background:#fff;box-shadow:0 2px 9px rgba(34,21,28,.04);}
+.records-day-panel h3{color:var(--records-wine-deep);font-size:14px;}
+.records-day-panel h4{color:#33272d;font-size:11px;}
+.records-day-panel p{color:#51474d;font-size:10px;line-height:1.48;}
+.records-day-panel .records-daily-balance{border:1px solid #eee8eb;background:#f7f6f7;}
+.records-day-panel details{font-size:9px;}
+.records-day-panel details summary{color:#51434a;font-weight:700;}
+.records-day-panel details p{font-size:9px;}
+.records-day-panel>.primary{min-height:36px;border-radius:7px;background:#7b0636;font-size:10px;font-weight:750;}
+.records-day-panel.collapsed{display:none;}
+.records-panel-close{display:block;width:25px;height:25px;padding:0;border-radius:6px!important;}
+.records-closure-card{display:grid;gap:9px;min-width:0;padding:12px;border:1px solid #e4dce0;border-top:2px solid var(--records-wine);border-radius:9px;background:#fff;box-shadow:0 2px 9px rgba(34,21,28,.04);}
+.records-closure-heading{display:flex;align-items:center;gap:8px;}
+.records-closure-heading h3{margin:0;color:#4d2030;font-size:12px;font-weight:800;}
+.records-closure-icon{display:grid;place-items:center;flex:0 0 27px;width:27px;height:27px;border:1px solid #eadce2;border-radius:7px;background:#faf3f6;color:var(--records-wine);}
+.records-closure-icon svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.8;}
+.records-closure-content{display:grid;gap:7px;min-width:0;}
+.records-closure-loading,.records-closure-inline-error{margin:0;color:#756970;font-size:10px;line-height:1.45;}
+.records-closure-inline-error{padding:8px;border:1px solid #efd2d5;border-radius:6px;background:#fff5f5;color:#8d3039;}
+.records-closure-competence,.records-closure-state-row,.records-closure-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;}
+.records-closure-competence>span,.records-closure-state-row>span:first-child,.records-closure-meta>span{color:#665b61;font-size:10px;}
+.records-closure-competence>strong,.records-closure-meta>strong{color:#30252b;font-size:10px;font-weight:750;text-align:right;}
+.records-closure-state-row{padding:7px 8px;border:1px solid #eee9eb;border-radius:6px;background:#faf9fa;}
+.records-closure-status{display:inline-flex;align-items:center;gap:5px;width:max-content;padding:3px 8px;border:1px solid transparent;border-radius:999px;font-size:9px;font-weight:800;white-space:nowrap;}
+.records-closure-status i{width:6px;height:6px;border-radius:50%;background:currentColor;}
+.records-closure-status.open{border-color:#efdfb8;background:#fff7e3;color:#86621c;}
+.records-closure-status.closed{border-color:#cae5d0;background:#edf7ef;color:#2f7342;}
+.records-closure-state-row.pending strong{color:#645961;font-size:10px;}
+.records-closure-state-row.pending strong.has-pending{color:#8d5c13;}
+.records-closure-meta{padding:0 2px;}
+.records-closure-reason{padding:6px 8px;border:1px solid #eee8eb;border-radius:6px;background:#fcfbfc;font-size:9px;}
+.records-closure-reason summary{color:#6b1838;font-weight:750;cursor:pointer;}
+.records-closure-reason p{margin:6px 0 0;color:#51464c;line-height:1.45;white-space:pre-wrap;}
+.records-closure-blockers{padding:8px;border:1px solid #f0dfbb;border-radius:6px;background:#fff9ea;color:#755a20;font-size:9px;}
+.records-closure-blockers strong{font-size:9px;}
+.records-closure-blockers ul{margin:5px 0 0;padding-left:16px;}
+.records-closure-blocked-note,.records-closure-permission-note{margin:0;color:#796f74;font-size:9px;line-height:1.4;}
+.records-closure-actions{display:grid;}
+.records-closure-actions button{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:37px;padding:8px 10px;border-radius:7px;font-size:10px;font-weight:750;}
+.records-closure-actions .primary{background:#7b0636;border-color:#6c092f;color:#fff;}
+.records-closure-actions .secondary{border:1px solid #dcd1d7;background:#faf8f9;color:#6e1838;}
+.records-closure-actions button:disabled{opacity:.48;cursor:not-allowed;}
+.records-closure-actions svg{width:14px;height:14px;stroke:currentColor;stroke-width:1.8;}
+.records-closure-audit-note{display:flex;align-items:flex-start;gap:5px;margin:0;color:#6f646a;font-size:9px;line-height:1.4;}
+.records-closure-audit-note svg{flex:none;width:13px;height:13px;stroke:#6f646a;stroke-width:1.8;}
+.records-closure-dialog{width:min(470px,calc(100vw - 28px));max-width:470px;padding:0;border:0;border-radius:12px;background:transparent;}
+.records-closure-dialog::backdrop{background:rgba(25,19,22,.48);backdrop-filter:blur(2px);}
+.records-closure-dialog-card{position:relative;display:grid;gap:10px;margin:0;padding:20px;border:1px solid #e7dfe3;border-top:3px solid var(--records-wine);border-radius:12px;background:#fff;box-shadow:0 14px 42px rgba(25,13,19,.2);}
+.records-closure-dialog-card .x{position:absolute;top:10px;right:12px;}
+.records-closure-dialog-eyebrow{color:var(--records-wine);font-size:9px;font-weight:800;letter-spacing:.1em;}
+.records-closure-dialog-card h2{margin:0;color:#24171d;font-size:18px;}
+.records-closure-dialog-lead{margin:0;color:#6b6066;font-size:11px;line-height:1.5;}
+.records-closure-facts{display:grid;gap:1px;padding:2px 9px;border:1px solid #eee8eb;border-radius:8px;background:#fbfafb;}
+.records-closure-facts>div{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #eee8eb;}
+.records-closure-facts>div:last-child{border-bottom:0;}
+.records-closure-facts span{color:#746a70;font-size:10px;}
+.records-closure-facts strong{max-width:60%;color:#392d33;font-size:10px;text-align:right;}
+.records-closure-reason-label{display:grid;gap:5px;color:#42363d;font-size:10px;font-weight:750;}
+.records-closure-reason-label textarea{min-height:92px;resize:vertical;padding:9px;border:1px solid #dcd4d8;border-radius:7px;color:#2c2328;font:inherit;font-size:11px;}
+.records-closure-reason-label textarea:focus{border-color:#9e4566;outline:0;box-shadow:0 0 0 3px rgba(123,6,54,.1);}
+.records-closure-dialog-error{margin:0;padding:7px 8px;border-radius:6px;background:#fff1f1;color:#9a3037;font-size:10px;}
+.records-closure-dialog-actions{display:flex;justify-content:flex-end;gap:8px;}
+.records-closure-dialog-actions button{min-height:36px;padding:8px 12px;border-radius:7px;font-size:10px;font-weight:750;}
+.records-closure-dialog-actions .primary{background:#7b0636;border-color:#6c092f;}
+.records-closure-dialog-actions .secondary{border-color:#e0d7dc;background:#fff;color:#53474d;}
+.records-totals .timesheet-period-total{border:1px solid #e6e1e4;border-radius:9px;background:#fff;overflow:hidden;}
+.records-totals .timesheet-period-total>div{padding:10px 11px;border-color:#eee9eb;}
+.records-totals .timesheet-period-total small{color:#756b71;font-size:9px;}
+.records-totals .timesheet-period-total strong{color:#2d2328;font-size:13px;}
+.records-audit{margin:9px 0 0;padding:9px 11px;border-color:#e5dfe2;border-radius:8px;background:#fff;color:#473b41;}
+.records-audit summary{font-size:10px;font-weight:750;}
+.records-audit p{margin:7px 0;padding:7px;border-color:#eee9eb;color:#60565b;font-size:9px;line-height:1.45;}
+@media(max-width:1050px){.records-layout{grid-template-columns:minmax(0,1fr) minmax(255px,275px);gap:9px}.records-employee{grid-template-columns:minmax(180px,1.3fr) minmax(105px,.7fr) minmax(110px,.7fr) auto 14px;gap:8px}.records-open-label{font-size:8px}}
+@media(max-width:760px){.records-home{gap:9px}.records-home>.toolbar{padding:11px 12px}.records-home .records-filters{grid-template-columns:1fr;gap:7px;padding:9px}.records-list-heading h3{font-size:13px}.records-employee{grid-template-columns:minmax(0,1fr) auto 14px;gap:7px 9px;padding:9px}.records-person{grid-column:1;grid-row:1}.records-person-branch{grid-column:1;grid-row:2;padding-left:43px}.records-alert{grid-column:2;grid-row:1/3}.records-open-label{grid-column:2;grid-row:3;justify-self:end}.records-employee>b{grid-column:3;grid-row:1/4}.records-heading{grid-template-columns:1fr;gap:7px;padding:10px}.records-heading>button{justify-self:start}.records-heading-identity h2{font-size:15px}.records-contract-meta{gap:6px}.records-contract-meta>span{flex:1;min-width:135px}.records-period-controls{grid-template-columns:1fr 1fr;gap:7px;padding:8px}.records-period-controls>h3{grid-column:1/-1;grid-row:1;order:-1}.records-period-controls>button{min-width:0;padding:6px;font-size:9px}.records-period-controls form{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.records-period-controls form button{grid-column:1/-1}.records-layout{grid-template-columns:minmax(0,1fr);gap:9px}.records-sidebar-stack{grid-row:auto;gap:8px}.records-day-panel{position:relative;top:auto;left:auto;right:auto;bottom:auto;width:auto;max-height:none;overflow:visible;padding:11px;box-shadow:none}.records-closure-card{padding:11px;box-shadow:none}.records-table-area .table-wrap{max-height:55vh;overflow:auto;overscroll-behavior-x:contain}.records-calendar{min-width:830px}.records-calendar th{padding:8px 5px;font-size:8px}.records-calendar td{padding:7px 5px;font-size:9px}.records-totals .timesheet-period-total{grid-template-columns:repeat(2,minmax(0,1fr))}.records-closure-dialog-card{padding:17px}.records-closure-dialog-actions button{flex:1}}
+@media(max-width:420px){.records-employee{grid-template-columns:minmax(0,1fr) auto 12px}.records-alert{font-size:8px}.records-alert>small{max-width:90px;font-size:8px}.records-open-label{font-size:8px}.records-contract-meta>span{min-width:100%;}.records-period-controls label{font-size:8px}.records-closure-dialog-actions{flex-direction:column-reverse}.records-closure-dialog-actions button{width:100%}}
+@media(prefers-reduced-motion:reduce){.records-employee{transition:none!important;}}
