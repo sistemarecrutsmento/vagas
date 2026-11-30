@@ -26,7 +26,8 @@ test('authenticated legal-document portal filters by role and downloads only thr
   const companyId = '11111111-1111-4111-8111-111111111111';
   const calls = [];
   try {
-    await page.setContent('<main id="content"></main><p id="message"></p>');
+    await page.route('https://legal-documents.test/**', route => route.fulfill({status:200,contentType:'text/html',body:'<main id="content"></main><p id="message"></p>'}));
+    await page.goto('https://legal-documents.test/');
     await page.addScriptTag({ content: script });
     const result = await page.evaluate(async ({ companyId }) => {
       const requestLog = [];
