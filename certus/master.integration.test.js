@@ -333,3 +333,39 @@ test('Master generates only an unsigned draft from the selected active subscript
  assert.match(script,/Baixar PDF de minuta não assinada/);
  assert.doesNotMatch(script,/send.*contract.*signature/i);
 });
+
+
+test('contract-signing console matches the version-scoped API and fails closed until review and party checks match',()=>{
+ const start=script.indexOf('function bindContractSigningConsole(');
+ const end=script.indexOf('\n const reviewFile=',start);
+ const consoleSource=script.slice(start,end);
+ assert.ok(start>=0&&end>start,'signing console binding exists');
+ for(const route of ['/api/master/contract-signing/status','/signing-sessions','/preview']) assert.ok(consoleSource.includes(route),route);
+ for(const route of ['/legal-approval','/party-checks','/send']) assert.ok(script.includes(route),route);
+ assert.match(consoleSource,/state\.legalApproval\.document_sha256===state\.sha256/);
+ assert.match(consoleSource,/c\.party_role===row\.party_role&&c\.signer_name===row\.signer_name&&c\.document_sha256===state\.sha256/);
+ assert.match(script,/state\.previewSessionId!==d\.session_id\|\|!state\.previewHash/);
+ assert.match(script,/if\(!d\.confirm_send\)/);
+ assert.match(script,/window\.confirm|if\(!confirm\(text\)\)return/);
+ assert.match(script,/confirm_send:true,preview_sha256:state\.previewHash/);
+ assert.match(consoleSource,/email_delivery_ready===true/);
+ assert.match(script,/review_document_sha256=await fileHash\(f\.elements\.review_file\.files\[0\]\)/);
+ assert.doesNotMatch(consoleSource,/data:\s*await fileHash/);
+});
+
+test('Master exposes delivery telemetry without OTP values and verifies the signed PDF using the authoritative response hash',()=>{
+ const start=script.indexOf('function bindContractSigningConsole(');
+ const end=script.indexOf('\n const reviewFile=',start);
+ const source=script.slice(start,end);
+ assert.ok(start>=0&&end>start,'signing console binding exists');
+ for(const field of ['x.deliveries','d.kind','d.generation','d.state','d.attempt_count','d.last_outcome','d.created_at']) assert.ok(source.includes(field),`delivery field ${field}`);
+ assert.ok(source.includes("const path=APIbase+'/'+encodeURIComponent(state.contractId)+'/versions/'+encodeURIComponent(state.versionId)+'/signed.pdf'"));
+ assert.match(source,/X-Document-SHA256/);
+ assert.match(source,/expected&&actual!==expected/);
+ assert.match(source,/calculado localmente/);
+ assert.match(source,/content-type.*application\/pdf/);
+ assert.match(source,/x\.public_reference/);
+ assert.match(source,/x\.verification_url/);
+ assert.match(source,/u\.hostname!==\x27certusbyvagasio\.com\.br\x27/);
+ assert.match(source,/u\.pathname!==\x27\/verificar-assinatura\.html\x27/);
+});
