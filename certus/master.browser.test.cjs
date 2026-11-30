@@ -73,7 +73,49 @@ test('Portal Master requires and verifies a second factor before opening an admi
   await page.goto(`${origin}/certus/master.html`,{waitUntil:'domcontentloaded'});
   await page.getByLabel('E-mail Master').fill('master@example.test');await page.getByLabel('Senha',{exact:true}).fill('fake-only-password');await page.getByRole('button',{name:'Entrar'}).click();
   const otp=page.getByLabel('Código do autenticador');await otp.waitFor({state:'visible'});assert.equal(calls.filter(c=>c.path==='/api/master/auth/login').length,1);assert.equal(calls.filter(c=>c.path==='/api/auth/totp/verify').length,0);
-  await otp.fill('123456');await page.getByRole('button',{name:'Confirmar código'}).click();await page.getByText(/Olá, Master 2FA Fixture/).waitFor();
+  await otp.fill('123456');await page.getByRole('button',{name:'Confirmar código'}).click();await page.getByRole('heading',{name:'Visão geral da plataforma'}).waitFor();
   assert.equal(calls.filter(c=>c.path==='/api/auth/totp/verify').length,1);
+ }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
+});
+
+
+test('Master records a synthetic data-subject request through response and closure without sending externally',async()=>{
+ let origin;const server=http.createServer((req,res)=>{if(req.url==='/certus/master.html'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(html.replace('<head>','<head><base href="'+origin+'/certus/">'))}const logo=req.url==='/certus/certus-logo-color.png'?'certus-logo-color.png':req.url==='/certus/certus-logo-white.png'?'certus-logo-white.png':null;if(logo){res.writeHead(200,{'content-type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,logo)))}res.writeHead(404);res.end('Not found')});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin=`http://127.0.0.1:${server.address().port}`;
+ const browser=await chromium.launch({headless:true}),page=await browser.newPage(),calls=[];const requestId='77777777-7777-4777-8777-777777777777';let item=null,events=[];
+ const company={id:companyId,name:'Synthetic Company',slug:'synthetic-company',status:'active'};
+ await page.route('https://certus-api.onrender.com/**',async route=>{
+  const req=route.request(),u=new URL(req.url()),body=req.postDataJSON?.()||{},headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Allow-Methods':'GET,POST,PATCH,OPTIONS','Cache-Control':'no-store'};
+  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});calls.push({method:req.method(),path:u.pathname,body});
+  const json=(value,status=200)=>route.fulfill({status,contentType:'application/json',headers,body:JSON.stringify(value)});
+  if(u.pathname==='/api/master/auth/login'&&req.method()==='POST')return json({access_token:'synthetic-master-token',user:{id:'master-fixture',name:'Synthetic Master',email:'master@example.test',role:'master'}});
+  if(u.pathname==='/api/master/overview')return json({items:[company],total:1,active:1,trial:0,suspended:0});
+  if(u.pathname==='/api/master/data-subject-requests'&&req.method()==='GET')return json({items:item?[item]:[]});
+  if(u.pathname==='/api/master/data-subject-requests'&&req.method()==='POST'){
+   assert.deepEqual(Object.keys(body).sort(),['company_id','intake_channel','request_type','subject_reference']);assert.equal(body.company_id,companyId);assert.equal(body.subject_reference,'CASE-SYNTH-UI-001');
+   item={id:requestId,company_id:body.company_id,request_type:body.request_type,subject_reference:body.subject_reference,intake_channel:body.intake_channel,status:'received',created_at:'2026-11-29T10:00:00Z'};events=[{event_type:'intake_recorded',to_status:'received',created_at:'2026-11-29T10:00:00Z'}];return json({item},201);
+  }
+  if(u.pathname===`/api/master/data-subject-requests/${requestId}`&&req.method()==='GET')return json({request:item,events});
+  if(u.pathname===`/api/master/data-subject-requests/${requestId}/status`&&req.method()==='PATCH'){
+   assert.equal(body.status,'under_review');item.status=body.status;events.push({event_type:'status_changed',from_status:'received',to_status:body.status,note:body.note,created_at:'2026-11-29T10:01:00Z'});return json({item});
+  }
+  if(u.pathname===`/api/master/data-subject-requests/${requestId}/responses`&&req.method()==='POST'){
+   item.status='response_recorded';events.push({event_type:'response_recorded',from_status:'under_review',to_status:item.status,response_channel:body.response_channel,note:body.summary,created_at:'2026-11-29T10:02:00Z'});return json({item,message:'Response log saved. No email, message, or external response was sent.'});
+  }
+  if(u.pathname===`/api/master/data-subject-requests/${requestId}/close`&&req.method()==='POST'){
+   item.status='closed';events.push({event_type:'closure_recorded',from_status:'response_recorded',to_status:'closed',note:body.closure_summary,created_at:'2026-11-29T10:03:00Z'});return json({item});
+  }
+  return json({items:[],note:'Synthetic empty fixture'});
+ });
+ try{
+  await page.goto(`${origin}/certus/master.html`,{waitUntil:'domcontentloaded'});
+  await page.getByLabel('E-mail Master').fill('master@example.test');await page.getByLabel('Senha',{exact:true}).fill('synthetic-only-password');await page.getByRole('button',{name:'Entrar'}).click();
+  await page.getByRole('heading',{name:'Visão geral da plataforma'}).waitFor();await page.getByRole('button',{name:'Pedidos de titulares (LGPD)',exact:true}).click();
+  await page.getByRole('heading',{name:'Registrar entrada'}).waitFor();await page.getByLabel('Categoria do pedido').selectOption('access');await page.getByLabel('Canal de entrada').selectOption('web_form');await page.getByLabel('Referência interna opaca').fill('CASE-SYNTH-UI-001');await page.getByRole('button',{name:'Registrar pedido'}).click();
+  await page.getByText('CASE-SYNTH-UI-001',{exact:true}).first().waitFor();await page.getByRole('button',{name:'Histórico'}).click();
+  await page.locator('.master-data-subject-status [name="status"]').selectOption('under_review');await page.locator('.master-data-subject-status [name="note"]').fill('Synthetic status audit note');await page.locator('.master-data-subject-status button[type="submit"]').click();
+  await page.locator('#master-data-subject-response [name="response_channel"]').selectOption('email');await page.locator('#master-data-subject-response [name="summary"]').fill('Synthetic response record, nothing sent');await page.locator('#master-data-subject-response button[type="submit"]').click();
+  await page.locator('#master-data-subject-close [name="closure_summary"]').fill('Synthetic closure summary only');await page.locator('#master-data-subject-close button[type="submit"]').click();
+  assert.deepEqual(events.map(e=>e.event_type),['intake_recorded','status_changed','response_recorded','closure_recorded']);assert.equal(item.status,'closed');assert.equal(calls.filter(c=>c.path.includes('/data-subject-requests')).length>=9,true);assert.ok(!calls.some(c=>/email|whatsapp|send/i.test(c.path)));
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
 });
