@@ -58,9 +58,9 @@ test('Master signing console previews a synthetic invite and keeps real delivery
   await page.waitForFunction(()=>document.querySelector('#contract-signing-status')?.textContent.includes('entrega de e-mail configurada'));
   await page.locator('#sign-contract').selectOption(contractId);
   await page.locator('#sign-version').waitFor({state:'visible'});
-  await page.locator(`#sign-version option[value="${versionId}"]`).waitFor();
+  await page.locator(`#sign-version option[value="${versionId}"]`).waitFor({state:'attached'});
   await page.locator('#sign-version').selectOption(versionId);
-  await page.locator(`#sign-send-form select[name="session_id"] option[value="${sessionId}"]`).waitFor();
+  await page.locator(`#sign-send-form select[name="session_id"] option[value="${sessionId}"]`).waitFor({state:'attached'});
   await page.locator('#sign-send-form select[name="session_id"]').selectOption(sessionId);
   const send=page.locator('#sign-send-button');
   assert.equal(await send.isDisabled(),true,'send stays disabled without version-matched counsel review and party check even when delivery status is true');
