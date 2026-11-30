@@ -157,7 +157,7 @@ test('attendance review separates odd effective-mark parity from operational iss
 });
 
 test('active management bundle consumes backend closure readiness and gates confirmation by current permission',()=>{
- const start=activeUi.indexOf('const refreshRecordsClosure=async'),end=activeUi.indexOf('refreshRecordsClosure();',start),flow=activeUi.slice(start,end);
+ const start=activeUi.indexOf('const refreshRecordsClosure=async'),end=activeUi.indexOf("$('#records-closure-dialog-x')",start),flow=activeUi.slice(start,end);
  assert.ok(start>=0&&end>start,'active closure screen and handlers exist');
  assert.match(flow,/closure\/preview\?year=\$\{year\}&month=\$\{month\}/);
  assert.match(flow,/inspectRecordsClosureSnapshot\(state,preview\)/);
