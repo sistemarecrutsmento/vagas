@@ -114,14 +114,14 @@ test('PWA refreshes the management script for the corrected MaxClean report',()=
  assert.match(html,/operacao-schedules-v2\.js\?v=schedules-module-20261129/);
 });
 
-test('timesheet classifies daily result by signed balance, so early departure and overtime cannot coexist',()=>{
- const start=ui.indexOf('function reportObservations(d){'),end=ui.indexOf('\n',start);assert.ok(start>=0&&end>start);
- const context={};vm.runInNewContext(`${ui.slice(start,end)};globalThis.f=reportObservations;`,context);
+test('timesheet distinguishes gross daily overtime facts from signed daily balance',()=>{
+ const start=managementUi.indexOf('function reportPreciseDurationMinutes('),obs=managementUi.indexOf('function reportObservations(d){'),end=managementUi.indexOf('\n',obs);assert.ok(start>=0&&obs>start&&end>obs);
+ const context={};vm.runInNewContext(`${managementUi.slice(start,obs)}${managementUi.slice(obs,end)};globalThis.f=reportObservations;`,context);
  const classify=context.f;
  assert.equal(classify({dailyBalanceMinutes:-240,extra50Minutes:0,extra100Minutes:0,calculationBasis:'recorded_partial_compared_with_schedule'}),'Déficit de jornada');
  assert.equal(classify({dailyBalanceMinutes:0,extra50Minutes:0,extra100Minutes:0,calculationBasis:'recorded_partial_compared_with_schedule'}),'—');
- assert.equal(classify({dailyBalanceMinutes:60,extra50Minutes:60,extra100Minutes:0}),'Extra 50%');
- assert.equal(classify({dailyBalanceMinutes:0,extra50Minutes:60,extra100Minutes:0}),'—');
+ assert.equal(classify({dailyBalanceMinutes:60,extra50Minutes:60,extra100Minutes:0}),'Extra 50% 60min');
+ assert.equal(classify({dailyBalanceMinutes:0,extra50Minutes:60,extra100Minutes:0}),'Extra 50% 60min');
 });
 
 test('current-day officially confirmed attendance states stay visible while unknown/review remain unclassified',()=>{
