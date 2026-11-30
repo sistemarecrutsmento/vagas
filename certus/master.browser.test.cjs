@@ -80,7 +80,7 @@ test('Portal Master requires and verifies a second factor before opening an admi
 
 
 test('Master records a synthetic data-subject request through response and closure without sending externally',async()=>{
- let origin;const server=http.createServer((req,res)=>{if(req.url==='/certus/master.html'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(html.replace('<head>','<head><base href="'+origin+'/certus/'))}const logo=req.url==='/certus/certus-logo-color.png'?'certus-logo-color.png':req.url==='/certus/certus-logo-white.png'?'certus-logo-white.png':null;if(logo){res.writeHead(200,{'content-type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,logo)))}res.writeHead(404);res.end('Not found')});
+ let origin;const server=http.createServer((req,res)=>{if(req.url==='/certus/master.html'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(html.replace('<head>','<head><base href="'+origin+'/certus/">'))}const logo=req.url==='/certus/certus-logo-color.png'?'certus-logo-color.png':req.url==='/certus/certus-logo-white.png'?'certus-logo-white.png':null;if(logo){res.writeHead(200,{'content-type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,logo)))}res.writeHead(404);res.end('Not found')});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin=`http://127.0.0.1:${server.address().port}`;
  const browser=await chromium.launch({headless:true}),page=await browser.newPage(),calls=[];const requestId='77777777-7777-4777-8777-777777777777';let item=null,events=[];
  const company={id:companyId,name:'Synthetic Company',slug:'synthetic-company',status:'active'};
@@ -92,8 +92,8 @@ test('Master records a synthetic data-subject request through response and closu
   if(u.pathname==='/api/master/overview')return json({items:[company],total:1,active:1,trial:0,suspended:0});
   if(u.pathname==='/api/master/data-subject-requests'&&req.method()==='GET')return json({items:item?[item]:[]});
   if(u.pathname==='/api/master/data-subject-requests'&&req.method()==='POST'){
-   assert.deepEqual(Object.keys(body).sort(),['intake_channel','request_type','subject_reference']);assert.equal(body.subject_reference,'CASE-SYNTH-UI-001');
-   item={id:requestId,company_id:null,request_type:body.request_type,subject_reference:body.subject_reference,intake_channel:body.intake_channel,status:'received',created_at:'2026-11-29T10:00:00Z'};events=[{event_type:'intake_recorded',to_status:'received',created_at:'2026-11-29T10:00:00Z'}];return json({item},201);
+   assert.deepEqual(Object.keys(body).sort(),['company_id','intake_channel','request_type','subject_reference']);assert.equal(body.company_id,companyId);assert.equal(body.subject_reference,'CASE-SYNTH-UI-001');
+   item={id:requestId,company_id:body.company_id,request_type:body.request_type,subject_reference:body.subject_reference,intake_channel:body.intake_channel,status:'received',created_at:'2026-11-29T10:00:00Z'};events=[{event_type:'intake_recorded',to_status:'received',created_at:'2026-11-29T10:00:00Z'}];return json({item},201);
   }
   if(u.pathname===`/api/master/data-subject-requests/${requestId}`&&req.method()==='GET')return json({request:item,events});
   if(u.pathname===`/api/master/data-subject-requests/${requestId}/status`&&req.method()==='PATCH'){
