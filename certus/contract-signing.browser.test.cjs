@@ -50,6 +50,7 @@ test('Master signing console previews a synthetic invite and keeps real delivery
   if(u.pathname===`/api/master/companies/${companyId}/contracts/${contractId}/versions`&&req.method()==='GET')return json({items:[{id:versionId,version:1,legal_review_status:'pending',document_sha256:contract.current_document_sha256}]});
   if(u.pathname===`/api/master/companies/${companyId}/contracts/${contractId}/versions/${versionId}/signing-sessions`&&req.method()==='GET')return json({items:[session,otpSession],legal_approval:{document_sha256:contract.current_document_sha256,reviewer_organization:'Synthetic Review Group',review_reference:'synthetic-review-ref-2026',review_document_sha256:'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',required_witness_count:0},party_checks:[{party_role:session.party_role,signer_name:session.signer_name,document_sha256:contract.current_document_sha256,identity_document_sha256:'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',authority_document_sha256:'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',checked_at:'2026-11-29T20:00:00Z'}]});
   if(u.pathname===`/api/master/companies/${companyId}/contracts/${contractId}/versions/${versionId}/signed.pdf`&&req.method()==='GET')return route.fulfill({status:200,headers:{...common,'content-type':'application/pdf','X-Document-SHA256':pdfHash,'content-disposition':'attachment; filename=certus-contrato-assinado.pdf'},body:pdf});
+  if(u.pathname===`/api/master/companies/${companyId}/contracts/simulations`&&req.method()==='POST')return json({simulation:true,label:'SIMULAÇÃO — SEM VALIDADE COMERCIAL — NÃO É CONTRATO REAL',reference:'abcdef0123456789abcdef0123456789',document_sha256:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',artifact_sha256:pdfHash,artifact_pdf_base64:pdf.toString('base64'),signature_count:2,otp_results:[{otp_verified:true,provider_called:false,delivered_externally:false},{otp_verified:true,provider_called:false,delivered_externally:false}],public_verification_url:'https://certus-api.onrender.com/api/public/contracts/simulations/abcdef0123456789abcdef0123456789',email_provider_called:false,external_notifications_sent:false});
   if(u.pathname===`/api/master/companies/${companyId}/contracts/${contractId}/signing-sessions/${sessionId}/preview`&&req.method()==='GET')return json({item:{to:session.signer_email,subject:'Synthetic signature invitation',text:exactText,html:exactHtml,preview_sha256:previewHash}});
   if(u.pathname.endsWith(`/signing-sessions/${sessionId}/send`)&&req.method()==='POST')return json({note:'Synthetic send request intercepted; no email sent.'});
   if(u.pathname==='/api/master/dashboard')return json({items:[]});
@@ -64,6 +65,29 @@ test('Master signing console previews a synthetic invite and keeps real delivery
   await page.getByRole('button',{name:'Contratos e Testes',exact:true}).click();
   await page.locator('#contract-signing-console').waitFor();
   await page.waitForFunction(()=>document.querySelector('#contract-signing-status')?.textContent.includes('entrega de e-mail configurada'));
+  // Exercise the actual Master simulation button against an intercepted, in-memory API only.
+  const simulationButton=page.locator('#sign-simulation-run');
+  assert.equal(await simulationButton.isVisible(),true,'simulation action is present in the selected company signing console');
+  const desktopViewport=await page.evaluate(()=>({width:innerWidth,scrollWidth:document.documentElement.scrollWidth}));
+  assert.ok(desktopViewport.scrollWidth<=desktopViewport.width,'desktop Master UI must not overflow horizontally');
+  const [simulationDownload]=await Promise.all([page.waitForEvent('download'),simulationButton.click()]);
+  assert.match(simulationDownload.suggestedFilename(),/^certus-simulacao-sem-validade-comercial-[a-f0-9]{32}\.pdf$/);
+  await page.getByRole('link',{name:'Abrir verificador de simulação'}).waitFor();
+  assert.match(await page.locator('#sign-simulation-result').textContent(),/nenhum envio externo/i);
+  const simulationCalls=calls.filter(c=>c.method==='POST'&&c.path===`/api/master/companies/${companyId}/contracts/simulations`);
+  assert.equal(simulationCalls.length,1,'button calls the exact company-scoped simulation API once');
+  assert.equal(simulationCalls[0].authorization,'Bearer synthetic-master-token');
+  assert.equal(simulationCalls[0].body && Object.keys(simulationCalls[0].body).length,0,'simulation sends no customer data');
+  assert.equal(calls.some(c=>/resend|email|otp/i.test(c.path)&&!c.path.includes('/api/master/contract-signing/status')),false,'mock browser session never calls mail or OTP provider endpoints');
+  await page.setViewportSize({width:390,height:844});
+  const mobileViewport=await page.evaluate(()=>({width:innerWidth,scrollWidth:document.documentElement.scrollWidth}));
+  assert.ok(mobileViewport.scrollWidth<=mobileViewport.width,'mobile Master UI must not overflow horizontally');
+  await simulationButton.scrollIntoViewIfNeeded();
+  assert.equal(await simulationButton.isVisible(),true,'simulation action remains visible at mobile width');
+  const [mobileDownload]=await Promise.all([page.waitForEvent('download'),simulationButton.click()]);
+  assert.match(mobileDownload.suggestedFilename(),/^certus-simulacao-sem-validade-comercial-[a-f0-9]{32}\.pdf$/);
+  assert.equal(calls.filter(c=>c.method==='POST'&&c.path===`/api/master/companies/${companyId}/contracts/simulations`).length,2);
+  await page.setViewportSize({width:1280,height:720});
   await page.locator('#sign-contract').selectOption(contractId);
   await page.locator('#sign-version').waitFor({state:'visible'});
   await page.locator(`#sign-version option[value="${versionId}"]`).waitFor({state:'attached'});
