@@ -110,21 +110,23 @@ test('management and employee report UI contains no generic Conferir batidas lab
 
 
 test('PWA refreshes the management script for the corrected MaxClean report',()=>{
- assert.match(sw,/certus-static-v\d+-[^']+/);
+ assert.match(sw,/certus-static-v135-maxclean-active-bundle-20261130/);
+ assert.match(activeUi,/extra50Minutes:reportSummaryExtra50Minutes\(visibleDays\)/);
+ assert.match(activeUi,/Déficit de jornada/);
  assert.match(sw,/operacao\.js\?v=maxclean-extras-no-netting-deficit-20261130-v1/);
- assert.match(html,/operacao-schedules-v2\.js\?v=schedules-module-20261129/);
+ assert.match(html,/operacao-schedules-v2\.js\?v=schedules-module-20261129&maxclean-summary=20261130-v1/);assert.match(sw,/operacao-schedules-v2\.js\?v=schedules-module-20261129&maxclean-summary=20261130-v1/);assert.match(sw,/certus-static-v135-maxclean-active-bundle-20261130/);
 });
 
 test('monthly extra-50 summary keeps gross extras separate from deficits',()=>{
- const start=ui.indexOf('function reportSummaryExtra50Minutes('),end=ui.indexOf('\n',start);assert.ok(start>=0&&end>start);
- const context={};vm.runInNewContext(`${ui.slice(start,end)};globalThis.f=reportSummaryExtra50Minutes;`,context);
+ const start=activeUi.indexOf('function reportSummaryExtra50Minutes('),end=activeUi.indexOf('\n',start);assert.ok(start>=0&&end>start);
+ const context={};vm.runInNewContext(`${activeUi.slice(start,end)};globalThis.f=reportSummaryExtra50Minutes;`,context);
  const day=(extra50Minutes,plannedMinutes,workedMinutes)=>({schedule:{start:'08:00',end:'17:30'},status:'complete',extra50Minutes,plannedMinutes,workedMinutes});
  assert.equal(context.f([day(18,480,498),day(0,480,240)]),18);
 });
 
 test('timesheet classifies daily result by signed balance, so early departure and overtime cannot coexist',()=>{
- const start=ui.indexOf('function reportObservations(d){'),end=ui.indexOf('\n',start);assert.ok(start>=0&&end>start);
- const context={};vm.runInNewContext(`${ui.slice(start,end)};globalThis.f=reportObservations;`,context);
+ const start=activeUi.indexOf('function reportObservations(d){'),end=activeUi.indexOf('\n',start);assert.ok(start>=0&&end>start);
+ const context={};vm.runInNewContext(`${activeUi.slice(start,end)};globalThis.f=reportObservations;`,context);
  const classify=context.f;
  assert.equal(classify({dailyBalanceMinutes:-240,extra50Minutes:0,extra100Minutes:0,calculationBasis:'recorded_partial_compared_with_schedule'}),'Déficit de jornada');
  assert.equal(classify({dailyBalanceMinutes:0,extra50Minutes:0,extra100Minutes:0,calculationBasis:'recorded_partial_compared_with_schedule'}),'—');
