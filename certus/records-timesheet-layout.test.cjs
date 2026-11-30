@@ -12,6 +12,7 @@ const css = fs.readFileSync(path.join(__dirname, 'operacao.css'), 'utf8');
 const sw = fs.readFileSync(path.join(__dirname, 'service-worker.js'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const recordsCss=fs.readFileSync(path.join(__dirname,'records-reform.css'),'utf8');
+const announcementCss=fs.readFileSync(path.join(__dirname,'management-announcement.css'),'utf8');
 
 test('employee timesheet screen preview uses readable text while print keeps its compact layout',()=>{
  const screenCss=css.slice(css.indexOf('@media screen{'),css.indexOf('@media screen and (max-width:650px)'));
@@ -110,19 +111,20 @@ test('management and employee report UI contains no generic Conferir batidas lab
 
 
 test('PWA refreshes the management script for the corrected MaxClean report',()=>{
- assert.match(sw,/certus-static-v135-maxclean-active-bundle-20261130/);
+ assert.match(sw,/certus-static-v136-management-announcement-20261204/);
  assert.match(activeUi,/extra50Minutes:reportSummaryExtra50Minutes\(visibleDays\)/);
  assert.match(activeUi,/Déficit de jornada/);
  assert.match(sw,/operacao\.js\?v=maxclean-extras-no-netting-deficit-20261130-v1/);
- assert.match(html,/operacao-schedules-v2\.js\?v=schedules-module-20261129&maxclean-summary=20261130-v1/);assert.match(sw,/operacao-schedules-v2\.js\?v=schedules-module-20261129&maxclean-summary=20261130-v1/);assert.match(sw,/certus-static-v135-maxclean-active-bundle-20261130/);
+ assert.match(html,/operacao-schedules-v2\.js\?v=schedules-module-20261129&maxclean-summary=20261130-v1/);assert.match(sw,/operacao-schedules-v2\.js\?v=schedules-module-20261129&maxclean-summary=20261130-v1/);assert.match(sw,/certus-static-v136-management-announcement-20261204/);
 });
 
 test('monthly extra-50 summary keeps gross extras separate from deficits',()=>{
  const start=activeUi.indexOf('function reportSummaryExtra50Minutes('),end=activeUi.indexOf('\n',start);assert.ok(start>=0&&end>start);
  const context={};vm.runInNewContext(`${activeUi.slice(start,end)};globalThis.f=reportSummaryExtra50Minutes;`,context);
  const day=(extra50Minutes,plannedMinutes,workedMinutes)=>({schedule:{start:'08:00',end:'17:30'},status:'complete',extra50Minutes,plannedMinutes,workedMinutes});
- const incomplete=day(18,480,498);incomplete.status='review';
- assert.equal(context.f([incomplete,day(0,480,240)]),18, 'classified gross extra is retained even when another day is pending');
+ const incomplete=day('18','480','498');incomplete.status='review';
+ assert.equal(context.f([incomplete,day(0,480,240)]),18, 'numeric-string classified gross extra is retained even when another day is pending');
+ assert.equal(context.f([day(null,480,498)]),0, 'unknown overtime is excluded instead of treated as zero-known data');
 });
 
 test('timesheet classifies daily result by signed balance, so early departure and overtime cannot coexist',()=>{
@@ -153,7 +155,7 @@ test('monthly closure is removed from the employee picker and tied to the open i
  assert.match(recordsCss,/records-balance-value\.positive/);assert.match(recordsCss,/records-balance-value\.negative/);assert.match(recordsCss,/records-balance-value\.zero/);
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-layout\{grid-template-columns:minmax\(0,1fr\)/);
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-calendar\{min-width:830px\}/);
- assert.match(html,/records-reform\.css\?v=records-reform-20261130-v2/);assert.match(sw,/records-reform\.css\?v=records-reform-20261130-v2/);assert.match(sw,/certus-static-v135-maxclean-active-bundle-20261130/);
+ assert.match(html,/records-reform\.css\?v=records-reform-20261130-v2/);assert.match(sw,/records-reform\.css\?v=records-reform-20261130-v2/);assert.match(sw,/certus-static-v136-management-announcement-20261204/);
 });
 test('attendance review separates odd effective-mark parity from operational issues and displays per-day breaks',()=>{
  const sourceUi=ui;
@@ -182,4 +184,20 @@ test('active management bundle consumes backend closure readiness and gates conf
  assert.match(activeUi,/records-closure-readiness/);
  assert.match(html,/closure-readiness=20261130-v1/);assert.match(sw,/closure-readiness=20261130-v1/);
  assert.match(recordsCss,/\.records-closure-readiness\.ready/);assert.match(recordsCss,/\.records-closure-readiness\.blocked/);
+});
+
+
+test('all authenticated management users receive the redesign announcement once per session',()=>{
+ assert.match(html,/management-announcement\.css\?v=redesign-notice-20261204-v1/);
+ assert.match(sw,/management-announcement\.css\?v=redesign-notice-20261204-v1/);
+ assert.match(sw,/certus-static-v136-management-announcement-20261204/);
+ assert.match(html,/management-announcement=20261204-v1/);assert.match(sw,/management-announcement=20261204-v1/);
+ assert.match(activeUi,/function showManagementAnnouncement\(\)/);
+ assert.match(activeUi,/company_admin','manager','hr','supervisor/);
+ assert.match(activeUi,/support_session===true/);
+ assert.match(activeUi,/certus-management-announcement-20261204/);
+ assert.match(activeUi,/load\(view\)\.then\(\(\)=>showManagementAnnouncement\(\)\)/);
+ for(const text of ['A Certus está ficando','de cara nova.','04\/12\/2026','funcionando','nosso suporte'])assert.ok(activeUi.includes(text.replace('\/','/')),`notice contains ${text}`);
+ assert.match(announcementCss,/\.management-announcement-dialog/);
+ assert.match(announcementCss,/@media\(max-width:680px\)/);
 });
