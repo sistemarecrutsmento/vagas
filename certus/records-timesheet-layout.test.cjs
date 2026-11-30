@@ -143,7 +143,7 @@ test('monthly closure is removed from the employee picker and tied to the open i
  assert.match(recordsCss,/records-balance-value\.positive/);assert.match(recordsCss,/records-balance-value\.negative/);assert.match(recordsCss,/records-balance-value\.zero/);
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-layout\{grid-template-columns:minmax\(0,1fr\)/);
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-calendar\{min-width:830px\}/);
- assert.match(html,/records-reform\.css\?v=records-reform-20261130-v2/);assert.match(sw,/records-reform\.css\?v=records-reform-20261130-v2/);assert.match(sw,/certus-static-v132-closure-readiness-20261130/);
+ assert.match(html,/records-reform\.css\?v=records-reform-20261130-v2/);assert.match(sw,/records-reform\.css\?v=records-reform-20261130-v2/);assert.match(sw,/certus-static-v133-closure-readiness-fail-closed-20261130/);
 });
 test('attendance review separates odd effective-mark parity from operational issues and displays per-day breaks',()=>{
  const sourceUi=ui;
@@ -157,14 +157,15 @@ test('attendance review separates odd effective-mark parity from operational iss
 });
 
 test('active management bundle consumes backend closure readiness and gates confirmation by current permission',()=>{
- const start=activeUi.indexOf('const refreshRecordsClosure=async'),end=activeUi.indexOf('refreshRecordsClosure();',start),flow=activeUi.slice(start,end);
+ const start=activeUi.indexOf('const refreshRecordsClosure=async'),end=activeUi.indexOf("$('#records-closure-dialog-x')",start),flow=activeUi.slice(start,end);
  assert.ok(start>=0&&end>start,'active closure screen and handlers exist');
  assert.match(flow,/closure\/preview\?year=\$\{year\}&month=\$\{month\}/);
- assert.match(flow,/readiness=preview\.item\?\.readiness/);
- assert.match(flow,/readiness\?\.blockers/);
- assert.match(flow,/readiness\?\.ready===false/);
+ assert.match(flow,/inspectRecordsClosureSnapshot\(state,preview\)/);
+ assert.match(flow,/snapshot\.readiness/);
+ assert.match(flow,/snapshot\.canClose/);
  assert.match(flow,/async function openRecordsClosureConfirmation/);
- assert.match(flow,/if\(!readiness\?\.ready\)/);
+ assert.match(flow,/if\(closureCurrent\.closed!==false\|\|closureCurrent\.closureCanClose!==true\)/);
+ assert.match(flow,/!fresh\.consistent\|\|fresh\.closed!==false\|\|!fresh\.canClose/);
  assert.match(flow,/canClose=\['company_admin','manager','hr'\]/);
  assert.match(flow,/canReopen=\['company_admin','manager'\]/);
  assert.match(flow,/closureBlockerLabel/);
