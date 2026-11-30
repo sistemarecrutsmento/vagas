@@ -144,3 +144,13 @@ test('monthly closure is removed from the employee picker and tied to the open i
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-calendar\{min-width:830px\}/);
  assert.match(html,/records-reform\.css\?v=records-reform-20261129-v1/);assert.match(sw,/records-reform\.css\?v=records-reform-20261129-v1/);assert.match(sw,/certus-static-v130-management-maintenance-until-0800-20261130/);
 });
+test('attendance review separates odd effective-mark parity from operational issues and displays per-day breaks',()=>{
+ const sourceUi=ui;
+ assert.match(sourceUi,/operationalItems=q\.operational_items\|\|\[\]/);
+ assert.match(ui,/Inconsistências de paridade/);assert.match(ui,/Outros pontos para conferência/);
+ assert.match(ui,/quantidade ímpar de marcações efetivas no espelho oficial/);
+ assert.match(ui,/day\.working&&day\.breakMinutes!==undefined\?`<small>Intervalo/);
+ assert.match(ui,/breakMinutes=d\?\.break_minutes\?\?d\?\.breakMinutes\?\?rules\.break_minutes\?\?rules\.breakMinutes\?\?0/);
+ assert.match(html,/attendance-parity-20261130-v1/);
+ assert.match(sw,/attendance-parity-20261130-v1/);
+});
