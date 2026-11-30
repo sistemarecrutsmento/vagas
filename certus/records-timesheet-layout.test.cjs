@@ -238,3 +238,6 @@ test('management math diagnostics UI calls scoped endpoint and renders JSON with
  assert.match(sw,/certus-static-v143-math-diagnostic-20261130/);
  assert.match(recordsCss,/records-math-diagnostic/);
 });
+
+
+test('math diagnostic exposes every daily source timestamp and exact calculation in accessible summary text',()=>{assert.match(activeUi,/id=\"records-math-diagnostic-summary\"/);assert.match(activeUi,/row\.textContent=`\$\{day\.date\} \| \$\{day\.status\}/);assert.match(activeUi,/day\.rawMarks\|\|\[\]/);assert.match(activeUi,/day\.observedPairedSeconds/);assert.match(activeUi,/day\.perMarkDeviations/);assert.match(activeUi,/day\.dailyNetBeforeToleranceSeconds/);assert.match(activeUi,/day\.breakReturnDelaySeconds/)});
