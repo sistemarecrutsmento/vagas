@@ -121,7 +121,8 @@ test('monthly extra-50 summary keeps gross extras separate from deficits',()=>{
  const start=activeUi.indexOf('function reportSummaryExtra50Minutes('),end=activeUi.indexOf('\n',start);assert.ok(start>=0&&end>start);
  const context={};vm.runInNewContext(`${activeUi.slice(start,end)};globalThis.f=reportSummaryExtra50Minutes;`,context);
  const day=(extra50Minutes,plannedMinutes,workedMinutes)=>({schedule:{start:'08:00',end:'17:30'},status:'complete',extra50Minutes,plannedMinutes,workedMinutes});
- assert.equal(context.f([day(18,480,498),day(0,480,240)]),18);
+ const incomplete=day(18,480,498);incomplete.status='review';
+ assert.equal(context.f([incomplete,day(0,480,240)]),18, 'classified gross extra is retained even when another day is pending');
 });
 
 test('timesheet classifies daily result by signed balance, so early departure and overtime cannot coexist',()=>{
