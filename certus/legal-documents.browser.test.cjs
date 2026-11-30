@@ -69,7 +69,7 @@ test('authenticated legal-document portal filters by role and downloads only thr
       const origClick=HTMLAnchorElement.prototype.click;
       HTMLAnchorElement.prototype.click=function(){window.__syntheticDownload={href:this.href,filename:this.download};};
       button.click();
-      await new Promise(resolve=>setTimeout(resolve,25));
+      await new Promise((resolve,reject)=>{const started=Date.now();const timer=setInterval(()=>{if(window.__syntheticDownload){clearInterval(timer);resolve()}else if(Date.now()-started>5000){clearInterval(timer);reject(new Error('Synthetic PDF download did not finish'))}},10)});
       HTMLAnchorElement.prototype.click=origClick;
       return {
         requestLog, available:available.items.map(x=>x.document_key),
