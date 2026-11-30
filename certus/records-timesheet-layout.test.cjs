@@ -213,3 +213,28 @@ test('all authenticated management users receive the redesign announcement once 
  assert.match(announcementCss,/\.management-announcement-dialog/);
  assert.match(announcementCss,/@media\(max-width:680px\)/);
 });
+
+
+test('management timesheet exposes authorized math-diagnostic control and renders source calculations as text',()=>{
+ assert.match(activeUi,/id="records-math-diagnostic"/);
+ assert.match(activeUi,/\/api\/management\/employee-timesheet\/\$\{encodeURIComponent\(recordsEmployeeId\)\}\/math-diagnostics/);
+ assert.match(activeUi,/output\.textContent=JSON\.stringify\(result\.item,null,2\)/);
+ assert.doesNotMatch(activeUi,/records-math-diagnostic-output['"]?\}\.?innerHTML/);
+ assert.match(activeUi,/rawMarkCount/);
+ assert.match(html,/operacao-schedules-v2\.js\?[^"]*math-diagnostic=20261130-v1/);
+ assert.match(sw,/operacao-schedules-v2\.js\?[^'"]*math-diagnostic=20261130-v1/);
+ assert.match(sw,/certus-static-v143-math-diagnostic-20261130/);
+ assert.match(recordsCss,/records-math-diagnostic/);
+});
+
+
+test('management math diagnostics UI calls scoped endpoint and renders JSON with textContent',()=>{
+ assert.match(activeUi,/id="records-math-diagnostic"/);
+ assert.match(activeUi,/math-diagnostics\?year=/);
+ assert.match(activeUi,/output\.textContent=JSON\.stringify\(result\.item,null,2\)/);
+ assert.match(activeUi,/rawMarkCount/);
+ assert.match(html,/math-diagnostic=20261130-v1/);
+ assert.match(sw,/math-diagnostic=20261130-v1/);
+ assert.match(sw,/certus-static-v143-math-diagnostic-20261130/);
+ assert.match(recordsCss,/records-math-diagnostic/);
+});
