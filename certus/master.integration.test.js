@@ -371,7 +371,8 @@ test('Master exposes delivery telemetry without OTP values and verifies the sign
 });
 
 test('data-subject request lifecycle is Master-only, minimal and explicitly non-sending',()=>{
-  for(const text of ['Pedidos de titulares (LGPD)','subject_reference','Registro de resposta','A resposta fica apenas registrada','apiWrite('/api/master/data-subject-requests','POST'','/responses','POST'','/close','POST'']) assert.ok(script.includes(text),text);
+  for(const text of ['Pedidos de titulares (LGPD)','subject_reference','Registrar resposta (não envia)','A resposta fica apenas registrada','apiWrite(\'/api/master/data-subject-requests\',\'POST\'','/responses','/close']) assert.ok(script.includes(text),text);
   assert.match(script,/não inclua nome, CPF, contato, documentos/);
+  assert.match(script,/pattern=\"\(CASE\|REQ\)-\[A-Za-z0-9_\-\]\{1,112\}\"/);
   assert.match(script,/Nenhuma conclusão legal é presumida/);
 });
