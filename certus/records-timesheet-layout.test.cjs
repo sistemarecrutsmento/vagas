@@ -111,7 +111,7 @@ test('management and employee report UI contains no generic Conferir batidas lab
 
 test('PWA refreshes the management script for the corrected MaxClean report',()=>{
  assert.match(sw,/certus-static-v\d+-[^']+/);
- assert.match(sw,/operacao\.js\?v=maxclean-partial-calculation-20261127/);
+ assert.match(sw,/operacao\.js\?v=maxclean-extras-no-netting-deficit-20261130-v1/);
  assert.match(html,/operacao-schedules-v2\.js\?v=schedules-module-20261129/);
 });
 
@@ -150,7 +150,7 @@ test('monthly closure is removed from the employee picker and tied to the open i
  assert.match(recordsCss,/records-balance-value\.positive/);assert.match(recordsCss,/records-balance-value\.negative/);assert.match(recordsCss,/records-balance-value\.zero/);
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-layout\{grid-template-columns:minmax\(0,1fr\)/);
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-calendar\{min-width:830px\}/);
- assert.match(html,/records-reform\.css\?v=records-reform-20261130-v2/);assert.match(sw,/records-reform\.css\?v=records-reform-20261130-v2/);assert.match(sw,/certus-static-v133-closure-readiness-fail-closed-20261130/);
+ assert.match(html,/records-reform\.css\?v=records-reform-20261130-v2/);assert.match(sw,/records-reform\.css\?v=records-reform-20261130-v2/);assert.match(sw,/certus-static-v134-maxclean-report-fixes-20261130/);
 });
 test('attendance review separates odd effective-mark parity from operational issues and displays per-day breaks',()=>{
  const sourceUi=ui;
