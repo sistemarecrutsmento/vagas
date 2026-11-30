@@ -160,11 +160,12 @@ test('active management bundle consumes backend closure readiness and gates conf
  const start=activeUi.indexOf('const refreshRecordsClosure=async'),end=activeUi.indexOf('refreshRecordsClosure();',start),flow=activeUi.slice(start,end);
  assert.ok(start>=0&&end>start,'active closure screen and handlers exist');
  assert.match(flow,/closure\/preview\?year=\$\{year\}&month=\$\{month\}/);
- assert.match(flow,/readiness=preview\.item\?\.readiness/);
- assert.match(flow,/readiness\?\.blockers/);
- assert.match(flow,/readiness\?\.ready===false/);
+ assert.match(flow,/inspectRecordsClosureSnapshot\(state,preview\)/);
+ assert.match(flow,/snapshot\.readiness/);
+ assert.match(flow,/snapshot\.canClose/);
  assert.match(flow,/async function openRecordsClosureConfirmation/);
- assert.match(flow,/if\(!readiness\?\.ready\)/);
+ assert.match(flow,/if\(closureCurrent\.closed!==false\|\|closureCurrent\.closureCanClose!==true\)/);
+ assert.match(flow,/!fresh\.consistent\|\|fresh\.closed!==false\|\|!fresh\.canClose/);
  assert.match(flow,/canClose=\['company_admin','manager','hr'\]/);
  assert.match(flow,/canReopen=\['company_admin','manager'\]/);
  assert.match(flow,/closureBlockerLabel/);
