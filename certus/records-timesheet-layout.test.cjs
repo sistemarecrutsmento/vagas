@@ -111,11 +111,11 @@ test('management and employee report UI contains no generic Conferir batidas lab
 
 
 test('PWA refreshes the management script for the corrected MaxClean report',()=>{
- assert.match(sw,/certus-static-v142-extra-summary-rounded-20261130/);
+ assert.match(sw,/certus-static-v143-math-diagnostic-20261130/);
  assert.match(activeUi,/extra50Minutes:reportSummaryExtra50Minutes\(visibleDays\)/);
  assert.match(activeUi,/Déficit de jornada/);
  assert.match(sw,/operacao\.js\?v=maxclean-extras-no-netting-deficit-20261130-v1/);
- assert.match(html,/operacao-schedules-v2\.js\?v=schedules-module-20261129&maxclean-summary=20261130-v1/);assert.match(sw,/operacao-schedules-v2\.js\?v=schedules-module-20261129&maxclean-summary=20261130-v1/);assert.match(sw,/certus-static-v142-extra-summary-rounded-20261130/);
+ assert.match(html,/operacao-schedules-v2\.js\?v=schedules-module-20261129&maxclean-summary=20261130-v1/);assert.match(sw,/operacao-schedules-v2\.js\?v=schedules-module-20261129&maxclean-summary=20261130-v1/);assert.match(sw,/certus-static-v143-math-diagnostic-20261130/);
 });
 
 test('monthly extra-50 summary keeps gross extras separate from deficits',()=>{
@@ -166,7 +166,7 @@ test('monthly closure is removed from the employee picker and tied to the open i
  assert.match(recordsCss,/records-balance-value\.positive/);assert.match(recordsCss,/records-balance-value\.negative/);assert.match(recordsCss,/records-balance-value\.zero/);
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-layout\{grid-template-columns:minmax\(0,1fr\)/);
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-calendar\{min-width:830px\}/);
- assert.match(html,/records-reform\.css\?v=records-reform-20261130-v2/);assert.match(sw,/records-reform\.css\?v=records-reform-20261130-v2/);assert.match(sw,/certus-static-v142-extra-summary-rounded-20261130/);
+ assert.match(html,/records-reform\.css\?v=records-reform-20261130-v3/);assert.match(sw,/records-reform\.css\?v=records-reform-20261130-v3/);assert.match(sw,/certus-static-v143-math-diagnostic-20261130/);
 });
 test('attendance review separates odd effective-mark parity from operational issues and displays per-day breaks',()=>{
  const sourceUi=ui;
@@ -201,7 +201,7 @@ test('active management bundle consumes backend closure readiness and gates conf
 test('all authenticated management users receive the redesign announcement once per session',()=>{
  assert.match(html,/management-announcement\.css\?v=redesign-notice-20261204-v1/);
  assert.match(sw,/management-announcement\.css\?v=redesign-notice-20261204-v1/);
- assert.match(sw,/certus-static-v142-extra-summary-rounded-20261130/);
+ assert.match(sw,/certus-static-v143-math-diagnostic-20261130/);
  assert.match(html,/management-announcement=20261204-v2&extra-summary-values=20261130-classified-v4&absence-diagnostics=20261130-v2/);assert.match(sw,/management-announcement=20261204-v2&extra-summary-values=20261130-classified-v4&absence-diagnostics=20261130-v2/);
  assert.match(activeUi,/function showManagementAnnouncement\(\)/);
  assert.match(activeUi,/async function shell\(\)/, 'the authenticated management shell awaits API operations safely');
@@ -212,4 +212,29 @@ test('all authenticated management users receive the redesign announcement once 
  for(const text of ['A Certus está ficando','de cara nova.','04\/12\/2026','funcionando','nosso suporte'])assert.ok(activeUi.includes(text.replace('\/','/')),`notice contains ${text}`);
  assert.match(announcementCss,/\.management-announcement-dialog/);
  assert.match(announcementCss,/@media\(max-width:680px\)/);
+});
+
+
+test('management timesheet exposes authorized math-diagnostic control and renders source calculations as text',()=>{
+ assert.match(activeUi,/id="records-math-diagnostic"/);
+ assert.match(activeUi,/\/api\/management\/employee-timesheet\/\$\{encodeURIComponent\(recordsEmployeeId\)\}\/math-diagnostics/);
+ assert.match(activeUi,/output\.textContent=JSON\.stringify\(result\.item,null,2\)/);
+ assert.doesNotMatch(activeUi,/records-math-diagnostic-output['"]?\}\.?innerHTML/);
+ assert.match(activeUi,/rawMarkCount/);
+ assert.match(html,/operacao-schedules-v2\.js\?[^"]*math-diagnostic=20261130-v1/);
+ assert.match(sw,/operacao-schedules-v2\.js\?[^'"]*math-diagnostic=20261130-v1/);
+ assert.match(sw,/certus-static-v143-math-diagnostic-20261130/);
+ assert.match(recordsCss,/records-math-diagnostic/);
+});
+
+
+test('management math diagnostics UI calls scoped endpoint and renders JSON with textContent',()=>{
+ assert.match(activeUi,/id="records-math-diagnostic"/);
+ assert.match(activeUi,/math-diagnostics\?year=/);
+ assert.match(activeUi,/output\.textContent=JSON\.stringify\(result\.item,null,2\)/);
+ assert.match(activeUi,/rawMarkCount/);
+ assert.match(html,/math-diagnostic=20261130-v1/);
+ assert.match(sw,/math-diagnostic=20261130-v1/);
+ assert.match(sw,/certus-static-v143-math-diagnostic-20261130/);
+ assert.match(recordsCss,/records-math-diagnostic/);
 });
