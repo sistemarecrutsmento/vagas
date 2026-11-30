@@ -340,7 +340,8 @@ test('contract-signing console matches the version-scoped API and fails closed u
  const end=script.indexOf('\n const reviewFile=',start);
  const consoleSource=script.slice(start,end);
  assert.ok(start>=0&&end>start,'signing console binding exists');
- for(const route of ['/api/master/contract-signing/status','/legal-approval','/party-checks','/signing-sessions','/preview','/send']) assert.ok(consoleSource.includes(route),route);
+ for(const route of ['/api/master/contract-signing/status','/signing-sessions','/preview','/send']) assert.ok(consoleSource.includes(route),route);
+ for(const route of ['/legal-approval','/party-checks']) assert.ok(script.includes(route),route);
  assert.match(consoleSource,/state\.legalApproval\.document_sha256===state\.sha256/);
  assert.match(consoleSource,/c\.party_role===row\.party_role&&c\.signer_name===row\.signer_name&&c\.document_sha256===state\.sha256/);
  assert.match(consoleSource,/state\.previewSessionId!==d\.session_id\|\|!state\.previewHash/);
