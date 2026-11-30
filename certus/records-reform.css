@@ -107,6 +107,7 @@
 .records-closure-reason{padding:6px 8px;border:1px solid #eee8eb;border-radius:6px;background:#fcfbfc;font-size:9px;}
 .records-closure-reason summary{color:#6b1838;font-weight:750;cursor:pointer;}
 .records-closure-reason p{margin:6px 0 0;color:#51464c;line-height:1.45;white-space:pre-wrap;}
+.records-closure-readiness{padding:8px;border:1px solid #d6d0d3;border-radius:6px;font-size:9px;font-weight:700;line-height:1.4}.records-closure-readiness.ready{border-color:#b9d9c1;background:#f0f8f1;color:#28633b}.records-closure-readiness.blocked{border-color:#f0dfbb;background:#fff9ea;color:#755a20}
 .records-closure-blockers{padding:8px;border:1px solid #f0dfbb;border-radius:6px;background:#fff9ea;color:#755a20;font-size:9px;}
 .records-closure-blockers strong{font-size:9px;}
 .records-closure-blockers ul{margin:5px 0 0;padding-left:16px;}

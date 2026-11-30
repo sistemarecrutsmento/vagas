@@ -7,6 +7,7 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const ui = fs.readFileSync(path.join(__dirname, 'operacao.js'), 'utf8');
+const activeUi=fs.readFileSync(path.join(__dirname,'operacao-schedules-v2.js'),'utf8');
 const css = fs.readFileSync(path.join(__dirname, 'operacao.css'), 'utf8');
 const sw = fs.readFileSync(path.join(__dirname, 'service-worker.js'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
@@ -142,7 +143,7 @@ test('monthly closure is removed from the employee picker and tied to the open i
  assert.match(recordsCss,/records-balance-value\.positive/);assert.match(recordsCss,/records-balance-value\.negative/);assert.match(recordsCss,/records-balance-value\.zero/);
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-layout\{grid-template-columns:minmax\(0,1fr\)/);
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-calendar\{min-width:830px\}/);
- assert.match(html,/records-reform\.css\?v=records-reform-20261129-v1/);assert.match(sw,/records-reform\.css\?v=records-reform-20261129-v1/);assert.match(sw,/certus-static-v131-attendance-shell-sync-20261130/);
+ assert.match(html,/records-reform\.css\?v=records-reform-20261130-v2/);assert.match(sw,/records-reform\.css\?v=records-reform-20261130-v2/);assert.match(sw,/certus-static-v132-closure-readiness-20261130/);
 });
 test('attendance review separates odd effective-mark parity from operational issues and displays per-day breaks',()=>{
  const sourceUi=ui;
@@ -153,4 +154,21 @@ test('attendance review separates odd effective-mark parity from operational iss
  assert.match(ui,/breakMinutes=d\?\.break_minutes\?\?d\?\.breakMinutes\?\?rules\.break_minutes\?\?rules\.breakMinutes\?\?0/);
  assert.match(html,/attendance-parity-20261130-v1/);
  assert.match(sw,/attendance-parity-20261130-v1/);
+});
+
+test('active management bundle consumes backend closure readiness and gates confirmation by current permission',()=>{
+ const start=activeUi.indexOf('const refreshRecordsClosure=async'),end=activeUi.indexOf('$$([data-records-day])',start),flow=activeUi.slice(start,end);
+ assert.ok(start>=0&&end>start,'active closure screen and handlers exist');
+ assert.match(flow,/closure\/preview\?year=\$\{year\}&month=\$\{month\}/);
+ assert.match(flow,/readiness=preview\.item\?\.readiness/);
+ assert.match(flow,/readiness\?\.blockers/);
+ assert.match(flow,/readiness\?\.ready===false/);
+ assert.match(flow,/async function openRecordsClosureConfirmation/);
+ assert.match(flow,/if\(!readiness\?\.ready\)/);
+ assert.match(flow,/canClose=\['company_admin','manager','hr'\]/);
+ assert.match(flow,/canReopen=\['company_admin','manager'\]/);
+ assert.match(flow,/closureBlockerLabel/);
+ assert.match(activeUi,/records-closure-readiness/);
+ assert.match(html,/closure-readiness=20261130-v1/);assert.match(sw,/closure-readiness=20261130-v1/);
+ assert.match(recordsCss,/\.records-closure-readiness\.ready/);assert.match(recordsCss,/\.records-closure-readiness\.blocked/);
 });
