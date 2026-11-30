@@ -107,7 +107,7 @@ test('layout shell and cache versions include the same revised asset URL and rem
   assert.ok(htmlAsset);
   assert.equal(workerAsset, htmlAsset, 'service worker and index use the same app script URL');
   assert.match(htmlAsset, /closure-readiness-fail-closed=20261130-v1/);
-  assert.match(serviceWorker, /certus-static-v133-closure-readiness-fail-closed-20261130/);
+  assert.match(serviceWorker, /certus-static-v134-maxclean-report-fixes-20261130/);
   assert.match(html, /name="viewport"[^>]*width=device-width/);
   assert.match(reformCss, /\.records-closure-card\{[^}]*min-width:0/);
   assert.match(reformCss, /\.records-closure-actions button\{[^}]*width:100%/);
