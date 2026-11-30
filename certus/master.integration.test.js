@@ -352,3 +352,20 @@ test('contract-signing console matches the version-scoped API and fails closed u
  assert.match(script,/review_document_sha256=await fileHash\(f\.elements\.review_file\.files\[0\]\)/);
  assert.doesNotMatch(consoleSource,/data:\s*await fileHash/);
 });
+
+test('Master exposes delivery telemetry without OTP values and verifies the signed PDF using the authoritative response hash',()=>{
+ const start=script.indexOf('function bindContractSigningConsole(');
+ const end=script.indexOf('\n const reviewFile=',start);
+ const source=script.slice(start,end);
+ assert.ok(start>=0&&end>start,'signing console binding exists');
+ for(const field of ['x.deliveries','d.kind','d.generation','d.state','d.attempt_count','d.last_outcome','d.created_at']) assert.ok(source.includes(field),`delivery field ${field}`);
+ assert.ok(source.includes("const path=APIbase+'/'+encodeURIComponent(state.contractId)+'/versions/'+encodeURIComponent(state.versionId)+'/signed.pdf'"));
+ assert.match(source,/X-Document-SHA256/);
+ assert.match(source,/expected&&actual!==expected/);
+ assert.match(source,/calculado localmente/);
+ assert.match(source,/content-type.*application\/pdf/);
+ assert.match(source,/x\.public_reference/);
+ assert.match(source,/x\.verification_url/);
+ assert.match(source,/u\.hostname!==\x27certusbyvagasio\.com\.br\x27/);
+ assert.match(source,/u\.pathname!==\x27\/verificar-assinatura\.html\x27/);
+});
