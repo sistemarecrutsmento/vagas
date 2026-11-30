@@ -7,6 +7,7 @@ on:
       - 'certus/contracts-draft.test.cjs'
       - 'certus/master.integration.test.js'
       - 'certus/master.browser.test.cjs'
+      - 'certus/contract-signing.browser.test.cjs'
       - 'certus/order-master.html'
       - 'certus/order-master.js'
       - 'certus/order-master.css'
@@ -22,6 +23,7 @@ on:
       - 'certus/contracts-draft.test.cjs'
       - 'certus/master.integration.test.js'
       - 'certus/master.browser.test.cjs'
+      - 'certus/contract-signing.browser.test.cjs'
       - 'certus/order-master.html'
       - 'certus/order-master.js'
       - 'certus/order-master.css'
@@ -40,4 +42,4 @@ jobs:
           node-version: 22
       - run: npm install --no-save playwright@1.55.0
       - run: npx playwright install chromium
-      - run: node --test --test-reporter=spec certus/contracts-draft.test.cjs certus/master.integration.test.js certus/master.browser.test.cjs certus/order-master-ui.test.cjs certus/order-master.browser.test.cjs
+      - run: node --test --test-reporter=spec certus/contracts-draft.test.cjs certus/master.integration.test.js certus/master.browser.test.cjs certus/contract-signing.browser.test.cjs certus/order-master-ui.test.cjs certus/order-master.browser.test.cjs
