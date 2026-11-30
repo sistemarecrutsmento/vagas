@@ -69,7 +69,7 @@ test('authenticated legal-document portal filters by role and downloads only thr
       const origClick=HTMLAnchorElement.prototype.click;
       HTMLAnchorElement.prototype.click=function(){window.__syntheticDownload={href:this.href,filename:this.download};};
       button.click();
-      await new Promise(resolve=>setTimeout(resolve,25));
+      await page.waitForFunction(()=>!!window.__syntheticDownload,{timeout:5000});
       HTMLAnchorElement.prototype.click=origClick;
       return {
         requestLog, available:available.items.map(x=>x.document_key),
