@@ -99,7 +99,7 @@ test('Funcionários integram acessos/senhas e mantêm o painel responsivo',async
  assert.match(index,/management-employees-polish\.css\?v=20261129-pro-employees-v2/);
  assert.match(sw,/management-employees-polish\.css\?v=20261129-pro-employees-v2/);
  assert.match(sw,/certus-static-v132-closure-readiness-20261130/);
- assert.match(index,/records-reform\.css\?v=records-reform-20261129-v1/);assert.match(sw,/records-reform\.css\?v=records-reform-20261129-v1/);
+ assert.match(index,/records-reform\.css\?v=records-reform-20261130-v2/);assert.match(sw,/records-reform\.css\?v=records-reform-20261130-v2/);
  const p=await makePage(browser,1365,900);await p.locator('#content').evaluate((el,html)=>{el.innerHTML=html;},employeeDirectoryFixture());
  assert.equal(await p.locator('.employee-summary-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),4);
  assert.equal(await p.locator('.employee-directory-table th').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(250, 247, 248)');
