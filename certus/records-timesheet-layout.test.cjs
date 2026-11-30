@@ -191,8 +191,9 @@ test('all authenticated management users receive the redesign announcement once 
  assert.match(html,/management-announcement\.css\?v=redesign-notice-20261204-v1/);
  assert.match(sw,/management-announcement\.css\?v=redesign-notice-20261204-v1/);
  assert.match(sw,/certus-static-v136-management-announcement-20261204/);
- assert.match(html,/management-announcement=20261204-v1/);assert.match(sw,/management-announcement=20261204-v1/);
+ assert.match(html,/management-announcement=20261204-v2/);assert.match(sw,/management-announcement=20261204-v2/);
  assert.match(activeUi,/function showManagementAnnouncement\(\)/);
+ assert.match(activeUi,/async function shell\(\)/, 'the authenticated management shell awaits API operations safely');
  assert.match(activeUi,/company_admin','manager','hr','supervisor/);
  assert.match(activeUi,/support_session===true/);
  assert.match(activeUi,/certus-management-announcement-20261204/);
