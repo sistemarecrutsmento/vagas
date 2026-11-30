@@ -176,3 +176,11 @@ test('maintenance expires at 08:00 Brasília, keeps the support and employee exe
  assert.match(index,/management-maintenance=20261130-0800-v1/);
  assert.match(serviceWorker,/certus-static-v130-management-maintenance-until-0800-20261130/);assert.match(serviceWorker,/management-maintenance=20261130-0800-v1/);
 });
+
+
+test('service worker precaches the exact current schedule script URL from the app shell',()=>{
+ const scheduleScript=index.match(/<script src="([^"]*operacao-schedules-v2\.js[^"]*)"><\/script>/);
+ assert.ok(scheduleScript,'schedule script tag not found in index');
+ assert.ok(serviceWorker.includes(`'${scheduleScript[1]}'`),'service worker cache key must match the current HTML asset URL exactly');
+ assert.match(serviceWorker,/VERSION='certus-static-v131-attendance-shell-sync-20261130'/);
+});
