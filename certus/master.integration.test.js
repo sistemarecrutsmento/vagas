@@ -333,3 +333,21 @@ test('Master generates only an unsigned draft from the selected active subscript
  assert.match(script,/Baixar PDF de minuta não assinada/);
  assert.doesNotMatch(script,/send.*contract.*signature/i);
 });
+
+
+test('contract-signing console matches the version-scoped API and fails closed until review and party checks match',()=>{
+ const start=script.indexOf('function bindContractSigningConsole(');
+ const end=script.indexOf('\n const reviewFile=',start);
+ const consoleSource=script.slice(start,end);
+ assert.ok(start>=0&&end>start,'signing console binding exists');
+ for(const route of ['/api/master/contract-signing/status','/legal-approval','/party-checks','/signing-sessions','/preview','/send']) assert.ok(consoleSource.includes(route),route);
+ assert.match(consoleSource,/state\.legalApproval\.document_sha256===state\.sha256/);
+ assert.match(consoleSource,/c\.party_role===row\.party_role&&c\.signer_name===row\.signer_name&&c\.document_sha256===state\.sha256/);
+ assert.match(consoleSource,/state\.previewSessionId!==d\.session_id\|\|!state\.previewHash/);
+ assert.match(consoleSource,/if\(!d\.confirm_send\)/);
+ assert.match(consoleSource,/window\.confirm|if\(!confirm\(text\)\)return/);
+ assert.match(consoleSource,/confirm_send:true,preview_sha256:state\.previewHash/);
+ assert.match(consoleSource,/email_delivery_ready===true/);
+ assert.match(script,/review_document_sha256=await fileHash\(f\.elements\.review_file\.files\[0\]\)/);
+ assert.doesNotMatch(consoleSource,/data:\s*await fileHash/);
+});
