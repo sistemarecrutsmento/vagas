@@ -186,14 +186,15 @@ test('employee directory search resets paging and preserves filter state across 
 
 
 test('maintenance notice is temporary, limited to non-support management and leaves employees and support access available',()=>{
- assert.match(source,/function managementMaintenanceActive\(\)\{if\(!user\|\|user\.role==='employee'\|\|user\.support_session===true\)return false/);
- assert.match(source,/timeZone:'America\/Sao_Paulo'/);assert.match(source,/date\.day\}`<='2026-11-30'/);
+ assert.match(source,/function managementMaintenanceActive\(now=new Date\(\)\)\{if\(!user\|\|user\.role==='employee'\|\|user\.support_session===true\)return false;return now\.getTime\(\)<Date\.parse\('2026-11-30T08:00:00-03:00'\)\}/);
+ assert.match(source,/timeZone:'America\/Sao_Paulo'/);assert.match(source,/2026-11-30T08:00:00-03:00/);
  assert.match(source,/if\(managementMaintenanceActive\(\)\)\{showManagementMaintenance\(\);return\}/);
- assert.match(source,/Estamos em manutenção até <strong>30\/11\/2026<\/strong>/);
+ assert.match(source,/setTimeout\(\(\)=>\{if\(user&&user\.role!=='employee'&&user\.support_session!==true&&!managementMaintenanceActive\(\)\)shell\(\)\}/);
+ assert.match(source,/Estamos em manutenção até <strong>30\/11\/2026 às 08:00<\/strong>/);
  assert.match(source,/O serviço de registro de ponto está funcionando normalmente\. Agradecemos a compreensão\./);
  assert.match(source,/https:\/\/wa\.me\/5516988300435/);assert.match(source,/maintenance-signout/);
  assert.doesNotMatch(source,/support-session-banner/);assert.match(source,/supportReturnControl=user\.support_session/);
  assert.match(styles,/maintenance-screen/);assert.match(styles,/support-session-return/);
- assert.match(index,/management-maintenance=20261129-v1/);
- assert.match(serviceWorker,/certus-static-v\d+-[^']+/);assert.match(serviceWorker,/management-maintenance=20261129-v1/);
+ assert.match(index,/management-maintenance=20261130-0800-v1/);
+ assert.match(serviceWorker,/certus-static-v\d+-[^']+/);assert.match(serviceWorker,/management-maintenance=20261130-0800-v1/);
 });

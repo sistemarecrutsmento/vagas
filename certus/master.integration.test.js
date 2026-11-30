@@ -181,7 +181,7 @@ test('management maintenance screen ends after 30 November 2026, bypasses suppor
  assert.match(companyPortalScript,/user\.role==='employee'\|\|user\.support_session===true/);
  assert.match(companyPortalScript,/timeZone:'America\/Sao_Paulo'/);
  assert.match(companyPortalScript,/2026-11-30/);
- assert.match(companyPortalScript,/Estamos em manutenção até <strong>30\/11\/2026<\/strong>/);
+ assert.match(companyPortalScript,/Estamos em manutenção até <strong>30\/11\/2026 às 08:00<\/strong>/);
  assert.match(companyPortalScript,/registro de ponto está funcionando normalmente/);
  assert.match(companyPortalScript,/https:\/\/wa\.me\/5516988300435/);
 });
