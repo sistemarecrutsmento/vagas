@@ -115,11 +115,18 @@ test('PWA refreshes the management script for the corrected MaxClean report',()=
  assert.match(html,/operacao-schedules-v2\.js\?v=schedules-module-20261129/);
 });
 
+test('monthly extra-50 summary keeps gross extras separate from deficits',()=>{
+ const start=ui.indexOf('function reportSummaryExtra50Minutes('),end=ui.indexOf('\n',start);assert.ok(start>=0&&end>start);
+ const context={};vm.runInNewContext(`${ui.slice(start,end)};globalThis.f=reportSummaryExtra50Minutes;`,context);
+ const day=(extra50Minutes,plannedMinutes,workedMinutes)=>({schedule:{start:'08:00',end:'17:30'},status:'complete',extra50Minutes,plannedMinutes,workedMinutes});
+ assert.equal(context.f([day(18,480,498),day(0,480,240)]),18);
+});
+
 test('timesheet classifies daily result by signed balance, so early departure and overtime cannot coexist',()=>{
  const start=ui.indexOf('function reportObservations(d){'),end=ui.indexOf('\n',start);assert.ok(start>=0&&end>start);
  const context={};vm.runInNewContext(`${ui.slice(start,end)};globalThis.f=reportObservations;`,context);
  const classify=context.f;
- assert.equal(classify({dailyBalanceMinutes:-240,extra50Minutes:0,extra100Minutes:0,calculationBasis:'recorded_partial_compared_with_schedule'}),'Saída antecipada');
+ assert.equal(classify({dailyBalanceMinutes:-240,extra50Minutes:0,extra100Minutes:0,calculationBasis:'recorded_partial_compared_with_schedule'}),'Déficit de jornada');
  assert.equal(classify({dailyBalanceMinutes:0,extra50Minutes:0,extra100Minutes:0,calculationBasis:'recorded_partial_compared_with_schedule'}),'—');
  assert.equal(classify({dailyBalanceMinutes:60,extra50Minutes:60,extra100Minutes:0}),'Extra 50%');
  assert.equal(classify({dailyBalanceMinutes:0,extra50Minutes:60,extra100Minutes:0}),'—');
