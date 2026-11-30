@@ -21,6 +21,7 @@ on:
       - 'certus/offline-clock.test.cjs'
       - 'certus/schedule-12x36-ui.test.cjs'
       - 'certus/records-timesheet-layout.test.cjs'
+      - 'certus/records-closure-readiness.test.cjs'
       - 'certus/index.html'
       - 'certus/service-worker.js'
       - 'certus/management-visual-polish.css'
@@ -37,4 +38,4 @@ jobs:
           node-version: 22
       - run: npm install --no-save playwright@1.55.0
       - run: npx playwright install chromium
-      - run: node --test --test-concurrency=1 --test-reporter=spec certus/master.integration.test.js certus/master.browser.test.cjs certus/contract-signing.browser.test.cjs certus/master-visual-audit.browser.test.cjs certus/subscription-management.browser.test.cjs certus/records-timesheet-layout.test.cjs certus/offline-clock.test.cjs certus/schedule-12x36-ui.test.cjs certus/management-menu-order.test.cjs certus/reports-monthly-pdf.test.cjs certus/management-visual-polish.browser.test.cjs certus/legal-documents.browser.test.cjs
+      - run: node --test --test-concurrency=1 --test-reporter=spec certus/master.integration.test.js certus/master.browser.test.cjs certus/contract-signing.browser.test.cjs certus/master-visual-audit.browser.test.cjs certus/subscription-management.browser.test.cjs certus/records-timesheet-layout.test.cjs certus/records-closure-readiness.test.cjs certus/offline-clock.test.cjs certus/schedule-12x36-ui.test.cjs certus/management-menu-order.test.cjs certus/reports-monthly-pdf.test.cjs certus/management-visual-polish.browser.test.cjs certus/legal-documents.browser.test.cjs
