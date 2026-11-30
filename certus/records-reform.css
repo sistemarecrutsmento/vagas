@@ -153,3 +153,5 @@
 @media(prefers-reduced-motion:reduce){.records-employee{transition:none!important;}}
 
 .records-math-diagnostic{margin:1rem 0;padding:1rem;border:1px solid #ded7da;border-radius:12px;background:#fff}.records-math-diagnostic .toolbar{align-items:center;gap:1rem}.records-math-diagnostic h3{margin:0 0 .35rem}.records-math-diagnostic p{margin:.25rem 0}.records-math-diagnostic pre{max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:1rem;background:#f7f5f6;border-radius:8px;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
+
+.records-math-diagnostic-days{padding-inline-start:1.5rem}.records-math-diagnostic-days li{padding:.45rem 0;border-bottom:1px solid #e6e0e3;white-space:normal;overflow-wrap:anywhere;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
