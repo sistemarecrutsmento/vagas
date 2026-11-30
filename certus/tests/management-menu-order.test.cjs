@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, 'operacao.js'), 'utf8');
 const index = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
@@ -157,15 +158,21 @@ test('employee directory search resets the server page and preserves filter stat
 });
 
 
-test('management maintenance is temporary, exempts support and employees, and uses official support WhatsApp',()=>{
- assert.match(source,/function managementMaintenanceActive\(\)\{if\(!user\|\|user\.role==='employee'\|\|user\.support_session===true\)return false/);
- assert.match(source,/timeZone:'America\/Sao_Paulo'/);assert.match(source,/date\.day\}`<='2026-11-30'/);
+test('maintenance expires at 08:00 Brasília, keeps the support and employee exemptions, and refreshes the PWA cache',()=>{
+ const declaration=source.match(/function managementMaintenanceActive\(now=new Date\(\)\)\{[^\n]+\}/)?.[0];
+ assert.ok(declaration,'função de prazo da manutenção não encontrada');
+ const activeAt=(role,supportSession,instant)=>vm.runInNewContext(`(()=>{const user={role:${JSON.stringify(role)},support_session:${JSON.stringify(supportSession)}};${declaration};return managementMaintenanceActive(new Date(${JSON.stringify(instant)}))})()`);
+ assert.equal(activeAt('manager',false,'2026-11-30T10:59:59Z'),true);
+ assert.equal(activeAt('manager',false,'2026-11-30T11:00:00Z'),false);
+ assert.equal(activeAt('manager',false,'2026-11-30T11:00:01Z'),false);
+ assert.equal(activeAt('employee',false,'2026-11-30T10:00:00Z'),false);
+ assert.equal(activeAt('manager',true,'2026-11-30T10:00:00Z'),false);
  assert.match(source,/if\(managementMaintenanceActive\(\)\)\{showManagementMaintenance\(\);return\}/);
- assert.match(source,/Estamos em manutenção até <strong>30\/11\/2026<\/strong>/);
+ assert.match(source,/Estamos em manutenção até <strong>30\/11\/2026 às 08:00<\/strong>/);
  assert.match(source,/O serviço de registro de ponto está funcionando normalmente\. Agradecemos a compreensão\./);
  assert.match(source,/https:\/\/wa\.me\/5516988300435/);
  assert.doesNotMatch(source,/support-session-banner/);assert.match(source,/supportReturnControl=user\.support_session/);
  assert.match(styles,/maintenance-screen/);assert.match(styles,/support-session-return/);
- assert.match(index,/management-maintenance=20261129-v1/);
- assert.match(serviceWorker,/certus-static-v113-management-maintenance-20261129/);assert.match(serviceWorker,/management-maintenance=20261129-v1/);
+ assert.match(index,/management-maintenance=20261130-0800-v1/);
+ assert.match(serviceWorker,/certus-static-v130-management-maintenance-until-0800-20261130/);assert.match(serviceWorker,/management-maintenance=20261130-0800-v1/);
 });
