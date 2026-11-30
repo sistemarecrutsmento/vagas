@@ -142,7 +142,7 @@ test('monthly closure is removed from the employee picker and tied to the open i
  assert.match(recordsCss,/records-balance-value\.positive/);assert.match(recordsCss,/records-balance-value\.negative/);assert.match(recordsCss,/records-balance-value\.zero/);
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-layout\{grid-template-columns:minmax\(0,1fr\)/);
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-calendar\{min-width:830px\}/);
- assert.match(html,/records-reform\.css\?v=records-reform-20261129-v1/);assert.match(sw,/records-reform\.css\?v=records-reform-20261129-v1/);assert.match(sw,/certus-static-v130-management-maintenance-until-0800-20261130/);
+ assert.match(html,/records-reform\.css\?v=records-reform-20261129-v1/);assert.match(sw,/records-reform\.css\?v=records-reform-20261129-v1/);assert.match(sw,/certus-static-v131-attendance-shell-sync-20261130/);
 });
 test('attendance review separates odd effective-mark parity from operational issues and displays per-day breaks',()=>{
  const sourceUi=ui;
