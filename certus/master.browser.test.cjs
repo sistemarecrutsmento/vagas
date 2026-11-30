@@ -73,7 +73,7 @@ test('Portal Master requires and verifies a second factor before opening an admi
   await page.goto(`${origin}/certus/master.html`,{waitUntil:'domcontentloaded'});
   await page.getByLabel('E-mail Master').fill('master@example.test');await page.getByLabel('Senha',{exact:true}).fill('fake-only-password');await page.getByRole('button',{name:'Entrar'}).click();
   const otp=page.getByLabel('Código do autenticador');await otp.waitFor({state:'visible'});assert.equal(calls.filter(c=>c.path==='/api/master/auth/login').length,1);assert.equal(calls.filter(c=>c.path==='/api/auth/totp/verify').length,0);
-  await otp.fill('123456');await page.getByRole('button',{name:'Confirmar código'}).click();await page.getByText(/Olá, Master 2FA Fixture/).waitFor();
+  await otp.fill('123456');await page.getByRole('button',{name:'Confirmar código'}).click();await page.getByRole('heading',{name:'Visão geral da plataforma'}).waitFor();
   assert.equal(calls.filter(c=>c.path==='/api/auth/totp/verify').length,1);
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
 });
