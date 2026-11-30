@@ -6,10 +6,11 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
-const ui = fs.readFileSync(path.join(__dirname, 'operacao.js'), 'utf8');
-const css = fs.readFileSync(path.join(__dirname, 'operacao.css'), 'utf8');
-const sw = fs.readFileSync(path.join(__dirname, 'service-worker.js'), 'utf8');
-const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+const ui = fs.readFileSync(path.join(root, 'operacao.js'), 'utf8');
+const managementUi = fs.readFileSync(path.join(root, 'operacao-schedules-v2.js'), 'utf8');
+const css = fs.readFileSync(path.join(root, 'operacao.css'), 'utf8');
+const sw = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
 test('employee timesheet screen preview uses readable text while print keeps its compact layout',()=>{
  const screenCss=css.slice(css.indexOf('@media screen{'),css.indexOf('@media screen and (max-width:650px)'));
@@ -20,13 +21,13 @@ test('employee timesheet screen preview uses readable text while print keeps its
  assert.match(css,/@media print\{[\s\S]*?\.timesheet-document-table table\{min-width:0/);
  assert.match(css,/#content \.timesheet-document \.timesheet-document-table th\{[^}]*font-size:12px!important/);assert.match(css,/#content \.timesheet-document \.timesheet-document-table td\{[^}]*font-size:12px!important/);assert.match(css,/@media print\{#content \.timesheet-document \.timesheet-document-table th\{font-size:7px!important/);
  assert.match(html,/employee-timesheet-readable=20261128-v3/);
- assert.match(sw,/certus-static-v131-attendance-shell-sync-20261130/);
+ assert.match(sw,/certus-static-v147-current-day-confirmed-absence-20261130/);
  assert.match(sw,/employee-timesheet-readable=20261128-v3/);
 });
 
 test('employee report mark list is displayed chronologically by captured occurrence time',()=>{
  assert.match(ui,/marks=\(report\.rawMarks\|\|\[\]\)\.filter\([\s\S]*?\)\.sort\(\(a,b\)=>Date\.parse\(a\.timestamp\)-Date\.parse\(b\.timestamp\)\|\|String\(a\.id\)\.localeCompare\(String\(b\.id\)\)\)/);
- assert.match(html,/employee-timesheet-mark-order=20261128-v1/);assert.match(sw,/certus-static-v131-attendance-shell-sync-20261130/);
+ assert.match(html,/employee-timesheet-mark-order=20261128-v1/);assert.match(sw,/certus-static-v147-current-day-confirmed-absence-20261130/);
 });
 
 test('management timesheet renders every daily-balance column cell in the right place', () => {
@@ -108,7 +109,7 @@ test('management and employee report UI contains no generic Conferir batidas lab
 
 
 test('PWA refreshes the management script for the corrected MaxClean report',()=>{
- assert.match(sw,/certus-static-v131-attendance-shell-sync-20261130/);
+ assert.match(sw,/certus-static-v147-current-day-confirmed-absence-20261130/);
  assert.match(sw,/operacao-schedules-v2\.js\?v=schedules-module-20261129/);
  assert.match(html,/operacao-schedules-v2\.js\?v=schedules-module-20261129/);
 });
@@ -117,8 +118,12 @@ test('timesheet classifies daily result by signed balance, so early departure an
  const start=ui.indexOf('function reportObservations(d){'),end=ui.indexOf('\n',start);assert.ok(start>=0&&end>start);
  const context={};vm.runInNewContext(`${ui.slice(start,end)};globalThis.f=reportObservations;`,context);
  const classify=context.f;
- assert.equal(classify({dailyBalanceMinutes:-240,extra50Minutes:0,extra100Minutes:0,calculationBasis:'recorded_partial_compared_with_schedule'}),'Saída antecipada');
+ assert.equal(classify({dailyBalanceMinutes:-240,extra50Minutes:0,extra100Minutes:0,calculationBasis:'recorded_partial_compared_with_schedule'}),'Déficit de jornada');
  assert.equal(classify({dailyBalanceMinutes:0,extra50Minutes:0,extra100Minutes:0,calculationBasis:'recorded_partial_compared_with_schedule'}),'—');
  assert.equal(classify({dailyBalanceMinutes:60,extra50Minutes:60,extra100Minutes:0}),'Extra 50%');
  assert.equal(classify({dailyBalanceMinutes:0,extra50Minutes:60,extra100Minutes:0}),'—');
+});
+
+test('current-day officially confirmed attendance states stay visible while unknown/review remain unclassified',()=>{
+ const start=ui.indexOf('function reportCurrentDayStatus('),end=ui.indexOf('\n',start);assert.ok(start>=0&&end>start);const context={};vm.runInNewContext(`${ui.slice(start,end)};globalThis.f=reportCurrentDayStatus;`,context);const label=context.f;assert.equal(label({date:'2026-11-30',status:'absent',schedule:{start:'08:00',end:'17:30'}}),'Falta');assert.equal(label({date:'2026-11-30',status:'unknown',schedule:{start:'08:00',end:'17:30'}}),'—');assert.equal(label({date:'2026-11-30',status:'review',schedule:{start:'08:00',end:'17:30'}}),'—');assert.equal(label({date:'2026-11-30',status:'aboned',schedule:{start:'08:00',end:'17:30'}}),'Abono dia');assert.equal(label({date:'2026-11-30',status:'leave',schedule:{leave:true}}),'Férias');assert.match(ui,/note=d\.date>=localToday\?reportCurrentDayStatus\(d\):reportObservations\(d\)/);assert.match(managementUi,/note=d\.date>=localToday\?reportCurrentDayStatus\(d\):reportObservations\(d\)/);assert.match(managementUi,/selectedDay\?\.date>=localToday\?reportCurrentDayStatus\(selectedDay\)/);assert.match(sw,/certus-static-v147-current-day-confirmed-absence-20261130/);assert.match(html,/current-day-status=20261130-v1/);
 });
