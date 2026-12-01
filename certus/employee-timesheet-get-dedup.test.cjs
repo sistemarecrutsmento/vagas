@@ -55,14 +55,22 @@ test('same-period navigation reuses only the short-lived cached report and expir
   assert.equal(h.requests.length, 2, 'a report is fetched again after the bounded TTL');
 });
 
-test('query variants stay separate; a successful mutation invalidates the cached employee report', async () => {
+test('query variants stay separate; explicit form refreshes bypass and invalidate navigation cache', async () => {
   const h = harness();
   await h.api(currentMonthUrl);
   await h.api('/api/employee/timesheet?year=2026&month=11');
   assert.equal(h.requests.length, 2, 'different reporting periods must not share a cached response');
+  await h.api(currentMonthUrl, { bypassNavigationReadCache: true });
+  assert.equal(h.requests.length, 3, 'the explicit Consultar action must always make a fresh request');
+  assert.equal(h.requests[2].options.bypassNavigationReadCache, undefined, 'the UI-only cache option must not leak into fetch');
   await h.api('/api/clock-events', { method: 'POST', body: '{}' });
   await h.api(currentMonthUrl);
-  assert.equal(h.requests.length, 4, 'non-GET requests invalidate the report cache before and after the mutation');
+  assert.equal(h.requests.length, 5, 'non-GET requests invalidate the report cache before and after the mutation');
+});
+
+test('timesheet submit handler opts out of navigation cache for explicit refresh', () => {
+  const source = fs.readFileSync(portalPath, 'utf8');
+  assert.match(source, /api\(`\/api\/employee\/timesheet\?year=\$\{year\}&month=\$\{month\}`,\{bypassNavigationReadCache:true\}\)/);
 });
 
 test('unlisted expensive and download routes remain uncached', async () => {
