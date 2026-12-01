@@ -1,0 +1,22 @@
+name: Employee timesheet GET dedup regression
+on:
+  push:
+    branches: [core2/intensive-iii-portal-get-dedupe-20261201]
+    paths:
+      - 'certus/operacao-schedules-v2.js'
+      - 'certus/employee-timesheet-get-dedup.test.cjs'
+      - '.github/workflows/employee-timesheet-get-dedup.yml'
+  pull_request:
+    paths:
+      - 'certus/operacao-schedules-v2.js'
+      - 'certus/employee-timesheet-get-dedup.test.cjs'
+      - '.github/workflows/employee-timesheet-get-dedup.yml'
+jobs:
+  employee-timesheet-get-dedup:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test --test-reporter=spec certus/employee-timesheet-get-dedup.test.cjs
