@@ -57,4 +57,6 @@ jobs:
           node-version: 22
       - run: npm install --no-save playwright@1.55.0
       - run: npx playwright install chromium
+      - name: Run focused configured-cycle schedule UI regression
+        run: node --test --test-concurrency=1 --test-reporter=spec certus/schedule-12x36-ui.test.cjs
       - run: node --test --test-concurrency=1 --test-reporter=spec certus/schedule-12x36-ui.test.cjs certus/contracts-draft.test.cjs certus/master-attendance-policies.test.cjs certus/management-attendance-policies.test.cjs certus/master.integration.test.js certus/master.browser.test.cjs certus/contract-signing.browser.test.cjs certus/contract-equipment-loans.browser.test.cjs certus/order-master-ui.test.cjs certus/order-master.browser.test.cjs
