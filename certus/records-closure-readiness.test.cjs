@@ -44,11 +44,11 @@ test('malformed/incomplete readiness fails closed', () => {
 });
 
 test('ready=false blocks; ready=true with complete empty blockers permits closure', () => {
-  const blocked = inspect(validOpenState, preview({ ready: false, blockers: ['pending mark'] }));
+  const blocked = inspect(validOpenState, preview({ ready: false, revision: 'b'.repeat(64), blockers: ['pending mark'] }));
   assert.equal(blocked.readinessValid, true);
   assert.equal(blocked.canClose, false);
 
-  const ready = inspect(validOpenState, preview({ ready: true, blockers: [] }));
+  const ready = inspect(validOpenState, preview({ ready: true, revision: 'a'.repeat(64), blockers: [] }));
   assert.equal(ready.readinessValid, true);
   assert.equal(ready.canClose, true);
 });
@@ -75,7 +75,7 @@ test('rendering fails closed and fresh confirmation rechecks both state and prev
   assert.match(source, /if\(!snapshot\.consistent\)\{closureCurrent=null/);
   assert.match(source, /if\(closureCurrent\.closed!==false\|\|closureCurrent\.closureCanClose!==true\)/);
   assert.match(source, /Promise\.all\(\[api\(`\/api\/management\/employee-timesheet\/\$\{encodeURIComponent\(employee\)\}\/closure\?year=\$\{year\}&month=\$\{month\}`\),api\(`\/api\/management\/employee-timesheet\/\$\{encodeURIComponent\(employee\)\}\/closure\/preview\?year=\$\{year\}&month=\$\{month\}`\)\]\)/);
-  assert.match(source, /!fresh\.consistent\|\|fresh\.closed!==false\|\|!fresh\.canClose/);
+  assert.match(source, /!fresh\.consistent\|\|fresh\.closed!==false\|\|!fresh\.canClose\|\|!fresh\.readiness\?\.revision\|\|fresh\.readiness\.revision!==closureCurrent\.expectedRevision/);assert.match(source,/expected_revision:closureCurrent\.expectedRevision/);
 });
 
 test('fictional closure-card fixture fits desktop and mobile viewports without horizontal overflow', async t => {
@@ -108,7 +108,7 @@ test('layout shell and cache versions include the same revised asset URL and rem
   assert.equal(workerAsset, htmlAsset, 'service worker and index use the same app script URL');
   assert.match(htmlAsset, /closure-readiness-fail-closed=20261130-v1/);
   assert.match(htmlAsset, /maxclean-summary=20261130-v1/);
-  assert.match(serviceWorker, /certus-static-v149-current-day-overtime-precision-20261130/);
+  assert.match(serviceWorker, /certus-static-v150-closure-revision-20261201/);assert.match(htmlAsset,/closure-revision=20261201-v1/);
   assert.match(html, /name="viewport"[^>]*width=device-width/);
   assert.match(reformCss, /\.records-closure-card\{[^}]*min-width:0/);
   assert.match(reformCss, /\.records-closure-actions button\{[^}]*width:100%/);
