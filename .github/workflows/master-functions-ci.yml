@@ -30,6 +30,7 @@ on:
       - 'certus/management-visual-polish.css'
       - 'certus/management-visual-polish.browser.test.cjs'
       - 'certus/management-situation.test.cjs'
+      - 'certus/order-master-ui.test.cjs'
       - 'certus/subscription-management.browser.test.cjs'
       - '.github/workflows/master-functions-ci.yml'
 jobs:
