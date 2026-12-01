@@ -2,8 +2,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, 'operacao.js'), 'utf8');
+const portalSource = fs.readFileSync(path.join(__dirname, 'operacao-schedules-v2.js'), 'utf8');
 const index = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const serviceWorker = fs.readFileSync(path.join(__dirname, 'service-worker.js'), 'utf8');
 const styles = fs.readFileSync(path.join(__dirname, 'operacao.css'), 'utf8');
@@ -185,16 +187,28 @@ test('employee directory search resets paging and preserves filter state across 
 });
 
 
-test('maintenance notice is temporary, limited to non-support management and leaves employees and support access available',()=>{
- assert.match(source,/function managementMaintenanceActive\(now=new Date\(\)\)\{if\(!user\|\|user\.role==='employee'\|\|user\.support_session===true\)return false;return now\.getTime\(\)<Date\.parse\('2026-11-30T08:00:00-03:00'\)\}/);
- assert.match(source,/timeZone:'America\/Sao_Paulo'/);assert.match(source,/2026-11-30T08:00:00-03:00/);
+test('maintenance gate stays through 04/12 inclusive and bypasses only employee/support contexts',()=>{
+ assert.match(source,/function managementMaintenanceActive\(now=new Date\(\)\)\{if\(!user\|\|user\.role==='employee'\|\|user\.support_session===true\)return false;return now\.getTime\(\)<Date\.parse\('2026-12-05T00:00:00-03:00'\)\}/);
+ assert.match(portalSource,/function managementMaintenanceActive\(\)\{if\(!user\|\|user\.role==='employee'\|\|user\.support_session===true\)return false/);
+ assert.match(portalSource,/return `\$\{date\.year\}-\$\{date\.month\}-\$\{date\.day\}`<='2026-12-04'/);
+ assert.match(source,/timeZone:'America\/Sao_Paulo'/);assert.match(source,/2026-12-05T00:00:00-03:00/);
  assert.match(source,/if\(managementMaintenanceActive\(\)\)\{showManagementMaintenance\(\);return\}/);
  assert.match(source,/setTimeout\(\(\)=>\{if\(user&&user\.role!=='employee'&&user\.support_session!==true&&!managementMaintenanceActive\(\)\)shell\(\)\}/);
- assert.match(source,/Estamos em manutenção até <strong>30\/11\/2026 às 08:00<\/strong>/);
+ assert.match(source,/Estamos em manutenção até <strong>04\/12\/2026<\/strong>/);assert.match(portalSource,/Estamos em manutenção até <strong>04\/12\/2026<\/strong>/);
  assert.match(source,/O serviço de registro de ponto está funcionando normalmente\. Agradecemos a compreensão\./);
  assert.match(source,/https:\/\/wa\.me\/5516988300435/);assert.match(source,/maintenance-signout/);
  assert.doesNotMatch(source,/support-session-banner/);assert.match(source,/supportReturnControl=user\.support_session/);
  assert.match(styles,/maintenance-screen/);assert.match(styles,/support-session-return/);
- assert.match(index,/management-maintenance=20261130-0800-v1/);
- assert.match(serviceWorker,/certus-static-v\d+-[^']+/);assert.match(serviceWorker,/management-maintenance=20261130-0800-v1/);
+ assert.match(index,/management-maintenance=20261201-0122-v2/);
+ assert.match(serviceWorker,/certus-static-v150-management-maintenance-20261201/);assert.match(serviceWorker,/management-maintenance=20261201-0122-v2/);
+});
+test('maintenance cutoff is active through December 4 while support-session and employees bypass it',()=>{
+ const legacy=source.match(/function managementMaintenanceActive\(now=new Date\(\)\)\{[^\n]+\}/)?.[0];assert.ok(legacy);
+ const portal=portalSource.match(/function managementMaintenanceActive\(\)\{[^\n]+\}/)?.[0];assert.ok(portal);
+ const legacyActive=(role,support,at)=>{const c={user:{role,support_session:support},Date};vm.runInNewContext(`${legacy};globalThis.check=managementMaintenanceActive(new Date(${JSON.stringify(at)}));`,c);return c.check};
+ for(const at of ['2026-12-01T12:00:00-03:00','2026-12-04T23:59:59-03:00'])assert.equal(legacyActive('manager',false,at),true);
+ assert.equal(legacyActive('manager',false,'2026-12-05T00:00:00-03:00'),false);assert.equal(legacyActive('manager',true,'2026-12-04T12:00:00-03:00'),false);assert.equal(legacyActive('employee',false,'2026-12-04T12:00:00-03:00'),false);
+ const portalActive=(role,support,at)=>{class FixedDate extends Date{constructor(...args){super(...(args.length?args:[at]))}static now(){return new Date(at).getTime()}}const c={user:{role,support_session:support},Date:FixedDate,Intl};return vm.runInNewContext(`${portal};managementMaintenanceActive()`,c)};
+ for(const at of ['2026-12-01T12:00:00-03:00','2026-12-04T23:59:59-03:00'])assert.equal(portalActive('manager',false,at),true);
+ assert.equal(portalActive('manager',false,'2026-12-05T00:00:00-03:00'),false);assert.equal(portalActive('manager',true,'2026-12-04T12:00:00-03:00'),false);assert.equal(portalActive('employee',false,'2026-12-04T12:00:00-03:00'),false);
 });
