@@ -4,6 +4,8 @@ on:
     branches: [draft/master-release-candidate-20261113]
     paths:
       - 'certus/master.html'
+      - 'certus/master-attendance-policies.test.cjs'
+      - 'certus/management-attendance-policies.test.cjs'
       - 'certus/contracts-draft.test.cjs'
       - 'certus/master.integration.test.js'
       - 'certus/master.browser.test.cjs'
@@ -21,6 +23,8 @@ on:
     branches: [main]
     paths:
       - 'certus/master.html'
+      - 'certus/master-attendance-policies.test.cjs'
+      - 'certus/management-attendance-policies.test.cjs'
       - 'certus/contracts-draft.test.cjs'
       - 'certus/master.integration.test.js'
       - 'certus/master.browser.test.cjs'
@@ -44,4 +48,4 @@ jobs:
           node-version: 22
       - run: npm install --no-save playwright@1.55.0
       - run: npx playwright install chromium
-      - run: node --test --test-concurrency=1 --test-reporter=spec certus/contracts-draft.test.cjs certus/master.integration.test.js certus/master.browser.test.cjs certus/contract-signing.browser.test.cjs certus/contract-equipment-loans.browser.test.cjs certus/order-master-ui.test.cjs certus/order-master.browser.test.cjs
+      - run: node --test --test-concurrency=1 --test-reporter=spec certus/contracts-draft.test.cjs certus/master-attendance-policies.test.cjs certus/management-attendance-policies.test.cjs certus/master.integration.test.js certus/master.browser.test.cjs certus/contract-signing.browser.test.cjs certus/contract-equipment-loans.browser.test.cjs certus/order-master-ui.test.cjs certus/order-master.browser.test.cjs
