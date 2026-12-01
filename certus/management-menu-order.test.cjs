@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const source = fs.readFileSync(path.join(__dirname, 'operacao.js'), 'utf8');
+const portalSource = fs.readFileSync(path.join(__dirname, 'operacao-schedules-v2.js'), 'utf8');
 const index = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const serviceWorker = fs.readFileSync(path.join(__dirname, 'service-worker.js'), 'utf8');
 const styles = fs.readFileSync(path.join(__dirname, 'operacao.css'), 'utf8');
