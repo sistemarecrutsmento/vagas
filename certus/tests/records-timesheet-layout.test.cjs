@@ -110,8 +110,8 @@ test('management and employee report UI contains no generic Conferir batidas lab
 
 test('PWA refreshes the management script for the corrected MaxClean report',()=>{
  assert.match(sw,/certus-static-v152-schedule-cycle-preview-20261201/);
- assert.match(sw,/operacao-schedules-v2\.js\?v=schedules-module-20261129/);
- assert.match(html,/operacao-schedules-v2\.js\?v=schedules-module-20261129/);
+ assert.match(sw,/operacao-schedules-v2\.js\?v=schedules-module-20261201-cycle-preview-v1/);
+ assert.match(html,/operacao-schedules-v2\.js\?v=schedules-module-20261201-cycle-preview-v1/);
 });
 
 test('timesheet distinguishes gross daily overtime facts from signed daily balance',()=>{
