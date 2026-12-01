@@ -1,5 +1,6 @@
 name: Certus Master release-candidate UI checks
 on:
+  workflow_dispatch:
   push:
     branches: [draft/master-release-candidate-20261113]
     paths:
