@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, 'operacao.js'), 'utf8');
 const portalSource = fs.readFileSync(path.join(__dirname, 'operacao-schedules-v2.js'), 'utf8');

@@ -57,7 +57,7 @@ test('Portal Master requires and verifies a second factor before opening an admi
   res.writeHead(404);res.end('Not found');
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin=`http://127.0.0.1:${server.address().port}`;
- const browser=await chromium.launch({headless:true}),page=await browser.newPage(),calls=[];
+ const browser=await chromium.launch({headless:true}),page=await browser.newPage(),calls=[],pageErrors=[];page.on('pageerror',e=>pageErrors.push(e.message));page.on('console',m=>{if(m.type()==='error')pageErrors.push('console: '+m.text())});
  await page.route('https://certus-api.onrender.com/**',async route=>{
   const req=route.request(),u=new URL(req.url()),body=req.postDataJSON?.()||{},headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
@@ -73,7 +73,7 @@ test('Portal Master requires and verifies a second factor before opening an admi
   await page.goto(`${origin}/certus/master.html`,{waitUntil:'domcontentloaded'});
   await page.getByLabel('E-mail Master').fill('master@example.test');await page.getByLabel('Senha',{exact:true}).fill('fake-only-password');await page.getByRole('button',{name:'Entrar'}).click();
   const otp=page.getByLabel('Código do autenticador');await otp.waitFor({state:'visible'});assert.equal(calls.filter(c=>c.path==='/api/master/auth/login').length,1);assert.equal(calls.filter(c=>c.path==='/api/auth/totp/verify').length,0);
-  await otp.fill('123456');await page.getByRole('button',{name:'Confirmar código'}).click();await page.getByRole('heading',{name:'Visão geral da plataforma'}).waitFor();
+  await otp.fill('123456');await page.getByRole('button',{name:'Confirmar código'}).click();try{await page.getByRole('heading',{name:'Visão geral da plataforma'}).waitFor({timeout:10000})}catch(e){throw new Error(`Master MFA portal did not reach dashboard. body=${(await page.locator('body').innerText()).slice(0,1800)} calls=${JSON.stringify(calls.map(x=>({path:x.path,method:x.method})))} errors=${JSON.stringify(pageErrors)}; ${e.message}`)}
   assert.equal(calls.filter(c=>c.path==='/api/auth/totp/verify').length,1);
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
 });
