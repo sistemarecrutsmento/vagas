@@ -1,5 +1,6 @@
 name: Certus Master release-candidate UI checks
 on:
+  workflow_dispatch:
   push:
     branches: [draft/master-release-candidate-20261113]
     paths:
@@ -18,6 +19,10 @@ on:
       - 'certus/order-master.browser.test.cjs'
       - 'certus/operacao.js'
       - 'certus/operacao.css'
+      - 'certus/operacao-schedules-v2.js'
+      - 'certus/schedule-12x36-ui.test.cjs'
+      - 'certus/index.html'
+      - 'certus/service-worker.js'
       - '.github/workflows/certus-master-draft-tests.yml'
   pull_request:
     branches: [main]
@@ -37,6 +42,10 @@ on:
       - 'certus/order-master.browser.test.cjs'
       - 'certus/operacao.js'
       - 'certus/operacao.css'
+      - 'certus/operacao-schedules-v2.js'
+      - 'certus/schedule-12x36-ui.test.cjs'
+      - 'certus/index.html'
+      - 'certus/service-worker.js'
       - '.github/workflows/certus-master-draft-tests.yml'
 jobs:
   master-ui:
@@ -48,4 +57,6 @@ jobs:
           node-version: 22
       - run: npm install --no-save playwright@1.55.0
       - run: npx playwright install chromium
-      - run: node --test --test-concurrency=1 --test-reporter=spec certus/contracts-draft.test.cjs certus/master-attendance-policies.test.cjs certus/management-attendance-policies.test.cjs certus/master.integration.test.js certus/master.browser.test.cjs certus/contract-signing.browser.test.cjs certus/contract-equipment-loans.browser.test.cjs certus/order-master-ui.test.cjs certus/order-master.browser.test.cjs
+      - name: Run focused configured-cycle schedule UI regression
+        run: node --test --test-concurrency=1 --test-reporter=spec certus/schedule-12x36-ui.test.cjs
+      - run: node --test --test-concurrency=1 --test-reporter=spec certus/schedule-12x36-ui.test.cjs certus/contracts-draft.test.cjs certus/master-attendance-policies.test.cjs certus/management-attendance-policies.test.cjs certus/master.integration.test.js certus/master.browser.test.cjs certus/contract-signing.browser.test.cjs certus/contract-equipment-loans.browser.test.cjs certus/order-master-ui.test.cjs certus/order-master.browser.test.cjs
