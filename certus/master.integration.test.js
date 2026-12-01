@@ -177,11 +177,11 @@ test('company portal JavaScript parses and compact Master return control remains
  assert.match(companyPortalScript,/Encerrar sessão de suporte e voltar ao Master/);
 });
 
-test('management maintenance screen ends after 30 November 2026, bypasses support and retains employee point access',()=>{
+test('management maintenance screen remains through 04 December 2026, bypasses support and retains employee point access',()=>{
  assert.match(companyPortalScript,/user\.role==='employee'\|\|user\.support_session===true/);
  assert.match(companyPortalScript,/timeZone:'America\/Sao_Paulo'/);
- assert.match(companyPortalScript,/2026-11-30/);
- assert.match(companyPortalScript,/Estamos em manutenção até <strong>30\/11\/2026 às 08:00<\/strong>/);
+ assert.match(companyPortalScript,/2026-12-05T00:00:00-03:00/);
+ assert.match(companyPortalScript,/Estamos em manutenção até <strong>04\/12\/2026<\/strong>/);
  assert.match(companyPortalScript,/registro de ponto está funcionando normalmente/);
  assert.match(companyPortalScript,/https:\/\/wa\.me\/5516988300435/);
 });
