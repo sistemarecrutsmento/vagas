@@ -2,10 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, 'operacao.js'), 'utf8');
-const portalSource = fs.readFileSync(path.join(__dirname, 'operacao-schedules-v2.js'), 'utf8');
 const index = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const serviceWorker = fs.readFileSync(path.join(__dirname, 'service-worker.js'), 'utf8');
 const styles = fs.readFileSync(path.join(__dirname, 'operacao.css'), 'utf8');
@@ -27,9 +25,9 @@ test('desktop e mobile usam a mesma navegação lateral renderizada', () => {
 });
 
 test('PWA atualiza o cache para a versão nova do menu', () => {
-  assert.match(index, /operacao-schedules-v2\.js\?v=schedules-module-20261129/);
+  assert.match(index, /operacao-schedules-v2\.js\?v=schedules-module-20261201-cycle-preview-v1/);
   assert.match(serviceWorker, /VERSION='certus-static-v\d+-[^']+'/);
-  assert.match(serviceWorker, /\.\/operacao-schedules-v2\.js\?v=schedules-module-20261129/);
+  assert.match(serviceWorker, /\.\/operacao-schedules-v2\.js\?v=schedules-module-20261201-cycle-preview-v1/);
 });
 
 test('navigation caches only safe reference lists briefly in memory and ignores stale renders',()=>{
@@ -200,7 +198,7 @@ test('maintenance gate stays through 04/12 inclusive and bypasses only employee/
  assert.doesNotMatch(source,/support-session-banner/);assert.match(source,/supportReturnControl=user\.support_session/);
  assert.match(styles,/maintenance-screen/);assert.match(styles,/support-session-return/);
  assert.match(index,/management-maintenance=20261201-0122-v2/);
- assert.match(serviceWorker,/certus-static-v150-management-maintenance-20261201/);assert.match(serviceWorker,/management-maintenance=20261201-0122-v2/);
+ assert.match(serviceWorker,/certus-static-v152-schedule-cycle-preview-20261201/);assert.match(serviceWorker,/management-maintenance=20261201-0122-v2/);
 });
 test('maintenance cutoff is active through December 4 while support-session and employees bypass it',()=>{
  const legacy=source.match(/function managementMaintenanceActive\(now=new Date\(\)\)\{[^\n]+\}/)?.[0];assert.ok(legacy);
