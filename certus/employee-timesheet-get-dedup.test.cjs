@@ -13,7 +13,7 @@ const portalLines = portalSource.split('\n');
 const cacheStart = portalLines.findIndex(line => line.startsWith('const NAVIGATION_READ_CACHE_PATHS='));
 const apiWrapper = portalLines.findIndex((line, index) => index > cacheStart && line.startsWith('async function api(path,opts={}'));
 assert.ok(cacheStart >= 0 && apiWrapper > cacheStart, 'the production GET-cache declarations must remain discoverable');
-const cacheRuntime = `${portalLines.slice(cacheStart, apiWrapper + 1).join('\n')}\nglobalThis.__apiUnderTest=api; globalThis.__ttlUnderTest=NAVIGATION_READ_CACHE_TTL_MS;`;
+const cacheRuntime = `${portalLines.slice(cacheStart, apiWrapper + 1).join('\n')}\nglobalThis.__apiUnderTest=api; globalThis.__ttlUnderTest=NAVIGATION_READ_CACHE_TTL_MS; globalThis.__invalidateNavigationReadCache=invalidateNavigationReadCache;`;
 
 function harness(fetcher) {
   let now = 1_000;
