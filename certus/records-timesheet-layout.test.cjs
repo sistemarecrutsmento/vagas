@@ -115,7 +115,7 @@ test('PWA refreshes the management script for the corrected MaxClean report',()=
  assert.match(activeUi,/extra50Minutes:reportSummaryExtra50Minutes\(visibleDays\)/);
  assert.match(activeUi,/Déficit de jornada/);
  assert.match(sw,/operacao\.js\?v=maxclean-extras-no-netting-deficit-20261130-v1/);
- assert.match(html,/operacao-schedules-v2\.js\?v=schedules-module-20261129&maxclean-summary=20261130-v1/);assert.match(sw,/operacao-schedules-v2\.js\?v=schedules-module-20261129&maxclean-summary=20261130-v1/);assert.match(sw,/certus-static-v152-schedule-cycle-preview-20261201/);
+ assert.match(html,/operacao-schedules-v2\.js\?v=schedules-module-20261201-cycle-preview-v1&maxclean-summary=20261130-v1/);assert.match(sw,/operacao-schedules-v2\.js\?v=schedules-module-20261201-cycle-preview-v1&maxclean-summary=20261130-v1/);assert.match(sw,/certus-static-v152-schedule-cycle-preview-20261201/);
 });
 
 test('monthly extra-50 summary keeps gross extras separate from deficits',()=>{
