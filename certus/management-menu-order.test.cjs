@@ -25,9 +25,9 @@ test('desktop e mobile usam a mesma navegação lateral renderizada', () => {
 });
 
 test('PWA atualiza o cache para a versão nova do menu', () => {
-  assert.match(index, /operacao-schedules-v2\.js\?v=schedules-module-20261129/);
+  assert.match(index, /operacao-schedules-v2\.js\?v=schedules-module-20261201-cycle-preview-v1/);
   assert.match(serviceWorker, /VERSION='certus-static-v\d+-[^']+'/);
-  assert.match(serviceWorker, /\.\/operacao-schedules-v2\.js\?v=schedules-module-20261129/);
+  assert.match(serviceWorker, /\.\/operacao-schedules-v2\.js\?v=schedules-module-20261201-cycle-preview-v1/);
 });
 
 test('navigation caches only safe reference lists briefly in memory and ignores stale renders',()=>{
