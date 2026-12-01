@@ -49,7 +49,8 @@ test('configured cycle preview helper covers the complete stored cycle and deriv
   const extractFunction = (source, signature) => {
     const start = source.indexOf(signature);
     assert.ok(start >= 0, `${signature} exists`);
-    const bodyStart = source.indexOf('{', start);
+    const bodyStart = source.indexOf('){', start) + 1;
+    assert.ok(bodyStart > start, `function body starts for ${signature}`);
     let depth = 0;
     for (let i = bodyStart; i < source.length; i++) {
       if (source[i] === '{') depth++;
