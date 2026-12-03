@@ -35,3 +35,5 @@ html,body{max-width:100%;overflow-x:hidden}#app,.layout,.main,#content{min-width
 .side::-webkit-scrollbar-track{background:#50001f}
 .side::-webkit-scrollbar-thumb{background:#8d3a57;border:2px solid #50001f;border-radius:999px}
 .side::-webkit-scrollbar-thumb:hover{background:#b1607a}
+/* Constrain intrinsic-size images in authenticated management content on narrow devices. */
+@media(max-width:760px){.layout.management-layout img{max-width:min(100%,calc(100vw - 28px));height:auto}.layout.management-layout>.side .brand-logo{width:min(180px,calc(100vw - 48px))!important;max-width:100%!important;height:auto!important}}
