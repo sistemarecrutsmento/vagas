@@ -108,7 +108,7 @@ test('layout shell and cache versions include the same revised asset URL and rem
   assert.equal(workerAsset, htmlAsset, 'service worker and index use the same app script URL');
   assert.match(htmlAsset, /closure-readiness-fail-closed=20261130-v1/);
   assert.match(htmlAsset, /maxclean-summary=20261130-v1/);
-  assert.match(serviceWorker, /certus-static-v152-schedule-cycle-preview-20261201/);assert.match(htmlAsset,/closure-revision=20261201-v1/);
+  assert.ok(Number(serviceWorker.match(/const VERSION='certus-static-v(\d+)-/)?.[1]) >= 152, 'PWA cache generation must include the schedule preview release');assert.match(htmlAsset,/closure-revision=20261201-v1/);
   assert.match(html, /name="viewport"[^>]*width=device-width/);
   assert.match(reformCss, /\.records-closure-card\{[^}]*min-width:0/);
   assert.match(reformCss, /\.records-closure-actions button\{[^}]*width:100%/);

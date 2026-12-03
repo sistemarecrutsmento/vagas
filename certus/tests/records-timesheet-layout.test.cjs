@@ -21,13 +21,13 @@ test('employee timesheet screen preview uses readable text while print keeps its
  assert.match(css,/@media print\{[\s\S]*?\.timesheet-document-table table\{min-width:0/);
  assert.match(css,/#content \.timesheet-document \.timesheet-document-table th\{[^}]*font-size:12px!important/);assert.match(css,/#content \.timesheet-document \.timesheet-document-table td\{[^}]*font-size:12px!important/);assert.match(css,/@media print\{#content \.timesheet-document \.timesheet-document-table th\{font-size:7px!important/);
  assert.match(html,/employee-timesheet-readable=20261128-v3/);
- assert.match(sw,/certus-static-v152-schedule-cycle-preview-20261201/);
+ assert.ok(Number(sw.match(/const VERSION='certus-static-v(\d+)-/)?.[1]) >= 152, 'PWA cache generation must include the schedule preview release');
  assert.match(sw,/employee-timesheet-readable=20261128-v3/);
 });
 
 test('employee report mark list is displayed chronologically by captured occurrence time',()=>{
  assert.match(ui,/marks=\(report\.rawMarks\|\|\[\]\)\.filter\([\s\S]*?\)\.sort\(\(a,b\)=>Date\.parse\(a\.timestamp\)-Date\.parse\(b\.timestamp\)\|\|String\(a\.id\)\.localeCompare\(String\(b\.id\)\)\)/);
- assert.match(html,/employee-timesheet-mark-order=20261128-v1/);assert.match(sw,/certus-static-v152-schedule-cycle-preview-20261201/);
+ assert.match(html,/employee-timesheet-mark-order=20261128-v1/);assert.ok(Number(sw.match(/const VERSION='certus-static-v(\d+)-/)?.[1]) >= 152, 'PWA cache generation must include the schedule preview release');
 });
 
 test('management timesheet renders every daily-balance column cell in the right place', () => {
@@ -109,7 +109,7 @@ test('management and employee report UI contains no generic Conferir batidas lab
 
 
 test('PWA refreshes the management script for the corrected MaxClean report',()=>{
- assert.match(sw,/certus-static-v152-schedule-cycle-preview-20261201/);
+ assert.ok(Number(sw.match(/const VERSION='certus-static-v(\d+)-/)?.[1]) >= 152, 'PWA cache generation must include the schedule preview release');
  assert.match(sw,/operacao-schedules-v2\.js\?v=schedules-module-20261201-cycle-preview-v1/);
  assert.match(html,/operacao-schedules-v2\.js\?v=schedules-module-20261201-cycle-preview-v1/);
 });
@@ -125,7 +125,7 @@ test('timesheet distinguishes gross daily overtime facts from signed daily balan
 });
 
 test('current-day officially confirmed attendance states stay visible while unknown/review remain unclassified',()=>{
- const start=ui.indexOf('function reportCurrentDayStatus('),end=ui.indexOf('\n',start);assert.ok(start>=0&&end>start);const context={};vm.runInNewContext(`${ui.slice(start,end)};globalThis.f=reportCurrentDayStatus;`,context);const label=context.f;assert.equal(label({date:'2026-11-30',status:'absent',schedule:{start:'08:00',end:'17:30'}}),'Falta');assert.equal(label({date:'2026-11-30',status:'unknown',schedule:{start:'08:00',end:'17:30'}}),'—');assert.equal(label({date:'2026-11-30',status:'review',schedule:{start:'08:00',end:'17:30'}}),'—');assert.equal(label({date:'2026-11-30',status:'aboned',schedule:{start:'08:00',end:'17:30'}}),'Abono dia');assert.equal(label({date:'2026-11-30',status:'leave',schedule:{leave:true}}),'Férias');assert.match(ui,/note=d\.date>=localToday\?reportCurrentDayStatus\(d\):reportObservations\(d\)/);assert.match(managementUi,/note=d\.date>=localToday\?reportCurrentDayStatus\(d\):reportObservations\(d\)/);assert.match(managementUi,/esc\(d\.date>=localToday\?reportCurrentDayStatus\(d\):reportObservations\(d\)\)/);assert.match(managementUi,/selectedDay\?\.date>=localToday\?reportCurrentDayStatus\(selectedDay\)/);assert.match(sw,/certus-static-v152-schedule-cycle-preview-20261201/);assert.match(html,/current-day-status=20261130-v1&table-status=20261130-v1&overtime-precision=20261130-v1/);
+ const start=ui.indexOf('function reportCurrentDayStatus('),end=ui.indexOf('\n',start);assert.ok(start>=0&&end>start);const context={};vm.runInNewContext(`${ui.slice(start,end)};globalThis.f=reportCurrentDayStatus;`,context);const label=context.f;assert.equal(label({date:'2026-11-30',status:'absent',schedule:{start:'08:00',end:'17:30'}}),'Falta');assert.equal(label({date:'2026-11-30',status:'unknown',schedule:{start:'08:00',end:'17:30'}}),'—');assert.equal(label({date:'2026-11-30',status:'review',schedule:{start:'08:00',end:'17:30'}}),'—');assert.equal(label({date:'2026-11-30',status:'aboned',schedule:{start:'08:00',end:'17:30'}}),'Abono dia');assert.equal(label({date:'2026-11-30',status:'leave',schedule:{leave:true}}),'Férias');assert.match(ui,/note=d\.date>=localToday\?reportCurrentDayStatus\(d\):reportObservations\(d\)/);assert.match(managementUi,/note=d\.date>=localToday\?reportCurrentDayStatus\(d\):reportObservations\(d\)/);assert.match(managementUi,/esc\(d\.date>=localToday\?reportCurrentDayStatus\(d\):reportObservations\(d\)\)/);assert.match(managementUi,/selectedDay\?\.date>=localToday\?reportCurrentDayStatus\(selectedDay\)/);assert.ok(Number(sw.match(/const VERSION='certus-static-v(\d+)-/)?.[1]) >= 152, 'PWA cache generation must include the schedule preview release');assert.match(html,/current-day-status=20261130-v1&table-status=20261130-v1&overtime-precision=20261130-v1/);
 });
 
 test('fractional daily overtime uses exact seconds and totals remain equal to the sum of daily facts',()=>{

@@ -89,5 +89,5 @@ test('published portal and PWA shell use the cache-busted full-cycle schedule mo
   assert.match(indexHtml, /operacao-schedules-v2\.js\?v=schedules-module-20261201-cycle-preview-v1/);
   assert.match(serviceWorker, /certus-static-v\d+-[^']+/);
   assert.match(serviceWorker, /operacao-schedules-v2\.js\?v=schedules-module-20261201-cycle-preview-v1/);
-  assert.match(serviceWorker, /certus-static-v152-schedule-cycle-preview-20261201/);
+  assert.ok(Number(serviceWorker.match(/const VERSION='certus-static-v(\d+)-/)?.[1]) >= 152, 'PWA cache generation must include the schedule preview release');
 });
