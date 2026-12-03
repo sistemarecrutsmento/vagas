@@ -200,7 +200,7 @@ test('maintenance gate stays through 04/12 inclusive and bypasses only employee/
  assert.doesNotMatch(source,/support-session-banner/);assert.match(source,/supportReturnControl=user\.support_session/);
  assert.match(styles,/maintenance-screen/);assert.match(styles,/support-session-return/);
  assert.match(index,/management-maintenance=20261201-0122-v2/);
- assert.match(serviceWorker,/certus-static-v152-schedule-cycle-preview-20261201/);assert.match(serviceWorker,/management-maintenance=20261201-0122-v2/);
+ assert.ok(Number(serviceWorker.match(/const VERSION='certus-static-v(\d+)-/)?.[1]) >= 152, 'PWA cache generation must include the schedule preview release');assert.match(serviceWorker,/management-maintenance=20261201-0122-v2/);
 });
 test('maintenance cutoff is active through December 4 while support-session and employees bypass it',()=>{
  const legacy=source.match(/function managementMaintenanceActive\(now=new Date\(\)\)\{[^\n]+\}/)?.[0];assert.ok(legacy);

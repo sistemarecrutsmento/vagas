@@ -54,7 +54,7 @@ test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próp
   const sw = read('service-worker.js');
   assert.match(index, /management-visual-polish\.css\?v=20261129-pro-header-icons-v1/);
   assert.match(sw, /management-visual-polish\.css\?v=20261129-pro-header-icons-v1/);
-  assert.match(sw, /certus-static-v152-schedule-cycle-preview-20261201/);
+  assert.ok(Number(sw.match(/const VERSION='certus-static-v(\d+)-/)?.[1]) >= 152, 'PWA cache generation must include the schedule preview release');
   const app = read('operacao.js');
   assert.match(app, /finger:'<path d="M3 19 C3 10\.5 7 4 12 4 C17 4 21 10\.5 21 19"\/><path d="M5\.5 19 C5\.5 12 8\.2 7 12 7 C15\.8 7 18\.5 12 18\.5 19"/);
   const fingerSvg = read('login-fingerprint.svg');
@@ -67,7 +67,7 @@ test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próp
   assert.doesNotMatch(recordsIcon, /c0%202\./i);
   assert.match(index, /management-adjustments-polish\.css\?v=20261129-pro-adjustments-v1/);
   assert.match(sw, /management-adjustments-polish\.css\?v=20261129-pro-adjustments-v1/);
-  assert.match(sw, /certus-static-v152-schedule-cycle-preview-20261201/);
+  assert.ok(Number(sw.match(/const VERSION='certus-static-v(\d+)-/)?.[1]) >= 152, 'PWA cache generation must include the schedule preview release');
   assert.match(app, /requestCounts=d\.items\.reduce/);
   assert.match(app, /request-summary-grid/);
   assert.ok(app.includes("request-status ${{approved:'approved'"), 'status values are rendered as explicit visual chips');
@@ -98,7 +98,7 @@ test('Funcionários integram acessos/senhas e mantêm o painel responsivo',async
  const managementNav=source.match(/\(user\.role==='employee'\?Object\.entries\(views\):\[(.*?)\]\.map\(k=>\[k,views\[k\]\]\)\)/s);assert.ok(managementNav);assert.doesNotMatch(managementNav[1],/'users'/,'Acessos não deve permanecer no menu lateral');
  assert.match(index,/management-employees-polish\.css\?v=20261129-pro-employees-v2/);
  assert.match(sw,/management-employees-polish\.css\?v=20261129-pro-employees-v2/);
- assert.match(sw,/certus-static-v152-schedule-cycle-preview-20261201/);
+ assert.ok(Number(sw.match(/const VERSION='certus-static-v(\d+)-/)?.[1]) >= 152, 'PWA cache generation must include the schedule preview release');
  assert.match(index,/records-reform\.css\?v=records-reform-20261130-v4/);assert.match(sw,/records-reform\.css\?v=records-reform-20261130-v4/);
  const p=await makePage(browser,1365,900);await p.locator('#content').evaluate((el,html)=>{el.innerHTML=html;},employeeDirectoryFixture());
  assert.equal(await p.locator('.employee-summary-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),4);
