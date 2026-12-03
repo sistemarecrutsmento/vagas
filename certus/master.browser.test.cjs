@@ -74,7 +74,7 @@ test('Portal Master requires and verifies a second factor before opening an admi
   await page.getByLabel('E-mail Master').fill('master@example.test');await page.getByLabel('Senha',{exact:true}).fill('fake-only-password');await page.getByRole('button',{name:'Entrar'}).click();
   const otp=page.getByLabel('Código do autenticador');await otp.waitFor({state:'visible'});assert.equal(calls.filter(c=>c.path==='/api/master/auth/login').length,1);assert.equal(calls.filter(c=>c.path==='/api/auth/totp/verify').length,0);
   await otp.fill('123456');await page.getByRole('button',{name:'Confirmar código'}).click();try{await page.getByRole('heading',{name:'Visão geral da plataforma'}).waitFor({timeout:10000})}catch(e){throw new Error(`Master MFA portal did not reach dashboard. body=${(await page.locator('body').innerText()).slice(0,1800)} calls=${JSON.stringify(calls.map(x=>({path:x.path,method:x.method})))} errors=${JSON.stringify(pageErrors)}; ${e.message}`)}
-  assert.equal(calls.filter(c=>c.path==='/api/auth/totp/verify').length,1);
+  assert.equal(calls.filter(c=>c.path==='/api/auth/totp/verify').length,1);await page.getByRole('button',{name:'Sair da conta'}).click();await page.getByRole('heading',{name:'Portal Master'}).waitFor();assert.ok(calls.some(c=>c.path==='/api/master/auth/logout'&&c.method==='POST'));
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
 });
 
