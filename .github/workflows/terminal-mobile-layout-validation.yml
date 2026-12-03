@@ -1,5 +1,6 @@
 name: Isolated Certus terminal mobile layout validation
 on:
+  workflow_dispatch:
   push:
     branches: ['validation/certus-terminal-mobile-20261203']
     paths:
