@@ -24,8 +24,8 @@ test('terminal settings explain admin-managed revocation without changing local 
 });
 
 test('service worker precaches the bumped terminal script and HTML points to the same asset version', () => {
-  const asset = 'terminal.js?v=20261128-offline-time-pending-v1';
-  assert.ok(page.includes(asset));
+  const asset = page.match(/src="\.\/(terminal\.js\?[^"]+)"/)?.[1];
+  assert.ok(asset, 'terminal HTML references a versioned script');
   assert.ok(sw.includes(`'./${asset}'`));
   assert.match(sw, /certus-static-v131-attendance-shell-sync-20261130/);
 });
