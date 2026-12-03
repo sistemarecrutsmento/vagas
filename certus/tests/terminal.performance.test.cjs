@@ -22,7 +22,7 @@ test('camera startup and model loading overlap, and offline capture can proceed 
  assert.match(script,/Promise\.all\(\[camera\(\),currentLocation\(\)\]\)/);
  assert.match(script,/if\(!navigator\.onLine\)\{if\(!terminalOfflineContext\(\)\)throw Error/);
  assert.match(script,/if\(!matched\)throw Error\('Não foi possível identificar o colaborador com segurança/);
- assert.match(script,/expected_employee_id:matched\.employee_id/);assert.match(script,/if\(!localType\)localType=await chooseOfflineEventType\(\)/);assert.match(script,/local_event_type:localType/);
+ assert.match(script,/expected_employee_id:matched\.employee_id/);assert.doesNotMatch(script,/chooseOfflineEventType|offlineLocalEventType/);
  assert.match(script,/if\(!templates\.length\)\{[\s\S]*?throw Error/);
  assert.match(script,/terminalOfflineReady=!!terminalFaceCache\?\.templates\?\.length/);
  assert.match(script,/OFFLINE_FACE_REFRESH_MS=300000/);

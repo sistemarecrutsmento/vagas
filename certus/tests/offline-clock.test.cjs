@@ -52,9 +52,8 @@ test('sync is ordered and idempotent, and local data is deleted only after expli
   const sync = ui.slice(start, end);
   assert.match(sync, /sort\(\(a,b\)=>Date\.parse\(a\.client_captured_at\)-Date\.parse\(b\.client_captured_at\)\)/);
   assert.match(sync, /'Idempotency-Key':x\.id/);
-  assert.match(sync, /alreadyRecorded=item\?\.validation_status==='validated'/);
-  assert.match(sync, /if\(!pendingReview&&!alreadyRecorded\)throw/);
-  assert.ok(sync.indexOf('response.requires_review!==true||response.official_time_confirmed!==false') < sync.indexOf('await deleteOfflineMark(x.id)'), 'delete only after server confirms pending review without claiming official time');
+  assert.ok(sync.indexOf('if(!isEmployeeCaptureReceipt(response,x))throw') >= 0);
+  assert.ok(sync.indexOf('if(!isEmployeeCaptureReceipt(response,x))throw') < sync.indexOf('await deleteOfflineMark(x.id)'));
   assert.match(sync, /catch\(e\)\{error=String\(e\?\.message/);
   assert.match(sync, /Envio interrompido/);
 });

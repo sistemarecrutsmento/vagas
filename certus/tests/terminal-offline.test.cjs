@@ -69,15 +69,13 @@ test('empty facial roster is not marked prepared; terminal retries and surfaces 
  assert.match(ui,/Não há rostos consentidos e ativos preparados para esta filial/);
 });
 
-test('offline terminal keeps identity/time local and asks for a type only when no safe sequence can be inferred',()=>{
+test('offline terminal keeps identity/time local without forcing local classification',()=>{
  assert.match(ui,/showHome\(saved\.device,true\)/);
  assert.match(ui,/if\(!navigator\.onLine\)\{if\(!terminalOfflineContext\(\)\)throw Error/);
  assert.match(ui,/async function showOfflinePunch\(mark,result\)/);
  assert.match(ui,/Marcação registrada/);
  assert.match(ui,/Offline, aguardando sincronização/);
- assert.match(ui,/async function chooseOfflineEventType\(\)/);
- assert.match(ui,/if\(!localType\)localType=await chooseOfflineEventType\(\)/);
- assert.match(ui,/if\(!localType\)throw Error\('A escolha foi cancelada\. Nenhuma marcação foi salva/);
+ assert.doesNotMatch(ui,/chooseOfflineEventType|offlineLocalEventType/);
  assert.match(ui,/client_captured_at:new Date\(\)\.toISOString\(\)/);
 });
 
@@ -124,7 +122,7 @@ test('home screen does not ask for a manual queue send; automatic sync is connec
 
 test('offline punch is shown immediately as a registered local mark and appears in local history',()=>{
  assert.match(ui,/async function showOfflinePunch\(mark,result\)[\s\S]*?Marcação registrada[\s\S]*?Offline, aguardando sincronização/);
- assert.match(ui,/esc\(matched\.full_name\)\}\s*·\s*\$\{labels\[localType\]\|\|'Registro de ponto'/);
+ assert.match(ui,/Registro de ponto · Offline, aguardando sincronização/);
  assert.match(ui,/async function loadRecent\(\)[\s\S]*?local_employee_name[\s\S]*?localStamp\(local\.client_captured_at\)/);
  assert.match(ui,/async function showHistory\(\)[\s\S]*?Aguardando sincronização/);
  assert.match(ui,/await queueTerminalOfflineMark\(queued\)/);
