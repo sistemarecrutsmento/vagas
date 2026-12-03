@@ -22,7 +22,10 @@ test('settings form includes an audit reason and does not enable alerts or closu
  assert.match(source,/name="audit_note" minlength="8" maxlength="500" required/);
  assert.match(source,/alertas não poderão ser entregues/);
  assert.match(source,/As opções começam desligadas para cada empresa/);
- assert.match(shell,/operacao-schedules-v2\.js\?v=schedules-module-20261129&automation=bank-hours-automation-settings-20261128-v1/);
- assert.match(sw,/certus-static-v88-terminal-settings-nondestructive-20261128/);
- assert.match(sw,/operacao-schedules-v2\.js\?v=schedules-module-20261129&automation=bank-hours-automation-settings-20261128-v1/);
+ assert.match(shell,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);
+ assert.match(sw,/certus-static-v153-optional-bank-evidence-20261203/);
+ assert.match(sw,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);
 });
+
+
+test('bank hours supports employer-configured policies, optional documents, and exact custom cycles',()=>{const bank=fs.readFileSync(path.join(__dirname,'operacao-schedules-v2.js'),'utf8');assert.match(bank,/Documento PDF \(opcional/);assert.doesNotMatch(bank,/name="evidence"[^>]*required/);assert.match(bank,/[Aa]nexar PDF é opcional/);assert.match(bank,/attests_valid:true/);assert.match(source,/name="bank_cycle_days" type="number" min="30" max="366"/)});
