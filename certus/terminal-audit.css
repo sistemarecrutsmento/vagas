@@ -57,3 +57,7 @@ img,video,canvas,svg{max-width:100%}
 .topbar .brand>div small{color:#ffeaf1!important;font-size:11px;font-weight:650;line-height:1.25;text-shadow:0 1px 2px rgba(0,0,0,.22)}
 @media(max-width:650px){.topbar .brand>div strong{font-size:11px;font-weight:750}.topbar .brand>div small{font-size:10px;font-weight:650}}
 @media(max-width:365px){.topbar .brand>div strong{font-size:10px}.topbar .brand>div small{font-size:9px}}
+
+/* Keep shared-terminal identity inside the handset header while preserving full names for assistive technology. */
+@media(max-width:650px){.topbar .device{min-width:0;flex:0 1 31vw}.topbar .device>.online{flex:none}.topbar .device>span:last-child{display:block;min-width:0;flex:1 1 auto}.topbar .device b,.topbar .device small{display:block;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+@media(max-width:365px){.topbar .device{flex-basis:30vw}}
