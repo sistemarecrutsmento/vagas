@@ -82,8 +82,9 @@ test('service worker registers on HTTPS and caches only the pinned public face a
   assert.match(sw, /url\.pathname\.includes\('\/api\/'\)/);
   assert.match(sw, /face-api@1\.7\.15/);
   assert.match(html, /operacao-schedules-v2\.js\?v=schedules-module-20261201-cycle-preview-v1/);
-  assert.match(html, /operacao-mobile\.css\?v=visual-audit-20261126/);
-  assert.match(sw, /operacao-mobile\.css\?v=visual-audit-20261126/);
+  const mobileCss = html.match(/<link rel="stylesheet" href="(\.\/operacao-mobile\.css[^"]*)"/)?.[1];
+  assert.ok(mobileCss, 'the active management mobile stylesheet must be linked');
+  assert.ok(sw.includes(`'${mobileCss}'`), 'the service worker must precache the exact active mobile stylesheet URL');
   assert.match(sw, /certus-static-v\d+-[^']+/);
   assert.match(sw, /login-fingerprint\.svg/);
 });
