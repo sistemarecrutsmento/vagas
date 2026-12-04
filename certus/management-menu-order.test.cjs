@@ -219,6 +219,10 @@ test('MaxClean: telas enxutas preservam cálculo real e só oferecem fechamento 
   assert.match(portalSource,/closureHistoricalMonth=closureMonthEnd<localToday/);
   assert.match(portalSource,/closurePanel=\(closureDueToday\|\|closureHistoricalMonth\)\?/);
   assert.match(portalSource,/closureDialog=\(closureDueToday\|\|closureHistoricalMonth\)\?/);
+  assert.match(portalSource,/id=\"legacy-schedule-regularization-form\"/);
+  assert.match(portalSource,/id=\"legacy-schedule-preview\"/);
+  assert.match(portalSource,/name=\"confirm_preserve_clock_events\"/);
+  assert.match(portalSource,/name=\"authorization_note\"/);
   assert.match(portalSource,/\['dashboard','employees','records','requests','anomalies','bank','schedules','calendar','branches','terminals','reports','password','settings'/);
   const bankStart=portalSource.indexOf("if(v==='bank')"),bankEnd=portalSource.indexOf("if(v==='password')",bankStart),bank=portalSource.slice(bankStart,bankEnd);
   assert.ok(bankStart>=0&&bankEnd>bankStart,'Banco de horas deve continuar sendo uma tela independente');
@@ -230,7 +234,7 @@ test('MaxClean: telas enxutas preservam cálculo real e só oferecem fechamento 
   const settingsStart=portalSource.indexOf("if(v==='settings')"),settingsEnd=portalSource.indexOf("if(v==='reports'",settingsStart),settings=portalSource.slice(settingsStart,settingsEnd);
   assert.ok(settingsStart>=0&&settingsEnd>settingsStart);
   assert.doesNotMatch(settings,/renderLaborCatalogSettings\(\)/);
-  assert.match(index,/maxclean-ui-cleanup=20261204-v4-historical-closure-status/);
-  assert.match(serviceWorker,/VERSION='certus-static-v168-historical-closure-status-20261204'/);
-  assert.match(serviceWorker,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1[^']*maxclean-ui-cleanup=20261204-v4-historical-closure-status/);
+  assert.match(index,/maxclean-ui-cleanup=20261204-v5-historical-schedule-regularization/);
+  assert.match(serviceWorker,/VERSION='certus-static-v169-historical-schedule-regularization-20261204'/);
+  assert.match(serviceWorker,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1[^']*maxclean-ui-cleanup=20261204-v5-historical-schedule-regularization/);
 });

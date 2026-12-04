@@ -23,7 +23,7 @@ test('settings form includes an audit reason and does not enable alerts or closu
  assert.match(source,/alertas não poderão ser entregues/);
  assert.match(source,/As opções começam desligadas para cada empresa/);
  assert.match(shell,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);
- assert.match(sw,/certus-static-v168-historical-closure-status-20261204/);
+ assert.match(sw,/certus-static-v169-historical-schedule-regularization-20261204/);
  assert.match(sw,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);assert.match(sw,/bank-hours-config-no-review=20261204-v1/);
 });
 
@@ -70,7 +70,7 @@ test('explicit November reconciliation is scoped, audited, cutoff-aware and leav
  assert.match(handler,/Processando/);
  assert.ok(bank.includes('Processando ${person.full_name} em novembro/2026 até ${throughDate}'));
  assert.match(bank,/id="bank-reconcile-selected"/);
- assert.match(sw,/certus-static-v168-historical-closure-status-20261204/);
+ assert.match(sw,/certus-static-v169-historical-schedule-regularization-20261204/);
  assert.match(bank,/month===11&&year===2026/);
  assert.match(bank,/api\(`\/api\/bank-hours\/\$\{encodeURIComponent\(id\)\}\/reconcile`/);
  assert.match(bank,/as_of_month:context\.asOfMonth,through_date:throughDate/);
