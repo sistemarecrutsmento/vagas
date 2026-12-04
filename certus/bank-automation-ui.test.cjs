@@ -33,9 +33,10 @@ test('bank-hour configuration activates without document, reference, or document
 test('bank-hours authorization banner follows the selected monthly report rows',()=>{
  const vm=require('node:vm');
  const bank=fs.readFileSync(path.join(__dirname,'operacao-schedules-v2.js'),'utf8');
- const match=bank.match(/function bankHoursPeriodAuthorized\([^)]*\)\s*\{[^{}]*\}/);
- assert.ok(match,'monthly authorization helper must be present');
- const authorized=vm.runInNewContext(`(${match[0]})`);
+ const start=bank.indexOf('function bankHoursPeriodAuthorized');
+ const end=bank.indexOf('\nfunction bankAgreementScopeLabel',start);
+ assert.ok(start>=0&&end>start,'monthly authorization helper must be present');
+ const authorized=vm.runInNewContext(`(()=>{${bank.slice(start,end).trim()};return bankHoursPeriodAuthorized})()`);
  const rows=[{id:'eliabe',bank_authorized:true},{id:'januario',bank_authorized:false}];
  assert.equal(authorized(rows,'eliabe'),true);
  assert.equal(authorized(rows,'januario'),false);
