@@ -275,4 +275,4 @@ test('post-employment dates are distinct from DSR and keep source marks visible 
  assert.match(sw,/certus-static-v\d+-.+/);
 });
 
-test('partial ISO-week summary tells managers the definitive overtime total is unavailable',()=>{assert.match(activeUi,/flag==='weeklyOvertimePartial'\?'Parcial — há semana\(s\) em aberto; o total definitivo ainda não está disponível\./);assert.match(activeUi,/weeklyOvertimePartial/);});
+test('partial ISO-week summary and reporting scopes are explicit',()=>{assert.match(activeUi,/flag==='weeklyOvertimePartial'\?'Parcial — há semana\(s\) em aberto; o total definitivo ainda não está disponível\./);assert.match(activeUi,/Os indicadores e a evolução do absenteísmo consideram somente o intervalo Data inicial–Data final abaixo/);assert.match(activeUi,/O relatório de registros considera exatamente o intervalo De–Até e os filtros selecionados/);assert.match(activeUi,/Estas exportações consideram o mês\/ano e colaborador selecionados; não herdam o intervalo, filial ou departamento do dashboard/);});
