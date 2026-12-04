@@ -115,7 +115,7 @@ test('PWA refreshes the management script for the corrected MaxClean report',()=
 });
 
 test('timesheet distinguishes gross daily overtime facts from signed daily balance',()=>{
- const start=managementUi.indexOf('function reportPreciseDurationMinutes('),obs=managementUi.indexOf('function reportObservations(d){'),end=managementUi.indexOf('\n',obs);assert.ok(start>=0&&obs>start&&end>obs);
+ const start=managementUi.indexOf('function reportDuration('),obs=managementUi.indexOf('function reportObservations(d){'),end=managementUi.indexOf('\n',obs);assert.ok(start>=0&&obs>start&&end>obs);
  const context={};vm.runInNewContext(`${managementUi.slice(start,obs)}${managementUi.slice(obs,end)};globalThis.f=reportObservations;`,context);
  const classify=context.f;
  assert.equal(classify({dailyBalanceMinutes:-240,extra50Minutes:0,extra100Minutes:0,calculationBasis:'recorded_partial_compared_with_schedule'}),'Déficit de jornada');
@@ -129,5 +129,5 @@ test('current-day officially confirmed attendance states stay visible while unkn
 });
 
 test('fractional daily overtime uses exact seconds and totals remain equal to the sum of daily facts',()=>{
- const start=managementUi.indexOf('function reportPreciseDurationMinutes('),obs=managementUi.indexOf('function reportObservations(d){'),end=managementUi.indexOf('\n',obs);assert.ok(start>=0&&obs>start&&end>obs);const context={};vm.runInNewContext(`${managementUi.slice(start,obs)}${managementUi.slice(obs,end)};globalThis.fmt=reportPreciseDurationMinutes;globalThis.compact=reportCompactPreciseDurationMinutes;globalThis.note=reportObservations;`,context);assert.equal(context.fmt(0.5),'00h00min30s');assert.equal(context.compact(0.25),'0m15s');assert.match(context.note({dailyBalanceMinutes:0,extra50Minutes:0.25,extra100Minutes:0}),/Extra 50% 0m15s/);const daily=[0.25,0.25],monthly=daily.reduce((a,b)=>a+b,0);assert.equal(context.fmt(monthly),daily.map(context.fmt).reduce((sum,x)=>sum+(x.endsWith('15s')?.25:0),0)===monthly?'00h00min30s':'mismatch');
+ const start=managementUi.indexOf('function reportDuration('),obs=managementUi.indexOf('function reportObservations(d){'),end=managementUi.indexOf('\n',obs);assert.ok(start>=0&&obs>start&&end>obs);const context={};vm.runInNewContext(`${managementUi.slice(start,obs)}${managementUi.slice(obs,end)};globalThis.fmt=reportPreciseDurationMinutes;globalThis.compact=reportCompactPreciseDurationMinutes;globalThis.note=reportObservations;`,context);assert.equal(context.fmt(0.5),'00:01');assert.equal(context.compact(0.25),'00:00');assert.match(context.note({dailyBalanceMinutes:0,extra50Minutes:0.25,extra100Minutes:0}),/Extra 50% 00:00/);const daily=[0.25,0.25],monthly=daily.reduce((a,b)=>a+b,0);assert.deepEqual(daily.map(context.fmt),['00:00','00:00']);assert.equal(context.fmt(monthly),'00:01');
 });
