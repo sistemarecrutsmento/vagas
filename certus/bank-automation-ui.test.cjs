@@ -42,7 +42,7 @@ test('bank-hours authorization banner follows the selected monthly report rows',
  assert.equal(authorized(rows,'januario'),false);
  assert.equal(authorized(rows,''),true);
  assert.equal(authorized([],''),false);
- assert.match(bank,/bankPeriodAuthorized=bankHoursPeriodAuthorized\(data\.items,employeeFilter\)/);
+ assert.match(bank,/bankPeriodAuthorized=bankHoursPeriodAuthorized\(data\.items,employeeFilter,employees\.items,agreements\.items,year,month\)/);
  assert.match(bank,/bankPeriodAuthorized\?'instrumento vigente registrado na competência consultada'/);
 });
 
