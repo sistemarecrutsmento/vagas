@@ -254,7 +254,7 @@ test('fractional-minute measurements from second-precision marks remain in times
  const context={};vm.runInNewContext(`${ui.slice(start,end)};globalThis.durationHelpers={reportDuration,reportSigned};`,context);
  assert.equal(context.durationHelpers.reportDuration(480.5),'08h00min30s');
  assert.equal(context.durationHelpers.reportSigned(-0.5),'-00h00min30s');
- const summaryStart=activeUi.indexOf('const periodSummary={...report.summary'),summaryEnd=activeUi.indexOf('const dayRows=visibleDays.map',summaryStart);
+ const summaryStart=activeUi.indexOf('periodSummary={...report.summary'),summaryEnd=activeUi.indexOf('const dayRows=visibleDays.map',summaryStart);
  assert.ok(summaryStart>=0&&summaryEnd>summaryStart,'management monthly summary and rows are present');
  const summary=activeUi.slice(summaryStart,summaryEnd);
  assert.match(summary,/Number\.isFinite\(d\.workedMinutes\)/);
