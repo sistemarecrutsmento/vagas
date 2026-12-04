@@ -1,0 +1,27 @@
+name: Isolated Certus terminal mobile layout validation
+on:
+  workflow_dispatch:
+  push:
+    branches: ['validation/certus-terminal-mobile-20261203']
+    paths:
+      - 'certus/terminal.js'
+      - 'certus/terminal-audit.css'
+      - 'certus/terminal-mobile-layout.browser.test.cjs'
+      - '.github/workflows/terminal-mobile-layout-validation.yml'
+permissions:
+  contents: read
+jobs:
+  chromium-mobile-layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install isolated Playwright runner
+        run: npm install --no-save playwright@1.57.0
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser layout assertions
+        run: node --test --test-reporter=spec certus/terminal-mobile-layout.browser.test.cjs

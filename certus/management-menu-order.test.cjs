@@ -27,9 +27,9 @@ test('desktop e mobile usam a mesma navegação lateral renderizada', () => {
 });
 
 test('PWA atualiza o cache para a versão nova do menu', () => {
-  assert.match(index, /operacao-schedules-v2\.js\?v=schedules-module-20261201-cycle-preview-v1/);
+  assert.match(index, /operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);
   assert.match(serviceWorker, /VERSION='certus-static-v\d+-[^']+'/);
-  assert.match(serviceWorker, /\.\/operacao-schedules-v2\.js\?v=schedules-module-20261201-cycle-preview-v1/);
+  assert.match(serviceWorker, /\.\/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);
 });
 
 test('navigation caches only safe reference lists briefly in memory and ignores stale renders',()=>{
@@ -200,7 +200,7 @@ test('maintenance gate stays through 04/12 inclusive and bypasses only employee/
  assert.doesNotMatch(source,/support-session-banner/);assert.match(source,/supportReturnControl=user\.support_session/);
  assert.match(styles,/maintenance-screen/);assert.match(styles,/support-session-return/);
  assert.match(index,/management-maintenance=20261201-0122-v2/);
- assert.match(serviceWorker,/certus-static-v152-schedule-cycle-preview-20261201/);assert.match(serviceWorker,/management-maintenance=20261201-0122-v2/);
+ assert.match(serviceWorker,/certus-static-v153-optional-bank-evidence-20261203/);assert.match(serviceWorker,/management-maintenance=20261201-0122-v2/);
 });
 test('maintenance cutoff is active through December 4 while support-session and employees bypass it',()=>{
  const legacy=source.match(/function managementMaintenanceActive\(now=new Date\(\)\)\{[^\n]+\}/)?.[0];assert.ok(legacy);
