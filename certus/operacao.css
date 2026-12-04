@@ -626,3 +626,6 @@ body:has(.certus-dashboard){background:var(--certus-dashboard-bg);color:var(--ce
 
 /* Legal document availability: tenant-scoped, approved-only read surface. */
 .legal-documents-page{display:grid;gap:14px;max-width:980px;margin:0 auto}.legal-documents-page>h2{margin:0;color:var(--wine,#50001f)}.legal-documents-list{display:grid;gap:12px}.legal-document-card{display:flex;align-items:center;justify-content:space-between;gap:16px}.legal-document-card h3,.legal-documents-empty h3{margin:0 0 6px}.legal-document-card .muted{margin:0}.legal-documents-note{font-size:.875rem}.legal-documents-empty{border-left:3px solid var(--wine,#50001f)}@media(max-width:640px){.legal-document-card{align-items:stretch;flex-direction:column}.legal-document-card button{width:100%}}
+
+/* Keep the inline MFA challenge hidden until the login endpoint returns it. */
+#login-totp-wrap[hidden]{display:none!important}

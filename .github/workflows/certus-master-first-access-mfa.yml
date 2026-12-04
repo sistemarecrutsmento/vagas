@@ -1,4 +1,4 @@
-name: CERTUS Master first-access MFA regression
+name: CERTUS Management and Master MFA regression
 on:
   workflow_dispatch:
 jobs:
@@ -12,5 +12,7 @@ jobs:
           node-version: 22
       - run: npm install --no-save playwright@1.55.0
       - run: npx playwright install chromium
+      - name: Test only the Management MFA flow
+        run: node --test --test-concurrency=1 --test-reporter=spec certus/login-totp.browser.test.cjs
       - name: Test only Master enrollment and expiry flows
         run: node --test --test-concurrency=1 --test-reporter=spec --test-name-pattern='Master first access enrolls TOTP|Master setup-token expiry|Portal Master requires and verifies a second factor' certus/master.browser.test.cjs
