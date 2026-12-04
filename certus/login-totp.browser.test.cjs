@@ -32,7 +32,7 @@ test('Management login handles Master-user TOTP in-page, not a dismissible promp
  await page.goto(`${origin}/index.html`,{waitUntil:'domcontentloaded'});
  await page.locator('#login-form').waitFor();
  await page.locator('[name="slug"]').fill('MaxClean-soluções');
- await page.locator('[name="email"]').fill('manager@example.test');
+ await page.locator('#login-form [name="email"]').fill('manager@example.test');
  await page.locator('[name="password"]').fill('fixture-only-password');
  await page.locator('#login-submit').click();
  const code=page.locator('#login-totp-code');await code.waitFor({state:'visible'});
