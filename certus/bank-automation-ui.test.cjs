@@ -23,7 +23,7 @@ test('settings form includes an audit reason and does not enable alerts or closu
  assert.match(source,/alertas não poderão ser entregues/);
  assert.match(source,/As opções começam desligadas para cada empresa/);
  assert.match(shell,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);
- assert.match(sw,/certus-static-v158-bank-hours-authorization-period-20261204/);
+ assert.match(sw,/certus-static-v159-bank-hours-explicit-reconcile-20261204/);
  assert.match(sw,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);assert.match(sw,/bank-hours-config-no-review=20261204-v1/);
 });
 
@@ -43,4 +43,24 @@ test('bank-hours authorization banner follows the selected monthly report rows',
  assert.equal(authorized([],''),false);
  assert.match(bank,/bankPeriodAuthorized=bankHoursPeriodAuthorized\(data\.items,employeeFilter\)/);
  assert.match(bank,/bankPeriodAuthorized\?'instrumento vigente registrado na competência consultada'/);
+});
+
+
+test('explicit November reconciliation is scoped, audited, cutoff-aware and leaves the cycle open',()=>{
+ const vm=require('node:vm');
+ const bank=fs.readFileSync(path.join(__dirname,'operacao-schedules-v2.js'),'utf8');
+ const match=bank.match(/function bankReconciliationThroughDate\([^)]*\)\s*\{[^{}]*\}/);
+ assert.ok(match,'reconciliation cutoff helper must be present');
+ const throughDate=vm.runInNewContext(`(${match[0]})`);
+ assert.equal(throughDate({employment_end_date:'2026-11-26'},'2026-11-30'),'2026-11-26');
+ assert.equal(throughDate({employment_end_date:null},'2026-11-30'),'2026-11-30');
+ assert.equal(throughDate({employment_end_date:'2026-12-05'},'2026-11-30'),'2026-11-30');
+ assert.match(bank,/id="bank-reconcile-selected"/);
+ assert.match(sw,/certus-static-v159-bank-hours-explicit-reconcile-20261204/);
+ assert.match(bank,/month===11&&year===2026/);
+ assert.match(bank,/api\(`\/api\/bank-hours\/\$\{encodeURIComponent\(id\)\}\/reconcile`/);
+ assert.match(bank,/as_of_month:'2026-11',through_date:throughDate/);
+ assert.match(bank,/Reconciliação explicitamente autorizada/);
+ assert.match(bank,/Nenhum movimento reconciliado/);
+ assert.match(bank,/preservar marcações-fonte e manter o ciclo aberto/);
 });
