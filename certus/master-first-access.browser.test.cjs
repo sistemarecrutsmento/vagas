@@ -43,6 +43,8 @@ async function fixture(t,{temporary=false,existing=false,expire=false}={}){
   return reply({items:[],summary:{},total:0});
  });
  await page.goto('https://vagasio.com.br/certus/master.html');
+ assert.equal(await page.locator('[name=totp_code]').isVisible(),false);
+ assert.equal(await page.locator('#change-temp-password').isVisible(),false);
  await page.locator('[name=email]').fill('master@example.invalid');
  await page.locator('[name=password]').fill('Synthetic-only-password');
  await page.getByRole('button',{name:'Entrar',exact:true}).click();
