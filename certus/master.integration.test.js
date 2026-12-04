@@ -27,7 +27,7 @@ test('read routes match the Master API surface and requests carry auth/no-store'
 });
 
 test('Master writes are explicit, restricted to accounts and the audited support workflow', () => {
-  assert.match(script,/\/api\/master\/auth\/login/);
+  assert.match(script,/masterAuthPost\('master\/auth\/login'/);
   assert.match(script,/apiWrite\('\/api\/master\/accounts','POST'/);
   assert.match(script,/apiWrite\('\/api\/master\/support\/tickets','POST'/);
   assert.match(script,/apiWrite\(`\/api\/master\/support\/tickets\/\$\{encodeURIComponent\(id\)\}\/messages`,'POST'/);
@@ -42,7 +42,7 @@ test('API host is fixed, token remains in memory, temporary-password link is ava
   assert.doesNotMatch(script,/URLSearchParams\(location\.search\).*get\(['"]api/);
   assert.match(script,/let token=null/);
   assert.match(script,/password_change_required/);
-  assert.match(script,/API\+'\/master-password-change'/);
+  assert.match(script,/masterAuthPost\('master\/auth\/change-password'/);
   assert.match(script,/token=d\.access_token/);
   assert.match(script,/r\.status===401\|\|r\.status===403\)\{token=null/);
   assert.match(script,/showLogin\('Sessão encerrada\.'/);
@@ -299,7 +299,7 @@ test('Portal Master waits for its TOTP code before accepting the global admin se
  assert.match(html,/id="master-totp-label" hidden/);
  assert.match(html,/name="totp_code"[^>]*autocomplete="one-time-code"/);
  assert.match(login,/d\.two_factor_required===true/);
- assert.match(login,/API\+'\/api\/auth\/totp\/verify'/);
+ assert.match(login,/masterAuthPost\('auth\/totp\/verify'/);
  assert.match(login,/masterTotpChallenge/);
  assert.match(login,/access_token/);
 });

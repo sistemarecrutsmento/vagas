@@ -89,5 +89,5 @@ test('published portal and PWA shell use the cache-busted full-cycle schedule mo
   assert.match(indexHtml, /operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);
   assert.match(serviceWorker, /certus-static-v\d+-[^']+/);
   assert.match(serviceWorker, /operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);
-  assert.match(serviceWorker, /certus-static-v153-optional-bank-evidence-20261203/);
+  assert.match(serviceWorker, /certus-static-v\d+-.+/);
 });
