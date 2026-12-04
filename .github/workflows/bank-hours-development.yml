@@ -5,6 +5,7 @@ on:
     branches:
       - development/global-bank-hours-20261204
       - development/bank-hours-header-period-20261204
+      - development/bank-hours-explicit-reconciliation-20261204
 permissions:
   contents: read
 jobs:
