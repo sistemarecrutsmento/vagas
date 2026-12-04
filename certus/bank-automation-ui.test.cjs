@@ -23,7 +23,7 @@ test('settings form includes an audit reason and does not enable alerts or closu
  assert.match(source,/alertas não poderão ser entregues/);
  assert.match(source,/As opções começam desligadas para cada empresa/);
  assert.match(shell,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);
- assert.match(sw,/certus-static-v162-bank-hours-agreement-scope-inactive-cutoff-20261204/);
+ assert.match(sw,/certus-static-v166-maxclean-bank-labels-20261204/);
  assert.match(sw,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);assert.match(sw,/bank-hours-config-no-review=20261204-v1/);
 });
 
@@ -70,7 +70,7 @@ test('explicit November reconciliation is scoped, audited, cutoff-aware and leav
  assert.match(handler,/Processando/);
  assert.ok(bank.includes('Processando ${person.full_name} em novembro/2026 até ${throughDate}'));
  assert.match(bank,/id="bank-reconcile-selected"/);
- assert.match(sw,/certus-static-v162-bank-hours-agreement-scope-inactive-cutoff-20261204/);
+ assert.match(sw,/certus-static-v166-maxclean-bank-labels-20261204/);
  assert.match(bank,/month===11&&year===2026/);
  assert.match(bank,/api\(`\/api\/bank-hours\/\$\{encodeURIComponent\(id\)\}\/reconcile`/);
  assert.match(bank,/as_of_month:context\.asOfMonth,through_date:throughDate/);
@@ -96,4 +96,22 @@ test('bank agreement scope is explicit and inactive employee authorization uses 
  assert.equal(helpers.authorized([],'rebeca',people,[{...collective,status:'pending_review'}],2026,11),false);
  assert.equal(helpers.authorized([],'rebeca',people,[{...collective,valid_to:'2026-11-25'}],2026,11),false);
  assert.match(bank,/bankHoursPeriodAuthorized\(data\.items,employeeFilter,employees\.items,agreements\.items,year,month\)/);
+});
+
+
+test('minimal bank table separates current-month confirmed movements from unknown accumulated balance',()=>{
+ const bank=fs.readFileSync(path.join(__dirname,'operacao-schedules-v2.js'),'utf8');
+ const start=bank.indexOf('aria-label="Movimentos do mês e saldo acumulado por colaborador ativo"');
+ const end=bank.indexOf('<details class="card bank-instruments-title-only">',start);
+ assert.ok(start>=0&&end>start,'minimal bank table must remain bounded to filters, balances and collapsed instruments');
+ const table=bank.slice(start,end);
+ assert.match(table,/<th>Movimento líquido de/);
+ assert.match(table,/bank_credits_minutes/);
+ assert.match(table,/bank_debits_minutes/);
+ assert.match(table,/Créditos .*débitos/);
+ assert.match(table,/<th>Saldo acumulado<\/th>/);
+ assert.match(table,/bank_balance_minutes/);
+ assert.match(table,/movementKnown/);
+ assert.match(table,/Não informado/);
+ assert.match(table,/colspan="3"/);
 });
