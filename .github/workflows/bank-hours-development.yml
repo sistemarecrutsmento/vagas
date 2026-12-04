@@ -8,6 +8,7 @@ on:
       - development/bank-hours-explicit-reconciliation-20261204
       - development/bank-hours-reconcile-handler-20261204
       - development/bank-hours-reconcile-progress-20261204
+      - development/bank-hours-agreement-scope-cutoff-20261204
 permissions:
   contents: read
 jobs:
