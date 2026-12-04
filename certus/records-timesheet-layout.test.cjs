@@ -111,7 +111,7 @@ test('management and employee report UI contains no generic Conferir batidas lab
 
 
 test('PWA refreshes the management script for the corrected MaxClean report',()=>{
- assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);
+ assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);assert.match(sw,/weekly-total-pending=20261204-v1/);assert.match(html,/weekly-total-pending=20261204-v1/);
  assert.match(activeUi,/extra50Minutes:reportSummaryExtra50Minutes\(visibleDays\)/);
  assert.match(activeUi,/Déficit de jornada/);
  assert.match(sw,/operacao\.js\?v=custom-bank-cycle-policy-20261203-v1/);
@@ -274,3 +274,5 @@ test('post-employment dates are distinct from DSR and keep source marks visible 
  assert.match(html,/employment-cutoff=20261204-v1/);
  assert.match(sw,/certus-static-v\d+-.+/);
 });
+
+test('partial ISO-week summary tells managers the definitive overtime total is unavailable',()=>{assert.match(activeUi,/flag==='weeklyOvertimePartial'\?'Parcial — há semana\(s\) em aberto; o total definitivo ainda não está disponível\./);assert.match(activeUi,/weeklyOvertimePartial/);});
