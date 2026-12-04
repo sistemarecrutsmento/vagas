@@ -215,8 +215,9 @@ test('all authenticated management users receive the redesign announcement once 
 });
 
 
-test('management timesheet exposes authorized math-diagnostic control and renders source calculations as text',()=>{
- assert.match(activeUi,/id="records-math-diagnostic"/);
+test('management timesheet omits the detailed diagnostic panel from the rendered portal while preserving safe server calculations',()=>{
+ assert.doesNotMatch(activeUi,/class="records-math-diagnostic card"/);
+ assert.doesNotMatch(activeUi,/<h3 id="records-math-diagnostic-title">Diagnóstico matemático detalhado<\/h3>/);
  assert.match(activeUi,/\/api\/management\/employee-timesheet\/\$\{encodeURIComponent\(recordsEmployeeId\)\}\/math-diagnostics/);
  assert.match(activeUi,/output\.textContent=JSON\.stringify\(result\.item,null,2\)/);
  assert.doesNotMatch(activeUi,/records-math-diagnostic-output['"]?\}\.?innerHTML/);
@@ -227,18 +228,15 @@ test('management timesheet exposes authorized math-diagnostic control and render
  assert.match(recordsCss,/records-math-diagnostic/);
 });
 
-
-test('management math diagnostics UI calls scoped endpoint and renders JSON with textContent',()=>{
- assert.match(activeUi,/id="records-math-diagnostic"/);
+test('detailed diagnostic control and technical output are not rendered in the records screen',()=>{
+ assert.doesNotMatch(activeUi,/id="records-math-diagnostic(?:-summary|-details|-status|-output)?"/);
+ assert.doesNotMatch(activeUi,/<summary>Ver dados técnicos do cálculo<\/summary>/);
  assert.match(activeUi,/math-diagnostics\?year=/);
- assert.match(activeUi,/output\.textContent=JSON\.stringify\(result\.item,null,2\)/);
- assert.match(activeUi,/rawMarkCount/);
  assert.match(html,/math-diagnostic=20261130-v4/);
  assert.match(sw,/math-diagnostic=20261130-v4/);
  assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);
  assert.match(recordsCss,/records-math-diagnostic/);
 });
-
 
 test('math diagnostic exposes every daily source timestamp and exact calculation in accessible summary text',()=>{assert.match(activeUi,/id=\"records-math-diagnostic-summary\"/);assert.match(activeUi,/row\.textContent=`\$\{day\.date\} \| \$\{day\.status\}/);assert.match(activeUi,/day\.rawMarks\|\|\[\]/);assert.match(activeUi,/day\.observedPairedSeconds/);assert.match(activeUi,/day\.perMarkDeviations/);assert.match(activeUi,/day\.dailyNetBeforeToleranceSeconds/);assert.match(activeUi,/day\.breakReturnDelaySeconds/)});
 
