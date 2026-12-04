@@ -1,0 +1,22 @@
+name: Master first-access authentication
+on:
+  pull_request:
+    paths:
+      - 'certus/master.html'
+      - 'certus/master-first-access.browser.test.cjs'
+      - '.github/workflows/master-first-access-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  master-enrollment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1.57.0
+      - run: npx playwright install --with-deps chromium
+      - run: node --test --test-reporter=spec certus/master-first-access.browser.test.cjs
