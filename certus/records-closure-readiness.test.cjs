@@ -24,11 +24,12 @@ function loadSnapshotInspector() {
 }
 
 function loadClosureBlockerLabel() {
-  const start = source.indexOf('const closureBlockerLabel=');
+  const marker='closureBlockerLabel=';
+  const start = source.indexOf(marker);
   const end = source.indexOf(';function inspectRecordsClosureSnapshot', start);
   assert.notEqual(start, -1, 'the closure blocker formatter is present');
   assert.notEqual(end, -1, 'the blocker formatter remains isolated from rendering/network code');
-  return vm.runInNewContext(`${source.slice(start, end)};closureBlockerLabel`);
+  return vm.runInNewContext(`(${source.slice(start + marker.length, end)})`);
 }
 
 const formatClosureBlocker = loadClosureBlockerLabel();
