@@ -61,7 +61,12 @@ test('explicit November reconciliation is scoped, audited, cutoff-aware and leav
  assert.match(bank,/cache\.bankEmployees=employees\.items\|\|\[\]/);
  assert.match(bank,/data-employee-id=\"\$\{esc\(employeeFilter\)\}\"/);
  assert.match(bank,/button\.dataset,cache\.bankEmployees/);
- assert.doesNotMatch(bank,/if\(!confirm\(/);
+ const handlerStart=bank.indexOf("$('#bank-reconcile-selected')");
+ const handlerEnd=bank.indexOf("$$('[data-bank-page]')",handlerStart);
+ assert.ok(handlerStart>=0&&handlerEnd>handlerStart,'reconciliation event handler must be bound');
+ const handler=bank.slice(handlerStart,handlerEnd);
+ assert.doesNotMatch(handler,/confirm\(/);
+ assert.match(handler,/Processando/);
  assert.ok(bank.includes('Processando ${person.full_name} em novembro/2026 até ${throughDate}'));
  assert.match(bank,/id="bank-reconcile-selected"/);
  assert.match(sw,/certus-static-v161-bank-hours-reconcile-progress-20261204/);
