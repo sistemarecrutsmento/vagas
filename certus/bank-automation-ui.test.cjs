@@ -23,7 +23,7 @@ test('settings form includes an audit reason and does not enable alerts or closu
  assert.match(source,/alertas não poderão ser entregues/);
  assert.match(source,/As opções começam desligadas para cada empresa/);
  assert.match(shell,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);
- assert.match(sw,/certus-static-v161-bank-hours-reconcile-progress-20261204/);
+ assert.match(sw,/certus-static-v162-bank-hours-agreement-scope-inactive-cutoff-20261204/);
  assert.match(sw,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);assert.match(sw,/bank-hours-config-no-review=20261204-v1/);
 });
 
@@ -69,11 +69,30 @@ test('explicit November reconciliation is scoped, audited, cutoff-aware and leav
  assert.match(handler,/Processando/);
  assert.ok(bank.includes('Processando ${person.full_name} em novembro/2026 até ${throughDate}'));
  assert.match(bank,/id="bank-reconcile-selected"/);
- assert.match(sw,/certus-static-v161-bank-hours-reconcile-progress-20261204/);
+ assert.match(sw,/certus-static-v162-bank-hours-agreement-scope-inactive-cutoff-20261204/);
  assert.match(bank,/month===11&&year===2026/);
  assert.match(bank,/api\(`\/api\/bank-hours\/\$\{encodeURIComponent\(id\)\}\/reconcile`/);
  assert.match(bank,/as_of_month:context\.asOfMonth,through_date:throughDate/);
  assert.match(bank,/Reconciliação explicitamente autorizada/);
  assert.match(bank,/Nenhum movimento reconciliado/);
  assert.match(bank,/preservar marcações-fonte e manter o ciclo aberto/);
+});
+
+
+test('bank agreement scope is explicit and inactive employee authorization uses the historical employment cutoff',()=>{
+ const vm=require('node:vm');
+ const bank=fs.readFileSync(path.join(__dirname,'operacao-schedules-v2.js'),'utf8');
+ const start=bank.indexOf('function bankHoursPeriodAuthorized');
+ const end=bank.indexOf('\nfunction bankBalanceTone',start);
+ assert.ok(start>=0&&end>start);
+ const helpers=vm.runInNewContext(`(()=>{${bank.slice(start,end).trim()};return {authorized:bankHoursPeriodAuthorized,scope:bankAgreementScopeLabel}})()`);
+ const collective={id:'collective',employee_id:null,status:'active',modality:'collective',valid_from:'2026-11-01',valid_to:null};
+ const employeeSpecific={id:'individual',employee_id:'rebeca',status:'active',modality:'collective',valid_from:'2026-11-01',valid_to:null};
+ const people=[{id:'rebeca',full_name:'Rebeca',status:'inactive',employment_end_date:'2026-11-26'}];
+ assert.equal(helpers.scope(collective,people),'Abrangência: toda a empresa');
+ assert.equal(helpers.scope(employeeSpecific,people),'Vínculo: Rebeca');
+ assert.equal(helpers.authorized([],'rebeca',people,[collective],2026,11),true);
+ assert.equal(helpers.authorized([],'rebeca',people,[{...collective,status:'pending_review'}],2026,11),false);
+ assert.equal(helpers.authorized([],'rebeca',people,[{...collective,valid_to:'2026-11-25'}],2026,11),false);
+ assert.match(bank,/bankHoursPeriodAuthorized\(data\.items,employeeFilter,employees\.items,agreements\.items,year,month\)/);
 });
