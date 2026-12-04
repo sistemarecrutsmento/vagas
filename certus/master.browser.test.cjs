@@ -79,6 +79,61 @@ test('Portal Master requires and verifies a second factor before opening an admi
 });
 
 
+test('Master first access enrolls TOTP, confirms it, then enforces temporary-password change',async()=>{
+ let origin;const server=http.createServer((req,res)=>{
+  if(req.url==='/certus/master.html'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(html.replace('<head>','<head><base href="'+origin+'/certus/">'))}
+  const logo=req.url==='/certus/certus-logo-color.png'?'certus-logo-color.png':req.url==='/certus/certus-logo-white.png'?'certus-logo-white.png':null;
+  if(logo){res.writeHead(200,{'content-type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,logo)))}
+  res.writeHead(404);res.end('Not found');
+ });
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin=`http://127.0.0.1:${server.address().port}`;
+ const browser=await chromium.launch({headless:true}),page=await browser.newPage(),calls=[],setupToken='synthetic-setup-token';
+ await page.route('https://certus-api.onrender.com/**',async route=>{
+  const req=route.request(),u=new URL(req.url()),body=req.postDataJSON?.()||{},headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Cache-Control':'no-store'};
+  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});calls.push({path:u.pathname,method:req.method(),body,authorization:req.headers().authorization||''});
+  const json=(value,status=200)=>route.fulfill({status,contentType:'application/json',headers,body:JSON.stringify(value)});
+  if(u.pathname==='/api/master/auth/login'&&req.method()==='POST')return json({totp_setup_required:true,password_change_required:true,setup_token:setupToken,expires_in:300});
+  if(u.pathname==='/api/master/auth/totp/setup'&&req.method()==='POST'){
+   assert.equal(body.setup_token,setupToken);
+   return json({setup_required:true,secret:'JBSWY3DPEHPK3PXP',otpauth_url:'otpauth://totp/Certus%20Master:master@example.test?secret=JBSWY3DPEHPK3PXP&issuer=Certus%20Master&algorithm=SHA1&digits=6&period=30'});
+  }
+  if(u.pathname==='/api/master/auth/totp/confirm'&&req.method()==='POST'){
+   assert.equal(body.setup_token,setupToken);assert.equal(body.code,'123456');
+   return json({access_token:'temporary-change-token',expires_in:900,password_change_required:true,user:{id:'master-fixture',email:'master@example.test',name:'Master Fixture',role:'master',must_change_password:true}});
+  }
+  if(u.pathname==='/api/master/auth/change-password'&&req.method()==='POST'){
+   assert.equal(req.headers().authorization,'Bearer temporary-change-token');assert.equal(body.new_password,'Fixture-Password-2026!');
+   return json({ok:true,reauthentication_required:true,message:'Senha atualizada. Entre novamente com a senha nova e confirme o MFA.'});
+  }
+  return json({error:`Unexpected fixture route ${req.method()} ${u.pathname}`},404);
+ });
+ try{
+  await page.goto(`${origin}/certus/master.html`,{waitUntil:'domcontentloaded'});
+  await page.getByLabel('E-mail Master').fill('master@example.test');await page.getByLabel('Senha',{exact:true}).fill('fake-only-temporary-password');await page.getByRole('button',{name:'Entrar'}).click();
+  const secret=page.locator('#master-totp-secret');await page.getByText('JBSWY3DPEHPK3PXP',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('heading',{name:'Configurar autenticador'}).isVisible(),true);
+  assert.equal(await page.getByLabel('Código do autenticador').isVisible(),true);
+  assert.equal(await page.getByRole('button',{name:'Confirmar configuração'}).isVisible(),true);
+  assert.equal(await page.evaluate(()=>localStorage.length),0,'setup token and secret must not persist in web storage');
+  await page.getByLabel('Código do autenticador').fill('123456');await page.getByRole('button',{name:'Confirmar configuração'}).click();
+  await page.getByRole('heading',{name:'Trocar senha temporária'}).waitFor();assert.equal(await secret.textContent(),'','secret is cleared from the DOM after TOTP confirmation');
+  assert.equal(await page.getByRole('heading',{name:'Visão geral da plataforma'}).count(),0,'no admin session before required password change');
+  await page.getByLabel('Nova senha').fill('Fixture-Password-2026!');await page.getByLabel('Confirmar nova senha').fill('Fixture-Password-2026!');await page.getByRole('button',{name:'Salvar nova senha'}).click();
+  await page.getByText('Senha atualizada. Entre novamente com a senha nova e confirme o MFA.').waitFor();
+  assert.deepEqual(calls.map(x=>x.path),['/api/master/auth/login','/api/master/auth/totp/setup','/api/master/auth/totp/confirm','/api/master/auth/change-password']);
+  assert.equal(calls[0].body.password,'fake-only-temporary-password');assert.equal(calls[1].body.setup_token,setupToken);assert.equal(calls[2].body.code,'123456');assert.equal(calls[3].authorization,'Bearer temporary-change-token');
+ }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
+});
+
+test('Master setup-token expiry clears the pending enrollment and requires a fresh login',async()=>{
+ let origin;const server=http.createServer((req,res)=>{if(req.url==='/certus/master.html'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(html.replace('<head>','<head><base href="'+origin+'/certus/">'))}const logo=req.url==='/certus/certus-logo-color.png'?'certus-logo-color.png':req.url==='/certus/certus-logo-white.png'?'certus-logo-white.png':null;if(logo){res.writeHead(200,{'content-type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,logo)))}res.writeHead(404);res.end('Not found')});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin=`http://127.0.0.1:${server.address().port}`;
+ const browser=await chromium.launch({headless:true}),page=await browser.newPage(),calls=[];
+ await page.route('https://certus-api.onrender.com/**',async route=>{const req=route.request(),u=new URL(req.url()),headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Cache-Control':'no-store'};if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});calls.push(u.pathname);const json=(value,status=200)=>route.fulfill({status,contentType:'application/json',headers,body:JSON.stringify(value)});if(u.pathname==='/api/master/auth/login')return json({totp_setup_required:true,password_change_required:false,setup_token:'expired-setup-token',expires_in:300});if(u.pathname==='/api/master/auth/totp/setup')return json({error:'A configuração do autenticador expirou. Entre novamente.'},401);return json({error:'Unexpected route'},404)});
+ try{await page.goto(`${origin}/certus/master.html`,{waitUntil:'domcontentloaded'});await page.getByLabel('E-mail Master').fill('master@example.test');await page.getByLabel('Senha',{exact:true}).fill('fixture-only-password');await page.getByRole('button',{name:'Entrar'}).click();await page.getByText('A configuração do autenticador expirou. Entre novamente.').waitFor();assert.equal(await page.getByLabel('E-mail Master').isEnabled(),true);assert.equal(await page.getByLabel('Senha',{exact:true}).isEnabled(),true);assert.equal(await page.locator('#master-totp-setup').isVisible(),false);assert.equal(await page.locator('#master-totp-secret').textContent(),'');assert.deepEqual(calls,['/api/master/auth/login','/api/master/auth/totp/setup'])}
+ finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
+});
+
 test('Master records a synthetic data-subject request through response and closure without sending externally',async()=>{
  let origin;const server=http.createServer((req,res)=>{if(req.url==='/certus/master.html'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(html.replace('<head>','<head><base href="'+origin+'/certus/">'))}const logo=req.url==='/certus/certus-logo-color.png'?'certus-logo-color.png':req.url==='/certus/certus-logo-white.png'?'certus-logo-white.png':null;if(logo){res.writeHead(200,{'content-type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,logo)))}res.writeHead(404);res.end('Not found')});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin=`http://127.0.0.1:${server.address().port}`;
