@@ -65,7 +65,7 @@ test('explicit November reconciliation is scoped, audited, cutoff-aware and leav
  assert.match(sw,/certus-static-v160-bank-hours-reconcile-handler-20261204/);
  assert.match(bank,/month===11&&year===2026/);
  assert.match(bank,/api\(`\/api\/bank-hours\/\$\{encodeURIComponent\(id\)\}\/reconcile`/);
- assert.match(bank,/as_of_month:'2026-11',through_date:throughDate/);
+ assert.match(bank,/as_of_month:context\.asOfMonth,through_date:throughDate/);
  assert.match(bank,/Reconciliação explicitamente autorizada/);
  assert.match(bank,/Nenhum movimento reconciliado/);
  assert.match(bank,/preservar marcações-fonte e manter o ciclo aberto/);
