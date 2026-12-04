@@ -111,11 +111,11 @@ test('management and employee report UI contains no generic Conferir batidas lab
 
 
 test('PWA refreshes the management script for the corrected MaxClean report',()=>{
- assert.match(sw,/certus-static-v154-fractional-minutes-20261204/);
+ assert.match(sw,/certus-static-v155-hhmm-timesheet-20261204/);assert.match(sw,/time-display-hhmm=20261204-v1/);
  assert.match(activeUi,/extra50Minutes:reportSummaryExtra50Minutes\(visibleDays\)/);
  assert.match(activeUi,/Déficit de jornada/);
  assert.match(sw,/operacao\.js\?v=custom-bank-cycle-policy-20261203-v1/);
- assert.match(html,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1&maxclean-summary=20261130-v1/);assert.match(sw,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1&maxclean-summary=20261130-v1/);assert.match(sw,/certus-static-v154-fractional-minutes-20261204/);
+ assert.match(html,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1&maxclean-summary=20261130-v1/);assert.match(sw,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1&maxclean-summary=20261130-v1/);assert.match(sw,/certus-static-v155-hhmm-timesheet-20261204/);assert.match(sw,/time-display-hhmm=20261204-v1/);
 });
 
 test('monthly extra-50 summary keeps gross extras separate from deficits',()=>{
@@ -166,7 +166,7 @@ test('monthly closure is removed from the employee picker and tied to the open i
  assert.match(recordsCss,/records-balance-value\.positive/);assert.match(recordsCss,/records-balance-value\.negative/);assert.match(recordsCss,/records-balance-value\.zero/);
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-layout\{grid-template-columns:minmax\(0,1fr\)/);
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-calendar\{min-width:830px\}/);
- assert.match(html,/records-reform\.css\?v=records-reform-20261130-v4/);assert.match(sw,/records-reform\.css\?v=records-reform-20261130-v4/);assert.match(sw,/certus-static-v154-fractional-minutes-20261204/);
+ assert.match(html,/records-reform\.css\?v=records-reform-20261130-v4/);assert.match(sw,/records-reform\.css\?v=records-reform-20261130-v4/);assert.match(sw,/certus-static-v155-hhmm-timesheet-20261204/);assert.match(sw,/time-display-hhmm=20261204-v1/);
 });
 test('attendance review separates odd effective-mark parity from operational issues and displays per-day breaks',()=>{
  const sourceUi=ui;
@@ -201,7 +201,7 @@ test('active management bundle consumes backend closure readiness and gates conf
 test('all authenticated management users receive the redesign announcement once per session',()=>{
  assert.match(html,/management-announcement\.css\?v=redesign-notice-20261204-v1/);
  assert.match(sw,/management-announcement\.css\?v=redesign-notice-20261204-v1/);
- assert.match(sw,/certus-static-v154-fractional-minutes-20261204/);
+ assert.match(sw,/certus-static-v155-hhmm-timesheet-20261204/);assert.match(sw,/time-display-hhmm=20261204-v1/);
  assert.match(html,/management-announcement=20261204-v2&extra-summary-values=20261130-classified-v4&absence-diagnostics=20261130-v2/);assert.match(sw,/management-announcement=20261204-v2&extra-summary-values=20261130-classified-v4&absence-diagnostics=20261130-v2/);
  assert.match(activeUi,/function showManagementAnnouncement\(\)/);
  assert.match(activeUi,/async function shell\(\)/, 'the authenticated management shell awaits API operations safely');
@@ -223,7 +223,7 @@ test('management timesheet exposes authorized math-diagnostic control and render
  assert.match(activeUi,/rawMarkCount/);
  assert.match(html,/operacao-schedules-v2\.js\?[^"]*math-diagnostic=20261130-v4/);
  assert.match(sw,/operacao-schedules-v2\.js\?[^'"]*math-diagnostic=20261130-v4/);
- assert.match(sw,/certus-static-v154-fractional-minutes-20261204/);
+ assert.match(sw,/certus-static-v155-hhmm-timesheet-20261204/);assert.match(sw,/time-display-hhmm=20261204-v1/);
  assert.match(recordsCss,/records-math-diagnostic/);
 });
 
@@ -235,7 +235,7 @@ test('management math diagnostics UI calls scoped endpoint and renders JSON with
  assert.match(activeUi,/rawMarkCount/);
  assert.match(html,/math-diagnostic=20261130-v4/);
  assert.match(sw,/math-diagnostic=20261130-v4/);
- assert.match(sw,/certus-static-v154-fractional-minutes-20261204/);
+ assert.match(sw,/certus-static-v155-hhmm-timesheet-20261204/);assert.match(sw,/time-display-hhmm=20261204-v1/);
  assert.match(recordsCss,/records-math-diagnostic/);
 });
 
@@ -245,15 +245,15 @@ test('math diagnostic exposes every daily source timestamp and exact calculation
 
 test('daily exact diagnostic separates effective calculation sequence from source/history events',()=>{assert.match(activeUi,/day\.calculatedSequence\|\|\[\]/);assert.match(activeUi,/sequência efetiva usada no cálculo/);assert.match(activeUi,/eventos fonte\/histórico/);assert.match(activeUi,/m\.includedInTotals/);assert.match(activeUi,/m\.superseded/);assert.match(activeUi,/m\.retified/);assert.match(activeUi,/m\.nsr/)});
 
-test('management monthly totals render fractional overtime to seconds',()=>{const start=activeUi.indexOf('function reportPreciseDurationMinutes('),obs=activeUi.indexOf('function reportObservations(d){'),end=activeUi.indexOf('\n',obs);const context={};vm.runInNewContext(`${activeUi.slice(start,obs)}${activeUi.slice(obs,end)};globalThis.fmt=reportPreciseDurationMinutes;globalThis.compact=reportCompactPreciseDurationMinutes;`,context);assert.equal(context.fmt(.5),'00h00min30s');assert.equal(context.compact(.25),'0m15s')});
+test('management timesheet rounds presentation to HH:mm after calculations retain fractional minutes',()=>{const start=activeUi.indexOf('function reportDuration('),end=activeUi.indexOf('function reportFallbackSchedule(',start);const context={};vm.runInNewContext(`${activeUi.slice(start,end)};globalThis.fmt={reportDuration,reportDurationSeconds,reportSigned,reportPreciseDurationMinutes,reportCompactPreciseDurationMinutes};`,context);assert.equal(context.fmt.reportDuration(480.49),'08:00');assert.equal(context.fmt.reportDuration(480.5),'08:01');assert.equal(context.fmt.reportDurationSeconds(29),'00:00');assert.equal(context.fmt.reportDurationSeconds(30),'00:01');assert.equal(context.fmt.reportSigned(-0.5),'-00:01');assert.equal(context.fmt.reportPreciseDurationMinutes(.5),'00:01');assert.equal(context.fmt.reportCompactPreciseDurationMinutes(.25),'00:00');});
 
 
 test('fractional-minute measurements from second-precision marks remain in timesheet totals and rows',()=>{
  const start=ui.indexOf('function reportDuration('),end=ui.indexOf('function reportFallbackSchedule(',start);
  assert.ok(start>=0&&end>start,'duration helpers are present');
  const context={};vm.runInNewContext(`${ui.slice(start,end)};globalThis.durationHelpers={reportDuration,reportSigned};`,context);
- assert.equal(context.durationHelpers.reportDuration(480.5),'08h00min30s');
- assert.equal(context.durationHelpers.reportSigned(-0.5),'-00h00min30s');
+ assert.equal(context.durationHelpers.reportDuration(480.5),'08:01');
+ assert.equal(context.durationHelpers.reportSigned(-0.5),'-00:01');
  const summaryStart=activeUi.indexOf('periodSummary={...report.summary'),summaryEnd=activeUi.indexOf('const dayRows=visibleDays.map',summaryStart);
  assert.ok(summaryStart>=0&&summaryEnd>summaryStart,'management monthly summary and rows are present');
  const summary=activeUi.slice(summaryStart,summaryEnd);
@@ -262,6 +262,6 @@ test('fractional-minute measurements from second-precision marks remain in times
  assert.match(summary,/Number\.isFinite\(d\.dailyBalanceMinutes\)/);
  assert.doesNotMatch(summary,/Number\.isInteger\(d\.(?:workedMinutes|creditedMinutes|dailyBalanceMinutes)\)/);
  assert.match(activeUi,/Number\.isFinite\(d\.workedMinutes\)\?reportDuration\(d\.workedMinutes\):'—'/);
- assert.match(html,/fractional-timesheet-minutes=20261204-v1/);
- assert.match(sw,/certus-static-v154-fractional-minutes-20261204/);
+ assert.match(html,/fractional-timesheet-minutes=20261204-v1/);assert.match(html,/time-display-hhmm=20261204-v1/);
+ assert.match(sw,/certus-static-v155-hhmm-timesheet-20261204/);assert.match(sw,/time-display-hhmm=20261204-v1/);
 });
