@@ -216,7 +216,9 @@ test('maintenance cutoff is active through December 4 while support-session and 
 test('MaxClean: telas enxutas preservam cálculo real e só oferecem fechamento no último dia do mês',()=>{
   assert.doesNotMatch(portalSource,/Diagnóstico matemático detalhado|records-math-diagnostic card/);
   assert.match(portalSource,/closureDueToday=year===Number\(localToday\.slice\(0,4\)\)&&month===Number\(localToday\.slice\(5,7\)\)&&localToday===closureMonthEnd/);
-  assert.match(portalSource,/closurePanel=closureDueToday\?/);
+  assert.match(portalSource,/closureHistoricalMonth=closureMonthEnd<localToday/);
+  assert.match(portalSource,/closurePanel=\(closureDueToday\|\|closureHistoricalMonth\)\?/);
+  assert.match(portalSource,/closureDialog=\(closureDueToday\|\|closureHistoricalMonth\)\?/);
   assert.match(portalSource,/\['dashboard','employees','records','requests','anomalies','bank','schedules','calendar','branches','terminals','reports','password','settings'/);
   const bankStart=portalSource.indexOf("if(v==='bank')"),bankEnd=portalSource.indexOf("if(v==='password')",bankStart),bank=portalSource.slice(bankStart,bankEnd);
   assert.ok(bankStart>=0&&bankEnd>bankStart,'Banco de horas deve continuar sendo uma tela independente');
@@ -228,7 +230,7 @@ test('MaxClean: telas enxutas preservam cálculo real e só oferecem fechamento 
   const settingsStart=portalSource.indexOf("if(v==='settings')"),settingsEnd=portalSource.indexOf("if(v==='reports'",settingsStart),settings=portalSource.slice(settingsStart,settingsEnd);
   assert.ok(settingsStart>=0&&settingsEnd>settingsStart);
   assert.doesNotMatch(settings,/renderLaborCatalogSettings\(\)/);
-  assert.match(index,/maxclean-ui-cleanup=20261204-v3-bank-spacing/);
-  assert.match(serviceWorker,/VERSION='certus-static-v167-maxclean-bank-spacing-20261204'/);
-  assert.match(serviceWorker,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1[^']*maxclean-ui-cleanup=20261204-v3-bank-spacing/);
+  assert.match(index,/maxclean-ui-cleanup=20261204-v4-historical-closure-status/);
+  assert.match(serviceWorker,/VERSION='certus-static-v168-historical-closure-status-20261204'/);
+  assert.match(serviceWorker,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1[^']*maxclean-ui-cleanup=20261204-v4-historical-closure-status/);
 });
