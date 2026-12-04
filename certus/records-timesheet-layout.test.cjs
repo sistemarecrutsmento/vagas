@@ -139,13 +139,13 @@ test('monthly extra-50 summary keeps gross extras separate from deficits',()=>{
 });
 
 test('timesheet keeps gross overtime visible even when signed daily balance is zero',()=>{
- const start=activeUi.indexOf('function reportPreciseDurationMinutes('),obs=activeUi.indexOf('function reportObservations(d){'),end=activeUi.indexOf('\n',obs);assert.ok(start>=0&&obs>start&&end>obs);
+ const start=activeUi.indexOf('function reportDuration('),obs=activeUi.indexOf('function reportObservations(d){'),end=activeUi.indexOf('\n',obs);assert.ok(start>=0&&obs>start&&end>obs);
  const context={};vm.runInNewContext(`${activeUi.slice(start,obs)}${activeUi.slice(obs,end)};globalThis.f=reportObservations;`,context);
  const classify=context.f;
  assert.equal(classify({dailyBalanceMinutes:-240,extra50Minutes:0,extra100Minutes:0,calculationBasis:'recorded_partial_compared_with_schedule'}),'Déficit de jornada');
  assert.equal(classify({dailyBalanceMinutes:0,extra50Minutes:0,extra100Minutes:0,calculationBasis:'recorded_partial_compared_with_schedule'}),'—');
- assert.equal(classify({dailyBalanceMinutes:60,extra50Minutes:60,extra100Minutes:0}),'Extra 50% 60min');
- assert.equal(classify({dailyBalanceMinutes:0,extra50Minutes:60,extra100Minutes:0}),'Extra 50% 60min');
+ assert.equal(classify({dailyBalanceMinutes:60,extra50Minutes:60,extra100Minutes:0}),'Extra 50% 01:00');
+ assert.equal(classify({dailyBalanceMinutes:0,extra50Minutes:60,extra100Minutes:0}),'Extra 50% 01:00');
 });
 
 
