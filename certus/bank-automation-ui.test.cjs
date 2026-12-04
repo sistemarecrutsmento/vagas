@@ -112,6 +112,7 @@ test('minimal bank table separates current-month confirmed movements from unknow
  assert.match(table,/<th>Saldo acumulado<\/th>/);
  assert.match(table,/bank_balance_minutes/);
  assert.match(table,/movementKnown/);
+ assert.match(table,/<br><small>Créditos/);
  assert.match(table,/Não informado/);
  assert.match(table,/colspan="3"/);
 });
