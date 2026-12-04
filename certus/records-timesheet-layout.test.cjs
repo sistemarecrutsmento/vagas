@@ -265,3 +265,12 @@ test('fractional-minute measurements from second-precision marks remain in times
  assert.match(html,/fractional-timesheet-minutes=20261204-v1/);assert.match(html,/time-display-hhmm=20261204-v1/);
  assert.match(sw,/certus-static-v155-hhmm-timesheet-20261204/);assert.match(sw,/time-display-hhmm=20261204-v1/);
 });
+
+
+test('post-employment dates are distinct from DSR and keep source marks visible without treating them as worked',()=>{
+ assert.match(activeUi,/schedule\?\.employmentEnded\?'Fora do vínculo'/);
+ assert.match(activeUi,/employmentEnded\?'Fora do vínculo':d\.date>=localToday/);
+ assert.match(activeUi,/schedule\?\.restDay&&!d\.schedule\?\.employmentEnded/);
+ assert.match(html,/employment-cutoff=20261204-v1/);
+ assert.match(sw,/certus-static-v156-employment-cutoff-20261204/);
+});
