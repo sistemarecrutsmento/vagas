@@ -49,9 +49,10 @@ test('bank-hours authorization banner follows the selected monthly report rows',
 test('explicit November reconciliation is scoped, audited, cutoff-aware and leaves the cycle open',()=>{
  const vm=require('node:vm');
  const bank=fs.readFileSync(path.join(__dirname,'operacao-schedules-v2.js'),'utf8');
- const match=bank.match(/function bankReconciliationThroughDate\([^)]*\)\s*\{[^{}]*\}/);
- assert.ok(match,'reconciliation cutoff helper must be present');
- const throughDate=vm.runInNewContext(`(${match[0]})`);
+ const start=bank.indexOf('function bankReconciliationThroughDate');
+ const end=bank.indexOf('\nfunction bankBalanceTone',start);
+ assert.ok(start>=0&&end>start,'reconciliation cutoff helper must be present');
+ const throughDate=vm.runInNewContext(`(${bank.slice(start,end).trim()})`);
  assert.equal(throughDate({employment_end_date:'2026-11-26'},'2026-11-30'),'2026-11-26');
  assert.equal(throughDate({employment_end_date:null},'2026-11-30'),'2026-11-30');
  assert.equal(throughDate({employment_end_date:'2026-12-05'},'2026-11-30'),'2026-11-30');
