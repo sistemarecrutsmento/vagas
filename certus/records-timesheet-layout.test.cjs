@@ -238,7 +238,7 @@ test('detailed diagnostic control and technical output are not rendered in the r
  assert.match(recordsCss,/records-math-diagnostic/);
 });
 
-test('math diagnostic exposes every daily source timestamp and exact calculation in accessible summary text',()=>{assert.match(activeUi,/id=\"records-math-diagnostic-summary\"/);assert.match(activeUi,/row\.textContent=`\$\{day\.date\} \| \$\{day\.status\}/);assert.match(activeUi,/day\.rawMarks\|\|\[\]/);assert.match(activeUi,/day\.observedPairedSeconds/);assert.match(activeUi,/day\.perMarkDeviations/);assert.match(activeUi,/day\.dailyNetBeforeToleranceSeconds/);assert.match(activeUi,/day\.breakReturnDelaySeconds/)});
+test('source calculation retains daily timestamps and exact metrics without rendering diagnostic markup',()=>{assert.doesNotMatch(activeUi,/id="records-math-diagnostic-summary"/);assert.match(activeUi,/row\.textContent=`\$\{day\.date\} \| \$\{day\.status\}/);assert.match(activeUi,/day\.rawMarks\|\|\[\]/);assert.match(activeUi,/day\.observedPairedSeconds/);assert.match(activeUi,/day\.perMarkDeviations/);assert.match(activeUi,/day\.dailyNetBeforeToleranceSeconds/);assert.match(activeUi,/day\.breakReturnDelaySeconds/)});
 
 
 test('daily exact diagnostic separates effective calculation sequence from source/history events',()=>{assert.match(activeUi,/day\.calculatedSequence\|\|\[\]/);assert.match(activeUi,/sequência efetiva usada no cálculo/);assert.match(activeUi,/eventos fonte\/histórico/);assert.match(activeUi,/m\.includedInTotals/);assert.match(activeUi,/m\.superseded/);assert.match(activeUi,/m\.retified/);assert.match(activeUi,/m\.nsr/)});
