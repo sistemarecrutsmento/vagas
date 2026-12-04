@@ -23,11 +23,26 @@ function loadSnapshotInspector() {
   return vm.runInNewContext(`${source.slice(start, end)}\ninspectRecordsClosureSnapshot`);
 }
 
+function loadClosureBlockerLabel() {
+  const start = source.indexOf('const closureBlockerLabel=');
+  const end = source.indexOf(';function inspectRecordsClosureSnapshot', start);
+  assert.notEqual(start, -1, 'the closure blocker formatter is present');
+  assert.notEqual(end, -1, 'the blocker formatter remains isolated from rendering/network code');
+  return vm.runInNewContext(`${source.slice(start, end)};closureBlockerLabel`);
+}
+
+const formatClosureBlocker = loadClosureBlockerLabel();
 const inspect = loadSnapshotInspector();
 const validOpenState = { closed: false };
 const preview = (readiness, closed = false) => ({ item: { closed, ...(readiness === undefined ? {} : { readiness }) } });
 
 // Deterministic response fixtures: no network, account, company, or real competence is used.
+test('dated closure blockers show the employee-relevant day and why bank balance is unknown',()=>{
+ const text=formatClosureBlocker({code:'bank_balance_unknown',count:1,items:[{date:null,reason_codes:['opening_or_calculated_bank_balance_unknown']}]});
+ assert.match(text,/O saldo do banco é desconhecido, não zero/);assert.match(text,/saldo anterior ou calculado desconhecido/);
+ const day=formatClosureBlocker({code:'daily_bank_balance_incomplete',count:1,items:[{date:'2026-11-12',reason_codes:['incomplete_day_not_classified_for_overtime','scheduled_break_missing_marks']}]});assert.match(day,/2026-11-12/);assert.match(day,/dia incompleto/);assert.match(day,/faltam as marcações do intervalo/);
+});
+
 test('missing readiness fails closed on the initial snapshot', () => {
   const result = inspect(validOpenState, preview(undefined));
   assert.equal(result.consistent, true);
@@ -108,7 +123,7 @@ test('layout shell and cache versions include the same revised asset URL and rem
   assert.equal(workerAsset, htmlAsset, 'service worker and index use the same app script URL');
   assert.match(htmlAsset, /closure-readiness-fail-closed=20261130-v1/);
   assert.match(htmlAsset, /maxclean-summary=20261130-v1/);
-  assert.match(serviceWorker, /certus-static-v\d+-.+/);assert.match(htmlAsset,/closure-revision=20261201-v1/);
+  assert.match(serviceWorker, /certus-static-v\d+-.+/);assert.match(htmlAsset,/closure-revision=20261201-v1/);assert.match(htmlAsset,/closure-blocker-details=20261204-v1/);assert.match(serviceWorker,/certus-static-v163-bank-closure-details-20261204/);
   assert.match(html, /name="viewport"[^>]*width=device-width/);
   assert.match(reformCss, /\.records-closure-card\{[^}]*min-width:0/);
   assert.match(reformCss, /\.records-closure-actions button\{[^}]*width:100%/);
