@@ -1,4 +1,4 @@
-name: CERTUS Management and Master MFA regression
+name: CERTUS management MFA and timesheet regression
 on:
   workflow_dispatch:
 jobs:
@@ -12,6 +12,10 @@ jobs:
           node-version: 22
       - run: npm install --no-save playwright@1.55.0
       - run: npx playwright install chromium
+      - name: Check management bundle syntax
+        run: node --check certus/operacao.js && node --check certus/operacao-schedules-v2.js
+      - name: Test fractional-minute timesheet calculations
+        run: node --test --test-concurrency=1 --test-reporter=spec certus/records-timesheet-layout.test.cjs
       - name: Test only the Management MFA flow
         run: node --test --test-concurrency=1 --test-reporter=spec certus/login-totp.browser.test.cjs
       - name: Test only Master enrollment and expiry flows
