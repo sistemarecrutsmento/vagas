@@ -73,6 +73,7 @@ test('Portal Master requires and verifies a second factor before opening an admi
   await page.goto(`${origin}/certus/master.html`,{waitUntil:'domcontentloaded'});
   await page.getByLabel('E-mail Master').fill('master@example.test');await page.getByLabel('Senha',{exact:true}).fill('fake-only-password');await page.getByRole('button',{name:'Entrar'}).click();
   const otp=page.getByLabel('Código do autenticador');await otp.waitFor({state:'visible'});assert.equal(calls.filter(c=>c.path==='/api/master/auth/login').length,1);assert.equal(calls.filter(c=>c.path==='/api/auth/totp/verify').length,0);assert.equal(await page.getByRole('button',{name:'Confirmar código'}).isDisabled(),true);
+  await otp.fill('12345');assert.equal(await page.getByRole('button',{name:'Confirmar código'}).isDisabled(),true);
   await otp.fill('123456');assert.equal(await page.getByRole('button',{name:'Confirmar código'}).isEnabled(),true);await page.getByRole('button',{name:'Confirmar código'}).click();try{await page.getByRole('heading',{name:'Visão geral da plataforma'}).waitFor({timeout:10000})}catch(e){throw new Error(`Master MFA portal did not reach dashboard. body=${(await page.locator('body').innerText()).slice(0,1800)} calls=${JSON.stringify(calls.map(x=>({path:x.path,method:x.method})))} errors=${JSON.stringify(pageErrors)}; ${e.message}`)}
   assert.equal(calls.filter(c=>c.path==='/api/auth/totp/verify').length,1);
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
@@ -111,13 +112,12 @@ test('Master first access enrolls TOTP, confirms it, then enforces temporary-pas
   await page.goto(`${origin}/certus/master.html`,{waitUntil:'domcontentloaded'});
   assert.equal(await page.getByLabel('Código do autenticador').isVisible(),false,'MFA input stays hidden until the login response requires it');
   await page.getByLabel('E-mail Master').fill('master@example.test');await page.getByLabel('Senha',{exact:true}).fill('fake-only-temporary-password');await page.getByRole('button',{name:'Entrar'}).click();
-  await page.waitForFunction(()=>{const b=document.querySelector('#master-login-submit');return b&&!b.disabled},{timeout:10000});
   const secret=page.locator('#master-totp-secret');await page.getByText('JBSWY3DPEHPK3PXP',{exact:true}).waitFor();
   assert.equal(await page.getByRole('heading',{name:'Configurar autenticador'}).isVisible(),true);
   assert.equal(await page.getByLabel('Código do autenticador').isVisible(),true);
   assert.equal(await page.getByRole('button',{name:'Confirmar configuração'}).isVisible(),true);assert.equal(await page.getByRole('button',{name:'Confirmar configuração'}).isDisabled(),true);
   assert.equal(await page.evaluate(()=>localStorage.length),0,'setup token and secret must not persist in web storage');
-  await page.getByLabel('Código do autenticador').fill('123456');assert.equal(await page.getByRole('button',{name:'Confirmar configuração'}).isEnabled(),true);await page.getByRole('button',{name:'Confirmar configuração'}).click();
+  await page.getByLabel('Código do autenticador').fill('12345');assert.equal(await page.getByRole('button',{name:'Confirmar configuração'}).isDisabled(),true);await page.getByLabel('Código do autenticador').fill('123456');assert.equal(await page.getByRole('button',{name:'Confirmar configuração'}).isEnabled(),true);await page.getByRole('button',{name:'Confirmar configuração'}).click();
   await page.getByRole('heading',{name:'Trocar senha temporária'}).waitFor();assert.equal(await secret.textContent(),'','secret is cleared from the DOM after TOTP confirmation');
   assert.equal(await page.getByRole('heading',{name:'Visão geral da plataforma'}).count(),0,'no admin session before required password change');
   await page.getByLabel('Nova senha',{exact:true}).fill('Fixture-Password-2026!');await page.getByLabel('Confirmar nova senha').fill('Fixture-Password-2026!');await page.getByRole('button',{name:'Salvar nova senha'}).click();
