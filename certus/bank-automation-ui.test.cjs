@@ -23,7 +23,7 @@ test('settings form includes an audit reason and does not enable alerts or closu
  assert.match(source,/alertas não poderão ser entregues/);
  assert.match(source,/As opções começam desligadas para cada empresa/);
  assert.match(shell,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);
- assert.match(sw,/certus-static-v160-bank-hours-reconcile-handler-20261204/);
+ assert.match(sw,/certus-static-v161-bank-hours-reconcile-progress-20261204/);
  assert.match(sw,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);assert.match(sw,/bank-hours-config-no-review=20261204-v1/);
 });
 
@@ -61,8 +61,15 @@ test('explicit November reconciliation is scoped, audited, cutoff-aware and leav
  assert.match(bank,/cache\.bankEmployees=employees\.items\|\|\[\]/);
  assert.match(bank,/data-employee-id=\"\$\{esc\(employeeFilter\)\}\"/);
  assert.match(bank,/button\.dataset,cache\.bankEmployees/);
+ const handlerStart=bank.indexOf("$('#bank-reconcile-selected')");
+ const handlerEnd=bank.indexOf("$$('[data-bank-page]')",handlerStart);
+ assert.ok(handlerStart>=0&&handlerEnd>handlerStart,'reconciliation event handler must be bound');
+ const handler=bank.slice(handlerStart,handlerEnd);
+ assert.doesNotMatch(handler,/confirm\(/);
+ assert.match(handler,/Processando/);
+ assert.ok(bank.includes('Processando ${person.full_name} em novembro/2026 até ${throughDate}'));
  assert.match(bank,/id="bank-reconcile-selected"/);
- assert.match(sw,/certus-static-v160-bank-hours-reconcile-handler-20261204/);
+ assert.match(sw,/certus-static-v161-bank-hours-reconcile-progress-20261204/);
  assert.match(bank,/month===11&&year===2026/);
  assert.match(bank,/api\(`\/api\/bank-hours\/\$\{encodeURIComponent\(id\)\}\/reconcile`/);
  assert.match(bank,/as_of_month:context\.asOfMonth,through_date:throughDate/);
