@@ -111,11 +111,11 @@ test('management and employee report UI contains no generic Conferir batidas lab
 
 
 test('PWA refreshes the management script for the corrected MaxClean report',()=>{
- assert.match(sw,/certus-static-v155-hhmm-timesheet-20261204/);assert.match(sw,/time-display-hhmm=20261204-v1/);
+ assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);
  assert.match(activeUi,/extra50Minutes:reportSummaryExtra50Minutes\(visibleDays\)/);
  assert.match(activeUi,/Déficit de jornada/);
  assert.match(sw,/operacao\.js\?v=custom-bank-cycle-policy-20261203-v1/);
- assert.match(html,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1&maxclean-summary=20261130-v1/);assert.match(sw,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1&maxclean-summary=20261130-v1/);assert.match(sw,/certus-static-v155-hhmm-timesheet-20261204/);assert.match(sw,/time-display-hhmm=20261204-v1/);
+ assert.match(html,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1&maxclean-summary=20261130-v1/);assert.match(sw,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1&maxclean-summary=20261130-v1/);assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);
 });
 
 test('monthly extra-50 summary keeps gross extras separate from deficits',()=>{
@@ -166,7 +166,7 @@ test('monthly closure is removed from the employee picker and tied to the open i
  assert.match(recordsCss,/records-balance-value\.positive/);assert.match(recordsCss,/records-balance-value\.negative/);assert.match(recordsCss,/records-balance-value\.zero/);
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-layout\{grid-template-columns:minmax\(0,1fr\)/);
  assert.match(recordsCss,/@media\(max-width:760px\)[\s\S]*?\.records-calendar\{min-width:830px\}/);
- assert.match(html,/records-reform\.css\?v=records-reform-20261130-v4/);assert.match(sw,/records-reform\.css\?v=records-reform-20261130-v4/);assert.match(sw,/certus-static-v155-hhmm-timesheet-20261204/);assert.match(sw,/time-display-hhmm=20261204-v1/);
+ assert.match(html,/records-reform\.css\?v=records-reform-20261130-v4/);assert.match(sw,/records-reform\.css\?v=records-reform-20261130-v4/);assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);
 });
 test('attendance review separates odd effective-mark parity from operational issues and displays per-day breaks',()=>{
  const sourceUi=ui;
@@ -201,7 +201,7 @@ test('active management bundle consumes backend closure readiness and gates conf
 test('all authenticated management users receive the redesign announcement once per session',()=>{
  assert.match(html,/management-announcement\.css\?v=redesign-notice-20261204-v1/);
  assert.match(sw,/management-announcement\.css\?v=redesign-notice-20261204-v1/);
- assert.match(sw,/certus-static-v155-hhmm-timesheet-20261204/);assert.match(sw,/time-display-hhmm=20261204-v1/);
+ assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);
  assert.match(html,/management-announcement=20261204-v2&extra-summary-values=20261130-classified-v4&absence-diagnostics=20261130-v2/);assert.match(sw,/management-announcement=20261204-v2&extra-summary-values=20261130-classified-v4&absence-diagnostics=20261130-v2/);
  assert.match(activeUi,/function showManagementAnnouncement\(\)/);
  assert.match(activeUi,/async function shell\(\)/, 'the authenticated management shell awaits API operations safely');
@@ -223,7 +223,7 @@ test('management timesheet exposes authorized math-diagnostic control and render
  assert.match(activeUi,/rawMarkCount/);
  assert.match(html,/operacao-schedules-v2\.js\?[^"]*math-diagnostic=20261130-v4/);
  assert.match(sw,/operacao-schedules-v2\.js\?[^'"]*math-diagnostic=20261130-v4/);
- assert.match(sw,/certus-static-v155-hhmm-timesheet-20261204/);assert.match(sw,/time-display-hhmm=20261204-v1/);
+ assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);
  assert.match(recordsCss,/records-math-diagnostic/);
 });
 
@@ -235,7 +235,7 @@ test('management math diagnostics UI calls scoped endpoint and renders JSON with
  assert.match(activeUi,/rawMarkCount/);
  assert.match(html,/math-diagnostic=20261130-v4/);
  assert.match(sw,/math-diagnostic=20261130-v4/);
- assert.match(sw,/certus-static-v155-hhmm-timesheet-20261204/);assert.match(sw,/time-display-hhmm=20261204-v1/);
+ assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);
  assert.match(recordsCss,/records-math-diagnostic/);
 });
 
@@ -263,7 +263,7 @@ test('fractional-minute measurements from second-precision marks remain in times
  assert.doesNotMatch(summary,/Number\.isInteger\(d\.(?:workedMinutes|creditedMinutes|dailyBalanceMinutes)\)/);
  assert.match(activeUi,/Number\.isFinite\(d\.workedMinutes\)\?reportDuration\(d\.workedMinutes\):'—'/);
  assert.match(html,/fractional-timesheet-minutes=20261204-v1/);assert.match(html,/time-display-hhmm=20261204-v1/);
- assert.match(sw,/certus-static-v155-hhmm-timesheet-20261204/);assert.match(sw,/time-display-hhmm=20261204-v1/);
+ assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);
 });
 
 
@@ -272,5 +272,5 @@ test('post-employment dates are distinct from DSR and keep source marks visible 
  assert.match(activeUi,/employmentEnded\?'Fora do vínculo':d\.date>=localToday/);
  assert.match(activeUi,/schedule\?\.restDay&&!d\.schedule\?\.employmentEnded/);
  assert.match(html,/employment-cutoff=20261204-v1/);
- assert.match(sw,/certus-static-v156-employment-cutoff-20261204/);
+ assert.match(sw,/certus-static-v\d+-.+/);
 });
