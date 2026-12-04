@@ -42,7 +42,7 @@ test('management timesheet renders every daily-balance column cell in the right 
   assert.ok(row, 'daily row template exists');
   const cells = [...row[1].matchAll(/<td>/g)].length;
   assert.equal(cells, headers.length, 'each daily row has one cell per header');
-  assert.match(row[1], /d\.nightWork&&Number\.isInteger\(d\.nightWork\.actualNightMinutes\)/,
+  assert.match(row[1], /d\.nightWork&&Number\.isFinite\(d\.nightWork\.actualNightMinutes\)/,
     'the work-night column has its own cell and does not shift the balance');
   assert.match(row[1], /reportSigned\(d\.dailyBalanceMinutes\)/,
     'the daily balance value is rendered in the row');
@@ -120,12 +120,12 @@ test('timesheet distinguishes gross daily overtime facts from signed daily balan
  const classify=context.f;
  assert.equal(classify({dailyBalanceMinutes:-240,extra50Minutes:0,extra100Minutes:0,calculationBasis:'recorded_partial_compared_with_schedule'}),'Déficit de jornada');
  assert.equal(classify({dailyBalanceMinutes:0,extra50Minutes:0,extra100Minutes:0,calculationBasis:'recorded_partial_compared_with_schedule'}),'—');
- assert.equal(classify({dailyBalanceMinutes:60,extra50Minutes:60,extra100Minutes:0}),'Extra 50% 60min');
- assert.equal(classify({dailyBalanceMinutes:0,extra50Minutes:60,extra100Minutes:0}),'Extra 50% 60min');
+ assert.equal(classify({dailyBalanceMinutes:60,extra50Minutes:60,extra100Minutes:0}),'Extra 50% 01:00');
+ assert.equal(classify({dailyBalanceMinutes:0,extra50Minutes:60,extra100Minutes:0}),'Extra 50% 01:00');
 });
 
 test('current-day officially confirmed attendance states stay visible while unknown/review remain unclassified',()=>{
- const start=ui.indexOf('function reportCurrentDayStatus('),end=ui.indexOf('\n',start);assert.ok(start>=0&&end>start);const context={};vm.runInNewContext(`${ui.slice(start,end)};globalThis.f=reportCurrentDayStatus;`,context);const label=context.f;assert.equal(label({date:'2026-11-30',status:'absent',schedule:{start:'08:00',end:'17:30'}}),'Falta');assert.equal(label({date:'2026-11-30',status:'unknown',schedule:{start:'08:00',end:'17:30'}}),'—');assert.equal(label({date:'2026-11-30',status:'review',schedule:{start:'08:00',end:'17:30'}}),'—');assert.equal(label({date:'2026-11-30',status:'aboned',schedule:{start:'08:00',end:'17:30'}}),'Abono dia');assert.equal(label({date:'2026-11-30',status:'leave',schedule:{leave:true}}),'Férias');assert.match(ui,/note=d\.date>=localToday\?reportCurrentDayStatus\(d\):reportObservations\(d\)/);assert.match(managementUi,/note=d\.date>=localToday\?reportCurrentDayStatus\(d\):reportObservations\(d\)/);assert.match(managementUi,/esc\(d\.date>=localToday\?reportCurrentDayStatus\(d\):reportObservations\(d\)\)/);assert.match(managementUi,/selectedDay\?\.date>=localToday\?reportCurrentDayStatus\(selectedDay\)/);assert.match(sw,/certus-static-v\d+-.+/);assert.match(html,/current-day-status=20261130-v1&table-status=20261130-v1&overtime-precision=20261130-v1/);
+ const start=ui.indexOf('function reportCurrentDayStatus('),end=ui.indexOf('\n',start);assert.ok(start>=0&&end>start);const context={};vm.runInNewContext(`${ui.slice(start,end)};globalThis.f=reportCurrentDayStatus;`,context);const label=context.f;assert.equal(label({date:'2026-11-30',status:'absent',schedule:{start:'08:00',end:'17:30'}}),'Falta');assert.equal(label({date:'2026-11-30',status:'unknown',schedule:{start:'08:00',end:'17:30'}}),'—');assert.equal(label({date:'2026-11-30',status:'review',schedule:{start:'08:00',end:'17:30'}}),'—');assert.equal(label({date:'2026-11-30',status:'aboned',schedule:{start:'08:00',end:'17:30'}}),'Abono dia');assert.equal(label({date:'2026-11-30',status:'leave',schedule:{leave:true}}),'Férias');assert.match(ui,/note=d\.date>=localToday\?reportCurrentDayStatus\(d\):reportObservations\(d\)/);assert.match(managementUi,/note=d\.date>=localToday\?reportCurrentDayStatus\(d\):reportObservations\(d\)/);assert.match(managementUi,/esc\(d\.employmentEnded\|\|d\.schedule\?\.employmentEnded\?\x27Fora do vínculo\x27:d\.date>=localToday\?reportCurrentDayStatus\(d\):reportObservations\(d\)\)/);assert.match(managementUi,/selectedDay\?\.date>=localToday\?reportCurrentDayStatus\(selectedDay\)/);assert.match(sw,/certus-static-v\d+-.+/);assert.match(html,/current-day-status=20261130-v1&table-status=20261130-v1&overtime-precision=20261130-v1/);
 });
 
 test('fractional daily overtime uses exact seconds and totals remain equal to the sum of daily facts',()=>{
