@@ -23,7 +23,7 @@ test('settings form includes an audit reason and does not enable alerts or closu
  assert.match(source,/alertas não poderão ser entregues/);
  assert.match(source,/As opções começam desligadas para cada empresa/);
  assert.match(shell,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);
- assert.match(sw,/certus-static-v159-bank-hours-explicit-reconcile-20261204/);
+ assert.match(sw,/certus-static-v160-bank-hours-reconcile-handler-20261204/);
  assert.match(sw,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);assert.match(sw,/bank-hours-config-no-review=20261204-v1/);
 });
 
@@ -52,12 +52,17 @@ test('explicit November reconciliation is scoped, audited, cutoff-aware and leav
  const start=bank.indexOf('function bankReconciliationThroughDate');
  const end=bank.indexOf('\nfunction bankBalanceTone',start);
  assert.ok(start>=0&&end>start,'reconciliation cutoff helper must be present');
- const throughDate=vm.runInNewContext(`(${bank.slice(start,end).trim()})`);
- assert.equal(throughDate({employment_end_date:'2026-11-26'},'2026-11-30'),'2026-11-26');
- assert.equal(throughDate({employment_end_date:null},'2026-11-30'),'2026-11-30');
- assert.equal(throughDate({employment_end_date:'2026-12-05'},'2026-11-30'),'2026-11-30');
+ const helperBlock=bank.slice(start,end).trim();
+ assert.match(helperBlock,/function bankReconciliationContext/);
+ const context=vm.runInNewContext(`(()=>{${helperBlock};return bankReconciliationContext})()`);
+ assert.equal(context({employeeId:'rebeca',month:'11',year:'2026'},[{id:'rebeca',employment_end_date:'2026-11-26'}]).throughDate,'2026-11-26');
+ assert.equal(context({employeeId:'eliabe',month:'11',year:'2026'},[{id:'eliabe',employment_end_date:null}]).throughDate,'2026-11-30');
+ assert.equal(context({employeeId:'wrong',month:'10',year:'2026'},[{id:'wrong'}]),null);
+ assert.match(bank,/cache\.bankEmployees=employees\.items\|\|\[\]/);
+ assert.match(bank,/data-employee-id=\"\$\{esc\(employeeFilter\)\}\"/);
+ assert.match(bank,/button\.dataset,cache\.bankEmployees/);
  assert.match(bank,/id="bank-reconcile-selected"/);
- assert.match(sw,/certus-static-v159-bank-hours-explicit-reconcile-20261204/);
+ assert.match(sw,/certus-static-v160-bank-hours-reconcile-handler-20261204/);
  assert.match(bank,/month===11&&year===2026/);
  assert.match(bank,/api\(`\/api\/bank-hours\/\$\{encodeURIComponent\(id\)\}\/reconcile`/);
  assert.match(bank,/as_of_month:'2026-11',through_date:throughDate/);
