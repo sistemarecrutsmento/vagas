@@ -120,7 +120,7 @@ test('Master first access enrolls TOTP, confirms it, then enforces temporary-pas
   await page.getByLabel('Código do autenticador').fill('123456');await page.getByRole('button',{name:'Confirmar configuração'}).click();
   await page.getByRole('heading',{name:'Trocar senha temporária'}).waitFor();assert.equal(await secret.textContent(),'','secret is cleared from the DOM after TOTP confirmation');
   assert.equal(await page.getByRole('heading',{name:'Visão geral da plataforma'}).count(),0,'no admin session before required password change');
-  await page.getByLabel('Nova senha').fill('Fixture-Password-2026!');await page.getByLabel('Confirmar nova senha').fill('Fixture-Password-2026!');await page.getByRole('button',{name:'Salvar nova senha'}).click();
+  await page.getByLabel('Nova senha',{exact:true}).fill('Fixture-Password-2026!');await page.getByLabel('Confirmar nova senha').fill('Fixture-Password-2026!');await page.getByRole('button',{name:'Salvar nova senha'}).click();
   await page.getByText('Senha atualizada. Entre novamente com a senha nova e confirme o MFA.').waitFor();
   assert.deepEqual(calls.map(x=>x.path),['/api/master/auth/login','/api/master/auth/totp/setup','/api/master/auth/totp/confirm','/api/master/auth/change-password']);
   assert.equal(calls[0].body.password,'fake-only-temporary-password');assert.equal(calls[1].body.setup_token,setupToken);assert.equal(calls[2].body.code,'123456');assert.equal(calls[3].authorization,'Bearer temporary-change-token');
