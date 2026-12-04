@@ -23,9 +23,24 @@ test('settings form includes an audit reason and does not enable alerts or closu
  assert.match(source,/alertas não poderão ser entregues/);
  assert.match(source,/As opções começam desligadas para cada empresa/);
  assert.match(shell,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);
- assert.match(sw,/certus-static-v157-bank-hours-config-20261204/);
+ assert.match(sw,/certus-static-v158-bank-hours-authorization-period-20261204/);
  assert.match(sw,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);assert.match(sw,/bank-hours-config-no-review=20261204-v1/);
 });
 
 
 test('bank-hour configuration activates without document, reference, or documentary-attestation gates',()=>{const bank=fs.readFileSync(path.join(__dirname,'operacao-schedules-v2.js'),'utf8');assert.match(bank,/Documento PDF \(opcional; até 5 MB\)/);assert.doesNotMatch(bank,/name="evidence"[^>]*required/);assert.doesNotMatch(bank,/name="instrument_reference" maxlength="240" required/);assert.doesNotMatch(bank,/attests_valid:true/);assert.match(bank,/operational_valid_until:f\.elements\.valid_to\.value\|\|null/);assert.match(bank,/Salvar e ativar configuração/);assert.match(bank,/Fim operacional \(opcional; vazio = indeterminado\)/);assert.match(source,/name="bank_cycle_days" type="number" min="30" max="366"/)})
+
+test('bank-hours authorization banner follows the selected monthly report rows',()=>{
+ const vm=require('node:vm');
+ const bank=fs.readFileSync(path.join(__dirname,'operacao-schedules-v2.js'),'utf8');
+ const match=bank.match(/function bankHoursPeriodAuthorized\([^)]*\)\s*\{[^{}]*\}/);
+ assert.ok(match,'monthly authorization helper must be present');
+ const authorized=vm.runInNewContext(`(${match[0]})`);
+ const rows=[{id:'eliabe',bank_authorized:true},{id:'januario',bank_authorized:false}];
+ assert.equal(authorized(rows,'eliabe'),true);
+ assert.equal(authorized(rows,'januario'),false);
+ assert.equal(authorized(rows,''),true);
+ assert.equal(authorized([],''),false);
+ assert.match(bank,/bankPeriodAuthorized=bankHoursPeriodAuthorized\(data\.items,employeeFilter\)/);
+ assert.match(bank,/bankPeriodAuthorized\?'instrumento vigente registrado na competência consultada'/);
+});
