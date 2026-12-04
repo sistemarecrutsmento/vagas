@@ -111,6 +111,7 @@ test('Master first access enrolls TOTP, confirms it, then enforces temporary-pas
   await page.goto(`${origin}/certus/master.html`,{waitUntil:'domcontentloaded'});
   assert.equal(await page.getByLabel('Código do autenticador').isVisible(),false,'MFA input stays hidden until the login response requires it');
   await page.getByLabel('E-mail Master').fill('master@example.test');await page.getByLabel('Senha',{exact:true}).fill('fake-only-temporary-password');await page.getByRole('button',{name:'Entrar'}).click();
+  await page.waitForFunction(()=>{const b=document.querySelector('#master-login-submit');return b&&!b.disabled},{timeout:10000});
   const secret=page.locator('#master-totp-secret');await page.getByText('JBSWY3DPEHPK3PXP',{exact:true}).waitFor();
   assert.equal(await page.getByRole('heading',{name:'Configurar autenticador'}).isVisible(),true);
   assert.equal(await page.getByLabel('Código do autenticador').isVisible(),true);
