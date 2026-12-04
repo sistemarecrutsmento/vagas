@@ -114,7 +114,7 @@ test('PWA refreshes the management script for the corrected MaxClean report',()=
  assert.match(sw,/certus-static-v153-optional-bank-evidence-20261203/);
  assert.match(activeUi,/extra50Minutes:reportSummaryExtra50Minutes\(visibleDays\)/);
  assert.match(activeUi,/Déficit de jornada/);
- assert.match(sw,/operacao\.js\?v=maxclean-extras-no-netting-deficit-20261130-v1/);
+ assert.match(sw,/operacao\.js\?v=custom-bank-cycle-policy-20261203-v1/);
  assert.match(html,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1&maxclean-summary=20261130-v1/);assert.match(sw,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1&maxclean-summary=20261130-v1/);assert.match(sw,/certus-static-v153-optional-bank-evidence-20261203/);
 });
 
