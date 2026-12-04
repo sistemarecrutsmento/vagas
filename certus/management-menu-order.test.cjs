@@ -200,7 +200,7 @@ test('maintenance gate stays through 04/12 inclusive and bypasses only employee/
  assert.doesNotMatch(source,/support-session-banner/);assert.match(source,/supportReturnControl=user\.support_session/);
  assert.match(styles,/maintenance-screen/);assert.match(styles,/support-session-return/);
  assert.match(index,/management-maintenance=20261201-0122-v2/);
- assert.match(serviceWorker,/certus-static-v153-optional-bank-evidence-20261203/);assert.match(serviceWorker,/management-maintenance=20261201-0122-v2/);
+ assert.match(serviceWorker,/certus-static-v156-employment-cutoff-20261204/);assert.match(serviceWorker,/management-maintenance=20261201-0122-v2/);
 });
 test('maintenance cutoff is active through December 4 while support-session and employees bypass it',()=>{
  const legacy=source.match(/function managementMaintenanceActive\(now=new Date\(\)\)\{[^\n]+\}/)?.[0];assert.ok(legacy);
