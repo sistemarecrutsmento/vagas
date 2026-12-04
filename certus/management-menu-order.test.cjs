@@ -212,3 +212,23 @@ test('maintenance cutoff is active through December 4 while support-session and 
  for(const at of ['2026-12-01T12:00:00-03:00','2026-12-04T23:59:59-03:00'])assert.equal(portalActive('manager',false,at),true);
  assert.equal(portalActive('manager',false,'2026-12-05T00:00:00-03:00'),false);assert.equal(portalActive('manager',true,'2026-12-04T12:00:00-03:00'),false);assert.equal(portalActive('employee',false,'2026-12-04T12:00:00-03:00'),false);
 });
+
+test('MaxClean: telas enxutas preservam cálculo real e só oferecem fechamento no último dia do mês',()=>{
+  assert.doesNotMatch(portalSource,/Diagnóstico matemático detalhado|records-math-diagnostic card/);
+  assert.match(portalSource,/closureDueToday=year===Number\(localToday\.slice\(0,4\)\)&&month===Number\(localToday\.slice\(5,7\)\)&&localToday===closureMonthEnd/);
+  assert.match(portalSource,/closurePanel=closureDueToday\?/);
+  assert.match(portalSource,/\['dashboard','employees','records','requests','anomalies','bank','schedules','calendar','branches','terminals','reports','password','settings'/);
+  const bankStart=portalSource.indexOf("if(v==='bank')"),bankEnd=portalSource.indexOf("if(v==='password')",bankStart),bank=portalSource.slice(bankStart,bankEnd);
+  assert.ok(bankStart>=0&&bankEnd>bankStart,'Banco de horas deve continuar sendo uma tela independente');
+  assert.match(bank,/id="bank-filter"/);assert.match(bank,/aria-label="Saldo do banco de horas por colaborador ativo"/);
+  assert.match(bank,/activeEmployees\.map/);assert.match(bank,/activeIds\.has\(x\.id\)/);
+  assert.match(bank,/bank-instruments-title-only"><summary><h3>Instrumentos de compensação<\/h3><\/summary><\/details>/);
+  assert.doesNotMatch(bank,/bank-automation-form|bank-agreement-form|data-bank-cycle-open|bank-reconcile-selected|<h3>Alertas<\/h3>/);
+  assert.doesNotMatch(bank,/data-bank-page|Página \d+|data-pay-hours/);
+  const settingsStart=portalSource.indexOf("if(v==='settings')"),settingsEnd=portalSource.indexOf("if(v==='reports'",settingsStart),settings=portalSource.slice(settingsStart,settingsEnd);
+  assert.ok(settingsStart>=0&&settingsEnd>settingsStart);
+  assert.doesNotMatch(settings,/renderLaborCatalogSettings\(\)/);
+  assert.match(index,/maxclean-ui-cleanup=20261204-v1/);
+  assert.match(serviceWorker,/VERSION='certus-static-v165-maxclean-minimal-ui-20261204'/);
+  assert.match(serviceWorker,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1[^']*maxclean-ui-cleanup=20261204-v1/);
+});

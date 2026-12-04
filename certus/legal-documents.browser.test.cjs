@@ -10,10 +10,11 @@ const portalShell = fs.readFileSync(path.join(__dirname, 'operacao-schedules-v2.
 const indexHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const serviceWorker = fs.readFileSync(path.join(__dirname, 'service-worker.js'), 'utf8');
 
-test('the management and employee portal shells expose only the authenticated legal-documents view', () => {
+test('the employee shell keeps its legal-documents access while the management sidebar omits it', () => {
   assert.match(portalShell, /views=\{documents:'Documentos legais'/);
   assert.match(portalShell, /\['worker','timesheet','notifications','documents'\]\.includes\(k\)/);
-  assert.match(portalShell, /'reports','documents','password','settings'/);
+  assert.match(portalShell, /'reports','password','settings'/);
+  assert.doesNotMatch(portalShell, /'reports','documents','password','settings'/);
   assert.match(portalShell, /if\(v==='documents'\)return await renderLegalDocuments\(\)/);
   assert.match(portalShell, /fetchAvailable\(\{apiBase:API,token,companyId:user\?\.company\?\.id\|\|user\?\.company_id,role:user\?\.role\}\)/);
   assert.match(indexHtml, /legal-documents\.js\?v=approved-legal-docs-20261130-v1/);
