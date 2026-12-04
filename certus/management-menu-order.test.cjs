@@ -224,6 +224,7 @@ test('MaxClean: telas enxutas preservam cálculo real e só oferecem fechamento 
   assert.match(bank,/activeEmployees\.map/);assert.match(bank,/activeIds\.has\(x\.id\)/);
   assert.match(bank,/bank-instruments-title-only"><summary><h3>Instrumentos de compensação<\/h3><\/summary><\/details>/);
   assert.doesNotMatch(bank,/bank-automation-form|bank-agreement-form|data-bank-cycle-open|bank-reconcile-selected|<h3>Alertas<\/h3>/);
+  assert.doesNotMatch(bank,/data-bank-page|Página \d+|data-pay-hours/);
   const settingsStart=portalSource.indexOf("if(v==='settings')"),settingsEnd=portalSource.indexOf("if(v==='reports'",settingsStart),settings=portalSource.slice(settingsStart,settingsEnd);
   assert.ok(settingsStart>=0&&settingsEnd>settingsStart);
   assert.doesNotMatch(settings,/renderLaborCatalogSettings\(\)/);
