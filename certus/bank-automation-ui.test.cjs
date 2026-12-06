@@ -23,14 +23,14 @@ test('settings form includes an audit reason and does not enable alerts or closu
  assert.match(source,/alertas não poderão ser entregues/);
  assert.match(source,/As opções começam desligadas para cada empresa/);
  assert.match(shell,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);
- assert.match(sw,/certus-static-v170-schedule-assignment-cleanup-20261206/);
+ assert.match(sw,/certus-static-v171-bank-settlement-20261206/);
  assert.match(sw,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);assert.match(sw,/bank-hours-config-no-review=20261204-v1/);
 });
 
 
 test('bank-hour configuration activates without document, reference, or documentary-attestation gates',()=>{const bank=fs.readFileSync(path.join(__dirname,'operacao-schedules-v2.js'),'utf8');assert.match(bank,/Documento PDF \(opcional; até 5 MB\)/);assert.doesNotMatch(bank,/name="evidence"[^>]*required/);assert.doesNotMatch(bank,/name="instrument_reference" maxlength="240" required/);assert.doesNotMatch(bank,/attests_valid:true/);assert.match(bank,/operational_valid_until:f\.elements\.valid_to\.value\|\|null/);assert.match(bank,/Salvar e ativar configuração/);assert.match(bank,/Fim operacional \(opcional; vazio = indeterminado\)/);assert.match(source,/name="bank_cycle_days" type="number" min="30" max="366"/)})
 
-test('bank-hours authorization banner follows the selected monthly report rows',()=>{
+test('bank-hours agreement authorization helper distinguishes selected and unselected employees',()=>{
  const vm=require('node:vm');
  const bank=fs.readFileSync(path.join(__dirname,'operacao-schedules-v2.js'),'utf8');
  const start=bank.indexOf('function bankHoursPeriodAuthorized');
@@ -42,43 +42,15 @@ test('bank-hours authorization banner follows the selected monthly report rows',
  assert.equal(authorized(rows,'januario'),false);
  assert.equal(authorized(rows,''),true);
  assert.equal(authorized([],''),false);
- assert.match(bank,/bankPeriodAuthorized=bankHoursPeriodAuthorized\(data\.items,employeeFilter,employees\.items,agreements\.items,year,month\)/);
- assert.match(bank,/bankPeriodAuthorized\?'instrumento vigente registrado na competência consultada'/);
 });
 
 
-test('explicit November reconciliation is scoped, audited, cutoff-aware and leaves the cycle open',()=>{
- const vm=require('node:vm');
+test('bank settlement UI no longer exposes reconciliation controls or the instruments section',()=>{
  const bank=fs.readFileSync(path.join(__dirname,'operacao-schedules-v2.js'),'utf8');
- const start=bank.indexOf('function bankReconciliationThroughDate');
- const end=bank.indexOf('\nfunction bankBalanceTone',start);
- assert.ok(start>=0&&end>start,'reconciliation cutoff helper must be present');
- const helperBlock=bank.slice(start,end).trim();
- assert.match(helperBlock,/function bankReconciliationContext/);
- const context=vm.runInNewContext(`(()=>{${helperBlock};return bankReconciliationContext})()`);
- assert.equal(context({employeeId:'rebeca',month:'11',year:'2026'},[{id:'rebeca',employment_end_date:'2026-11-26'}]).throughDate,'2026-11-26');
- assert.equal(context({employeeId:'eliabe',month:'11',year:'2026'},[{id:'eliabe',employment_end_date:null}]).throughDate,'2026-11-30');
- assert.equal(context({employeeId:'wrong',month:'10',year:'2026'},[{id:'wrong'}]),null);
- assert.match(bank,/cache\.bankEmployees=employees\.items\|\|\[\]/);
- assert.match(bank,/data-employee-id=\"\$\{esc\(employeeFilter\)\}\"/);
- assert.match(bank,/button\.dataset,cache\.bankEmployees/);
- const handlerStart=bank.indexOf("$('#bank-reconcile-selected')");
- const handlerEnd=bank.indexOf("$$('[data-bank-page]')",handlerStart);
- assert.ok(handlerStart>=0&&handlerEnd>handlerStart,'reconciliation event handler must be bound');
- const handler=bank.slice(handlerStart,handlerEnd);
- assert.doesNotMatch(handler,/confirm\(/);
- assert.match(handler,/Processando/);
- assert.ok(bank.includes('Processando ${person.full_name} em novembro/2026 até ${throughDate}'));
- assert.match(bank,/id="bank-reconcile-selected"/);
- assert.match(sw,/certus-static-v170-schedule-assignment-cleanup-20261206/);
- assert.match(bank,/month===11&&year===2026/);
- assert.match(bank,/api\(`\/api\/bank-hours\/\$\{encodeURIComponent\(id\)\}\/reconcile`/);
- assert.match(bank,/as_of_month:context\.asOfMonth,through_date:throughDate/);
- assert.match(bank,/Reconciliação explicitamente autorizada/);
- assert.match(bank,/Nenhum movimento reconciliado/);
- assert.match(bank,/preservar marcações-fonte e manter o ciclo aberto/);
+ const start=bank.indexOf("if(v==='bank'){");const end=bank.indexOf("if(v==='password')",start);const page=bank.slice(start,end);
+ assert.doesNotMatch(page,/bank-reconcile-selected|data-bank-reconcile|Reconciliar extrato|Instrumentos de compensação|bank-instruments-title-only/);
+ assert.match(page,/data-bank-settlement-select/);assert.match(page,/data-bank-settlement-reverse/);
 });
-
 
 test('bank agreement scope is explicit and inactive employee authorization uses the historical employment cutoff',()=>{
  const vm=require('node:vm');
@@ -95,26 +67,25 @@ test('bank agreement scope is explicit and inactive employee authorization uses 
  assert.equal(helpers.authorized([],'rebeca',people,[collective],2026,11),true);
  assert.equal(helpers.authorized([],'rebeca',people,[{...collective,status:'pending_review'}],2026,11),false);
  assert.equal(helpers.authorized([],'rebeca',people,[{...collective,valid_to:'2026-11-25'}],2026,11),false);
- assert.match(bank,/bankHoursPeriodAuthorized\(data\.items,employeeFilter,employees\.items,agreements\.items,year,month\)/);
+ assert.match(bank,/selected\.bank_authorized/);
 });
 
 
-test('minimal bank table separates current-month confirmed movements from unknown accumulated balance',()=>{
+test('bank-hours view is a settlement console with all requested filters and five canonical balances',()=>{
  const bank=fs.readFileSync(path.join(__dirname,'operacao-schedules-v2.js'),'utf8');
- const start=bank.indexOf('aria-label="Movimentos do mês e saldo acumulado por colaborador ativo"');
- const end=bank.indexOf('<details class="card bank-instruments-title-only">',start);
- assert.ok(start>=0&&end>start,'minimal bank table must remain bounded to filters, balances and collapsed instruments');
- const table=bank.slice(start,end);
- assert.match(table,/<th>Movimento líquido de/);
- assert.match(table,/bank_credits_minutes/);
- assert.match(table,/bank_debits_minutes/);
- assert.match(table,/Créditos .*débitos/);
- assert.match(table,/<th>Saldo acumulado<\/th>/);
- assert.match(table,/bank_balance_minutes/);
- assert.match(table,/movementKnown/);
- assert.match(table,/<br><small>Créditos/);
- assert.match(shell,/maxclean-ui-cleanup=20261204-v3-bank-spacing/);
- assert.match(sw,/maxclean-ui-cleanup=20261204-v3-bank-spacing/);
- assert.match(table,/Não informado/);
- assert.match(table,/colspan="3"/);
+ const start=bank.indexOf("if(v==='bank'){");
+ const end=bank.indexOf("if(v==='password')",start);
+ assert.ok(start>=0&&end>start,'bank-hours page is defined');
+ const page=bank.slice(start,end);
+ for(const field of ['month','year','employee_id','branch_id','department_id'])assert.match(page,new RegExp(`name=\"${field}\"`));
+ for(const label of ['Saldo de meses anteriores','Créditos do mês','Débitos do mês','Horas já quitadas no mês','Saldo acumulado disponível'])assert.ok(page.includes(label),`missing displayed bank value ${label}`);
+ for(const feature of ['Quitar tudo','Confirmar baixa','Últimas baixas','payment','compensatory_day','reduced_working_hours','data-bank-settlement-reverse'])assert.ok(page.includes(feature),`missing settlement capability ${feature}`);
+ assert.doesNotMatch(page,/Instrumentos de compensação|bank-agreement-form|bank-instruments-title-only|Reconciliar extrato/);
+ assert.match(page,/bank_settled_month_minutes/);
+ assert.match(page,/settlement_type:f\.elements\.settlement_type\.value/);
+ assert.match(page,/Idempotency-Key/);
+ assert.match(page,/HH:mm/);
+ assert.match(shell,/bank-settlement-ui=20261206-v1/);
+ assert.match(sw,/bank-settlement-ui=20261206-v1/);
+ assert.match(sw,/certus-static-v171-bank-settlement-20261206/);
 });
