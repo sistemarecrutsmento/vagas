@@ -43,10 +43,8 @@ jobs:
             --path certus/maxclean-novembro-2026/index.html \
             --path maxclean-novembro-2026/index.html
       - name: Force-update all rewritten branches and tags
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           git remote add origin https://github.com/sistemarecrutsmento/vagas.git
-          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push --force --all origin
-          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push --force --tags origin
+          git push --force --all origin
+          git push --force --tags origin
