@@ -34,7 +34,7 @@ test('former Order Master features now live in the authenticated native Certus m
  assert.match(scheduleView,/Associar escala a um colaborador/);
  assert.match(scheduleView,/schedule-history-details/);
  assert.doesNotMatch(scheduleView,/Compatibilidade de jornadas antigas|Regularização histórica|Revisões pendentes|Prévia de escala 12×36|Política de aprovação de jornadas|migration-readiness|schedule-pending-list|native-cycle-preview|schedule-policy-form/);
- assert.ok(ui.includes("form.elements.valid_from.value=''"));
+ assert.doesNotMatch(ui,/data-regularize-schedule|form\.elements\.valid_from\.value=/);
  assert.match(ui,/name=\"schedule_valid_from\" type=\"date\"/);
  assert.match(ui,/name=\"schedule_audit_note\" minlength=\"8\"/);
  assert.ok(ui.includes("initialScheduleId&&(!body.schedule_valid_from||String(body.schedule_audit_note||'').trim().length<8)"));
