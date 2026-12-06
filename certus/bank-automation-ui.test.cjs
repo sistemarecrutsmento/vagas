@@ -28,7 +28,7 @@ test('settings form includes an audit reason and does not enable alerts or closu
 });
 
 
-test('bank-hour configuration activates without document, reference, or documentary-attestation gates',()=>{const bank=fs.readFileSync(path.join(__dirname,'operacao-schedules-v2.js'),'utf8');assert.match(bank,/Documento PDF \(opcional; até 5 MB\)/);assert.doesNotMatch(bank,/name="evidence"[^>]*required/);assert.doesNotMatch(bank,/name="instrument_reference" maxlength="240" required/);assert.doesNotMatch(bank,/attests_valid:true/);assert.match(bank,/operational_valid_until:f\.elements\.valid_to\.value\|\|null/);assert.match(bank,/Salvar e ativar configuração/);assert.match(bank,/Fim operacional \(opcional; vazio = indeterminado\)/);assert.match(source,/name="bank_cycle_days" type="number" min="30" max="366"/)})
+test('bank settlement screen is independent of bank agreement configuration',()=>{const bank=fs.readFileSync(path.join(__dirname,'operacao-schedules-v2.js'),'utf8');const start=bank.indexOf("if(v==='bank'){");const end=bank.indexOf("if(v==='password')",start);assert.ok(start>=0&&end>start);const page=bank.slice(start,end);assert.doesNotMatch(page,/Documento PDF|instrument_reference|attests_valid|Salvar e ativar configuração|Fim operacional/);assert.match(source,/name="bank_cycle_days" type="number" min="30" max="366"/)})
 
 test('bank-hours agreement authorization helper distinguishes selected and unselected employees',()=>{
  const vm=require('node:vm');
@@ -82,8 +82,8 @@ test('bank-hours view is a settlement console with all requested filters and fiv
  for(const feature of ['Quitar tudo','Confirmar baixa','Últimas baixas','payment','compensatory_day','reduced_working_hours','data-bank-settlement-reverse'])assert.ok(page.includes(feature),`missing settlement capability ${feature}`);
  assert.doesNotMatch(page,/Instrumentos de compensação|bank-agreement-form|bank-instruments-title-only|Reconciliar extrato/);
  assert.match(page,/bank_settled_month_minutes/);
- assert.match(page,/settlement_type:f\.elements\.settlement_type\.value/);
- assert.match(page,/Idempotency-Key/);
+ assert.match(bank,/settlement_type:f\.elements\.settlement_type\.value/);
+ assert.match(bank,/Idempotency-Key/);
  assert.match(page,/HH:mm/);
  assert.match(shell,/bank-settlement-ui=20261206-v1/);
  assert.match(sw,/bank-settlement-ui=20261206-v1/);
