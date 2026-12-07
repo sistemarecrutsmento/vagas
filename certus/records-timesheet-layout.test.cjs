@@ -124,8 +124,7 @@ test('monthly extra-50 summary keeps gross extras separate from deficits',()=>{
  const day=(extra50Minutes,plannedMinutes,workedMinutes)=>({schedule:{start:'08:00',end:'17:30'},status:'complete',extra50Minutes,plannedMinutes,workedMinutes});
  const incomplete=day('18','480','498');incomplete.status='review';
  assert.equal(context.f([incomplete,day(0,480,240)]),18, 'numeric-string classified gross extra is retained even when another day is pending');
- assert.match(activeUi,/extra50Minutes:periodSummary\.extra50Minutes/, 'visible report summary must receive the classified gross total, not stale API null');
- assert.match(activeUi,/extra50Partial:periodSummary\.extra50Partial/);
+ assert.match(activeUi,/number\(s\.extra50Minutes,s\.extra50KnownMinutes\),s\.extra50Partial/,'fallback displays classified official subtotal without client calculation');assert.match(activeUi,/if\(report\.presentation\?\.version===1\)return timesheetPresentationDocument\(report\.presentation,options\)/);
  assert.match(activeUi,/function dashboardAbsenceEligibilityDetails/);
  assert.match(activeUi,/Jornada ausente ou sem vigência reconhecida/);
  assert.match(activeUi,/data\.absence\?\.eligibility_diagnostics\?\.reasons/);
@@ -252,14 +251,10 @@ test('fractional-minute measurements from second-precision marks remain in times
  const context={};vm.runInNewContext(`${ui.slice(start,end)};globalThis.durationHelpers={reportDuration,reportSigned};`,context);
  assert.equal(context.durationHelpers.reportDuration(480.5),'08:01');
  assert.equal(context.durationHelpers.reportSigned(-0.5),'-00:01');
- const summaryStart=activeUi.indexOf('periodSummary={...report.summary'),summaryEnd=activeUi.indexOf('const dayRows=visibleDays.map',summaryStart);
- assert.ok(summaryStart>=0&&summaryEnd>summaryStart,'management monthly summary and rows are present');
- const summary=activeUi.slice(summaryStart,summaryEnd);
- assert.match(summary,/Number\.isFinite\(d\.workedMinutes\)/);
- assert.match(summary,/Number\.isFinite\(d\.creditedMinutes\)/);
- assert.match(summary,/Number\.isFinite\(d\.dailyBalanceMinutes\)/);
- assert.doesNotMatch(summary,/Number\.isInteger\(d\.(?:workedMinutes|creditedMinutes|dailyBalanceMinutes)\)/);
+ assert.match(activeUi,/periodSummary=report\.summary\|\|\{\}/);
+ assert.doesNotMatch(activeUi,/report\.summary=\{\.\.\.report\.summary,workedMinutes:/);
  assert.match(activeUi,/esc\(reportDuration\(d\.workedMinutes\)\)/);
+ assert.match(activeUi,/timesheetPresentationDocument\(report\.presentation,options\)/);
  assert.match(html,/fractional-timesheet-minutes=20261204-v1/);assert.match(html,/time-display-hhmm=20261204-v1/);
  assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);
 });
@@ -292,6 +287,6 @@ test('both portals share the same daily row and header, and employee rows expose
  assert.match(management,/data-records-day="2026-11-03"/);
  assert.doesNotMatch(employee,/data-records-day=/);
  assert.match(helpers.timesheetTableHeader(),/Jornada<\/th><th>Saldo diário<\/th><th>Marcações/);
- assert.match(activeUi,/days\.map\(d=>timesheetDailyRow\(report,d\)\)/);
- assert.match(activeUi,/visibleDays\.map\(d=>timesheetDailyRow\(report,d,\{selected,editable:true\}\)\)/);
+ assert.match(activeUi,/days\.map\(d=>timesheetDailyRow\(report,d,options\)\)/);
+ assert.match(activeUi,/timesheetDocument\(report,\{selected,editable:true\}\)/);assert.match(activeUi,/presentation_revision:revision/);
 });
