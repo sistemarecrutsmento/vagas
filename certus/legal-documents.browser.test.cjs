@@ -10,9 +10,9 @@ const portalShell = fs.readFileSync(path.join(__dirname, 'operacao-schedules-v2.
 const indexHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const serviceWorker = fs.readFileSync(path.join(__dirname, 'service-worker.js'), 'utf8');
 
-test('the employee shell keeps its legal-documents access while the management sidebar omits it', () => {
+test('legal documents remain available through authorized routes but not in either sidebar', () => {
   assert.match(portalShell, /views=\{documents:'Documentos legais'/);
-  assert.match(portalShell, /\['worker','timesheet','notifications','documents'\]\.includes\(k\)/);
+  assert.match(portalShell, /\['worker','timesheet'\]\.includes\(k\)/);assert.match(portalShell,/id="notification-center-shortcut"/);
   assert.match(portalShell, /'reports','password','settings'/);
   assert.doesNotMatch(portalShell, /'reports','documents','password','settings'/);
   assert.match(portalShell, /if\(v==='documents'\)return await renderLegalDocuments\(\)/);
