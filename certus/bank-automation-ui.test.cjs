@@ -89,3 +89,15 @@ test('bank-hours view is a settlement console with all requested filters and fiv
  assert.match(sw,/bank-settlement-ui=20261206-v1/);
  assert.match(sw,/certus-static-v171-bank-settlement-20261206/);
 });
+
+test('timesheet summary presents only three requested groups and distinguishes unknown balance from zero',()=>{
+ const vm=require('node:vm'),page=fs.readFileSync(path.join(__dirname,'operacao-schedules-v2.js'),'utf8'),start=page.indexOf('function bankBalanceTone'),end=page.indexOf('\nfunction isOfflineMark',start);
+ assert.ok(start>=0&&end>start);
+ const render=vm.runInNewContext(`(()=>{const esc=String;const reportDuration=v=>Number.isFinite(v)?String(v):'—';const reportSigned=reportDuration;${page.slice(start,end)};return timesheetSummary})()`);
+ const html=render({bankAuthorized:true,bankCreditsMinutes:90,bankDebitsMinutes:30,bankOpeningBalanceMinutes:null,bankBalanceMinutes:null,bankSettledMonthMinutes:0,bankMonthCalculationComplete:true,bankCalculationBlockers:[{reason:'opening_balance_unverified'}],totalizers:{fullAbsenceMinutes:480},tardinessKnownMinutes:10,tardinessPartial:true});
+ for(const label of ['Jornada e Trabalho','Extras e Ocorrências','Banco de Horas','Total de faltas','Horas quitadas','Saldo acumulado','Saldo do período'])assert.ok(html.includes(label));
+ assert.match(html,/Saldo do período<\/span><b[^>]*>60<\/b>/);
+ assert.match(html,/Saldo acumulado<small>Parcial<\/small><\/span><b[^>]*>—<\/b>/);
+ assert.match(html,/Saldo de abertura ainda não conferido/);
+ assert.doesNotMatch(html,/Adicional semanal|Créditos da competência|Encerramento do ciclo/);
+});
