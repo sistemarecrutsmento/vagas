@@ -211,7 +211,7 @@ test('all authenticated management users receive the redesign announcement once 
  assert.match(activeUi,/company_admin','manager','hr','supervisor/);
  assert.match(activeUi,/support_session===true/);
  assert.match(activeUi,/certus-management-announcement-20261204/);
- assert.match(activeUi,/load\(view\)\.then\(\(\)=>showManagementAnnouncement\(\)\)/);
+ assert.match(activeUi,/load\(view\)\.then\(\(\)=>\{if\(!showManagementMfaNotice\(user\?\.management_mfa,showManagementAnnouncement\)\)showManagementAnnouncement\(\)\}\)/);
  for(const text of ['A Certus está ficando','de cara nova.','04\/12\/2026','funcionando','nosso suporte'])assert.ok(activeUi.includes(text.replace('\/','/')),`notice contains ${text}`);
  assert.match(announcementCss,/\.management-announcement-dialog/);
  assert.match(announcementCss,/@media\(max-width:680px\)/);
