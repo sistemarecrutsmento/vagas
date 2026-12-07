@@ -28,3 +28,5 @@ test('activation requires password and OTP and requests new login',async()=>{
 });
 test('employee, support and previously enrolled accounts are exempt',()=>{for(const f of [fixture('employee'),fixture('manager',true)])assert.equal(f.show(required),false);assert.equal(fixture().show({state:'active'}),false)});
 test('portal asset revision matches service worker cache',()=>{const html=read('index.html'),sw=read('service-worker.js');const asset=html.match(/src="(\.\/operacao-schedules-v2\.js\?[^"]+)"/)[1];assert.ok(asset.includes('management-mfa=20261207-v1'));assert.ok(sw.includes("'"+asset+"'"));});
+
+test('deferred MFA notice resumes the existing redesign announcement',()=>{const f=fixture();let called=0;assert.equal(f.show(grace,()=>called++),true);f.dialogs[0].querySelector('#management-mfa-defer').onclick();assert.equal(called,1);});
