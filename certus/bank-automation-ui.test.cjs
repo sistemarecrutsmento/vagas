@@ -6,6 +6,11 @@ const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'operacao.js'),'utf8');
 const shell=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');
 const sw=fs.readFileSync(path.join(__dirname,'service-worker.js'),'utf8');
+test('current bank UI and styles are precached at the exact page asset revision',()=>{
+ const assets=[...shell.matchAll(/(?:src|href)="(\.\/(?:operacao-schedules-v2\.js|operacao\.css)\?[^"]+)"/g)].map(match=>match[1]);
+ assert.equal(assets.length,2);
+ for(const asset of assets){assert.ok(asset.includes('homologation-ui=20261207-v1'));assert.ok(asset.includes('bank-settlement-ui=20261206-v1'));assert.ok(sw.includes("'"+asset+"'"),'missing exact precache asset '+asset);}
+});
 test('Gestão exposes per-company opt-in automation settings and protected authorized recipients',()=>{
  assert.match(source,/api\('\/api\/bank-hours\/automation-settings'\)/);
  assert.match(source,/automatic_cycle_closure_enabled/);
@@ -23,7 +28,7 @@ test('settings form includes an audit reason and does not enable alerts or closu
  assert.match(source,/alertas não poderão ser entregues/);
  assert.match(source,/As opções começam desligadas para cada empresa/);
  assert.match(shell,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);
- assert.match(sw,/certus-static-v171-bank-settlement-20261206/);
+ assert.match(sw,/const VERSION='certus-static-v172-homologation-ui-20261207-v1'/);
  assert.match(sw,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);assert.match(sw,/bank-hours-config-no-review=20261204-v1/);
 });
 
@@ -87,7 +92,7 @@ test('bank-hours view is a settlement console with all requested filters and fiv
  assert.match(page,/HH:mm/);
  assert.match(shell,/bank-settlement-ui=20261206-v1/);
  assert.match(sw,/bank-settlement-ui=20261206-v1/);
- assert.match(sw,/certus-static-v171-bank-settlement-20261206/);
+ assert.match(sw,/const VERSION='certus-static-v172-homologation-ui-20261207-v1'/);
 });
 
 test('timesheet summary presents only three requested groups and distinguishes unknown balance from zero',()=>{
