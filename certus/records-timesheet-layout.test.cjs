@@ -294,3 +294,9 @@ test('both portals share the same daily row and header, and employee rows expose
  assert.match(activeUi,/days\.map\(d=>timesheetDailyRow\(report,d,options\)\)/);
  assert.match(activeUi,/timesheetDocument\(report,\{selected,editable:true\}\)/);assert.match(activeUi,/presentation_revision:revision/);
 });
+
+
+test('management settlement screen selects one whole competence and keeps operational layout separate from PDF',()=>{
+ for(const src of [ui,activeUi]){const filter=src.slice(src.indexOf('<form id="records-filter">'),src.indexOf('</form>',src.indexOf('<form id="records-filter">')));assert.match(filter,/name="month"/);assert.match(filter,/name="year"/);assert.doesNotMatch(filter,/name="(?:from|to)"/);assert.match(src,/const requestFrom=`\$\{year\}/);assert.doesNotMatch(src,/const requestFrom=q\.get\('from'\)/);}
+ const start=activeUi.indexOf('function timesheetPresentationDocument('),end=activeUi.indexOf('function timesheetDocument(',start),ctx={esc:String};vm.runInNewContext(activeUi.slice(start,end)+';globalThis.render=timesheetPresentationDocument;',ctx);const p={employee:{name:'Pessoa'},employer:{company:'Empresa'},revision:'rev',period:{label:'Novembro'},contract:'6x1',headers:['Data','Saldo'],rows:[{date:'2026-11-01',style:'dsr',cells:['01/11','03:50'],marks:[]}],legend:'Legenda',disclaimer:'Parcial',observations:[],summary:{groups:[{title:'Banco',rows:[{label:'Saldo',text:'+03:50',tone:'positive'}]}],notes:['Nota']}};const work=ctx.render(p,{editable:true,selected:'2026-11-01'}),pdf=ctx.render(p);assert.match(work,/records-operational/);assert.match(work,/data-records-day="2026-11-01"/);assert.match(work,/\+03:50/);assert.doesNotMatch(work,/timesheet-doc-sign|timesheet-identity|timesheet-doc-head/);assert.match(pdf,/timesheet-doc-sign/);assert.match(pdf,/\+03:50/);assert.match(work,/data-presentation-revision="rev"/);assert.match(pdf,/data-presentation-revision="rev"/);
+});
