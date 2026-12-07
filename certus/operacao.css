@@ -648,3 +648,7 @@ body:has(.certus-dashboard){background:var(--certus-dashboard-bg);color:var(--ce
 .timesheet-summary-note{grid-column:1/-1;margin:0;color:#655b60;font-size:11px;line-height:1.4}
 @media(max-width:720px){.timesheet-summary-groups{grid-template-columns:1fr;gap:9px}.timesheet-summary-group h4{padding:10px 12px}}
 @media print{.timesheet-summary-groups{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;break-inside:avoid}.timesheet-summary-group h4{font-size:8px;padding:5px}.timesheet-summary-group h4 span{font-size:9px}.timesheet-summary-lines{padding:0 5px}.timesheet-summary-line{font-size:7px;min-height:0;padding:4px 0;gap:3px}.timesheet-summary-line b{font-size:8px}.timesheet-summary-line small,.timesheet-summary-note{font-size:6px}}
+
+/* Homologação 07/12 — pesquisa integrada à Central de Suporte, sem cabeçalho duplicado. */
+.help-search-row{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:12px;min-width:0}.help-search-row .help-global-search{flex:1;min-width:0;height:42px;background:#fff;border:1px solid #ddd7da;color:#7b0636}.help-search-row .help-global-search input{color:#191316}.help-search-row .help-global-search input::placeholder{color:#777}.help-search-row>button{flex:none;min-height:42px;white-space:nowrap}.help-search-row .help-global-search:focus-within{outline:2px solid #7b0636;outline-offset:2px}
+@media(max-width:600px){.help-search-row{flex-wrap:wrap;gap:8px}.help-search-row .help-global-search{flex:1 1 100%}.help-search-row>button{width:100%}}
