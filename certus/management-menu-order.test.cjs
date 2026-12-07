@@ -240,6 +240,6 @@ test('MaxClean: telas enxutas preservam cálculo real e só oferecem fechamento 
   assert.ok(settingsStart>=0&&settingsEnd>settingsStart);
   assert.doesNotMatch(settings,/renderLaborCatalogSettings\(\)/);
   assert.match(index,/schedule-assignment-cleanup=20261206-v1&bank-settlement-ui=20261206-v1/);
-  assert.match(serviceWorker,/VERSION='certus-static-v171-bank-settlement-20261206-canonical-20261207'/);
+  assert.match(serviceWorker,/VERSION='certus-static-v171-bank-settlement-20261206-canonical-20261207-parity-v1'/);
   assert.match(serviceWorker,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1[^']*schedule-assignment-cleanup=20261206-v1&bank-settlement-ui=20261206-v1/);
 });
