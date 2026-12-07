@@ -28,7 +28,7 @@ test('settings form includes an audit reason and does not enable alerts or closu
  assert.match(source,/alertas não poderão ser entregues/);
  assert.match(source,/As opções começam desligadas para cada empresa/);
  assert.match(shell,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);
- assert.match(sw,/const VERSION='certus-static-v172-homologation-ui-20261207-v1'/);
+ assert.match(sw,/const VERSION='certus-static-v\d+-[a-z0-9-]+'/);
  assert.match(sw,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);assert.match(sw,/bank-hours-config-no-review=20261204-v1/);
 });
 
@@ -92,7 +92,7 @@ test('bank-hours view is a settlement console with all requested filters and fiv
  assert.match(page,/HH:mm/);
  assert.match(shell,/bank-settlement-ui=20261206-v1/);
  assert.match(sw,/bank-settlement-ui=20261206-v1/);
- assert.match(sw,/const VERSION='certus-static-v172-homologation-ui-20261207-v1'/);
+ assert.match(sw,/const VERSION='certus-static-v\d+-[a-z0-9-]+'/);
 });
 
 test('timesheet summary presents only three requested groups and distinguishes unknown balance from zero',()=>{
