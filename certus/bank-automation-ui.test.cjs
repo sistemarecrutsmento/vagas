@@ -101,3 +101,15 @@ test('timesheet summary presents only three requested groups and distinguishes u
  assert.match(html,/Saldo de abertura ainda não conferido/);
  assert.doesNotMatch(html,/Adicional semanal|Créditos da competência|Encerramento do ciclo/);
 });
+
+test('opening review is contextual, administrator-only, explicit, signed and separate from settlements',()=>{
+ const page=fs.readFileSync(path.join(__dirname,'operacao-schedules-v2.js'),'utf8');
+ assert.match(page,/user\.role==='company_admin'&&selected\.bank_authorized&&selected\.bank_opening_balance_known===false&&selected\.bank_cycle_id/);
+ assert.match(page,/id="bank-opening-confirmation-form"/);
+ assert.match(page,/name="opening_hours"[^>]*required/);
+ assert.match(page,/name="attested" required/);
+ assert.match(page,/opening_balance_minutes:minutes,attested:true,audit_note:/);
+ assert.match(page,/\/opening-balance/);
+ assert.match(shell,/timesheet-parity=20261207-v3/);
+ assert.match(sw,/timesheet-parity=20261207-v3/);
+});
