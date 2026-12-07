@@ -68,7 +68,8 @@ test('support conversation layout remains responsive on the company portal', () 
 
 
 test('company help center follows the supplied desktop and mobile reference layout',()=>{
- assert.match(company,/help-portal-topbar/);
+ assert.doesNotMatch(company,/<header class="help-portal-topbar"/);
+ assert.match(company,/class="help-page-search"/);
  assert.match(company,/id=\"help-global-search\"/);
  assert.match(company,/id=\"help-new-ticket-panel\"/);
  assert.match(company,/id=\"help-ticket-list\"/);
@@ -88,4 +89,10 @@ test('support center uses semantically named consistent SVG icons, not ambiguous
  assert.match(company,/helpIcon\(helpCategoryIcon\(c\.slug\),18\)/);
  assert.match(company,/helpIcon\(\(\{open:'file',progress:'clock',waiting:'message',resolved:'check',total:'layers'\}\)\[kind\],21\)/);
  assert.doesNotMatch(company,/helpCategoryIcon\(slug\)\{return \(\{login:'♙'/);
+});
+
+
+test('homologation: both portal bundles preserve the official header, permission scope and records filters',()=>{
+ for(const file of ['operacao.js','operacao-schedules-v2.js']){
+ const src=fs.readFileSync(path.join(dir,file),'utf8');assert.doesNotThrow(()=>new vm.Script(src));assert.doesNotMatch(src,/<header class="help-portal-topbar"/);assert.doesNotMatch(src,/class="worker-header-avatar"/);assert.match(src,/class="header-account-avatar"/);assert.doesNotMatch(src,/id="records-open-context-report"/);assert.match(src,/id="records-employee-search"/);assert.match(src,/id="create-access-branch-field"/);assert.match(src,/employee_id,branch_ids\}/);assert.equal((src.match(/function accountAccessForm\(id\)/g)||[]).length,1);}
 });
