@@ -259,7 +259,7 @@ test('fractional-minute measurements from second-precision marks remain in times
  assert.match(summary,/Number\.isFinite\(d\.creditedMinutes\)/);
  assert.match(summary,/Number\.isFinite\(d\.dailyBalanceMinutes\)/);
  assert.doesNotMatch(summary,/Number\.isInteger\(d\.(?:workedMinutes|creditedMinutes|dailyBalanceMinutes)\)/);
- assert.match(activeUi,/Number\.isFinite\(d\.workedMinutes\)\?reportDuration\(d\.workedMinutes\):'—'/);
+ assert.match(activeUi,/esc\(reportDuration\(d\.workedMinutes\)\)/);
  assert.match(html,/fractional-timesheet-minutes=20261204-v1/);assert.match(html,/time-display-hhmm=20261204-v1/);
  assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);
 });
