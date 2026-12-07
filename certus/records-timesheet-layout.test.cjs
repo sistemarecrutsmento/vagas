@@ -274,3 +274,24 @@ test('post-employment dates are distinct from DSR and keep source marks visible 
 });
 
 test('partial ISO-week summary and reporting scopes are explicit',()=>{assert.match(activeUi,/s\.weeklyOvertimePartial\?'Parcial — há semana\(s\) em aberto; o total definitivo ainda não está disponível\./);assert.match(activeUi,/Os indicadores e a evolução do absenteísmo consideram somente o intervalo Data inicial–Data final abaixo/);assert.match(activeUi,/O relatório de registros considera exatamente o intervalo De–Até e os filtros selecionados/);assert.match(activeUi,/Estas exportações consideram o mês\/ano e colaborador selecionados; não herdam o intervalo, filial ou departamento do dashboard/);});
+
+test('active employee sidebar contains personal point views only; the notification bell retains access',()=>{
+ assert.match(activeUi,/user\.role==='employee'\?\['worker','timesheet'\]\.includes\(k\)/);
+ assert.match(activeUi,/id="notification-center-shortcut"/);
+ assert.match(activeUi,/notification-quick-all'\)\.onclick=\(\)=>\{closeQuickNotifications\(\);load\('notifications'\)\}/);
+});
+test('both portals share the same daily row and header, and employee rows expose no management edit target',()=>{
+ const start=activeUi.indexOf('function timesheetTableHeader()'),end=activeUi.indexOf('\nfunction timesheetDocument(',start);
+ assert.ok(start>=0&&end>start);
+ const helpers=vm.runInNewContext(`(()=>{const esc=String,reportSchedule=d=>d.schedule.start+'–'+d.schedule.end,reportSigned=v=>Number.isFinite(v)?(v>0?'+':'')+v:'—',reportDuration=v=>Number.isFinite(v)?String(v):'—',timesheetMarkSymbol=()=>'',timesheetMarkStatus=()=>'',reportCurrentDayStatus=()=> '—',reportObservations=()=> 'Extra 50% 00:30';${activeUi.slice(start,end)};return{timesheetTableHeader,timesheetDailyRow}})()`);
+ const d={date:'2026-11-03',schedule:{start:'08:00',end:'17:00'},workedMinutes:510,dailyBalanceMinutes:30,nightWork:{actualNightMinutes:0},rawMarkEvents:[{id:'b',timestamp:'2026-11-03T20:00:00Z'},{id:'a',timestamp:'2026-11-03T11:00:00Z'}]},report={timeZone:'America/Sao_Paulo'};
+ const employee=helpers.timesheetDailyRow(report,d),management=helpers.timesheetDailyRow(report,d,{selected:d.date,editable:true});
+ const cells=h=>Array.from(h.matchAll(/<td>([\s\S]*?)<\/td>/g),m=>m[1]);
+ assert.equal(cells(employee).length,8);
+ assert.deepEqual(cells(employee),cells(management));
+ assert.match(management,/data-records-day="2026-11-03"/);
+ assert.doesNotMatch(employee,/data-records-day=/);
+ assert.match(helpers.timesheetTableHeader(),/Jornada<\/th><th>Saldo diário<\/th><th>Marcações/);
+ assert.match(activeUi,/days\.map\(d=>timesheetDailyRow\(report,d\)\)/);
+ assert.match(activeUi,/visibleDays\.map\(d=>timesheetDailyRow\(report,d,\{selected,editable:true\}\)\)/);
+});
