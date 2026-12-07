@@ -112,7 +112,11 @@ test('management and employee report UI contains no generic Conferir batidas lab
 
 test('PWA refreshes the management script for the corrected MaxClean report',()=>{
  assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);assert.match(sw,/weekly-total-pending=20261204-v1/);assert.match(html,/weekly-total-pending=20261204-v1/);
- assert.match(activeUi,/extra50Minutes:reportSummaryExtra50Minutes\(visibleDays\)/);
+ assert.doesNotMatch(activeUi,/extra50Minutes:reportSummaryExtra50Minutes\(visibleDays\)/);
+ assert.match(activeUi,/if\(report\.presentation\?\.version===1\)return timesheetPresentationDocument\(report\.presentation,options\)/);
+ assert.match(activeUi,/const totals=p\.summary\.groups\.map/);
+ assert.match(activeUi,/timesheetDocument\(report,\{selected,editable:true\}\)/);
+ assert.match(activeUi,/timesheetDocument\(data\)/);
  assert.match(activeUi,/Déficit de jornada/);
  assert.match(sw,/operacao\.js\?v=custom-bank-cycle-policy-20261203-v1/);
  assert.match(html,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1&maxclean-summary=20261130-v1/);assert.match(sw,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1&maxclean-summary=20261130-v1/);assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);
@@ -124,8 +128,7 @@ test('monthly extra-50 summary keeps gross extras separate from deficits',()=>{
  const day=(extra50Minutes,plannedMinutes,workedMinutes)=>({schedule:{start:'08:00',end:'17:30'},status:'complete',extra50Minutes,plannedMinutes,workedMinutes});
  const incomplete=day('18','480','498');incomplete.status='review';
  assert.equal(context.f([incomplete,day(0,480,240)]),18, 'numeric-string classified gross extra is retained even when another day is pending');
- assert.match(activeUi,/extra50Minutes:periodSummary\.extra50Minutes/, 'visible report summary must receive the classified gross total, not stale API null');
- assert.match(activeUi,/extra50Partial:periodSummary\.extra50Partial/);
+ assert.match(activeUi,/number\(s\.extra50Minutes,s\.extra50KnownMinutes\),s\.extra50Partial/,'fallback displays classified official subtotal without client calculation');assert.match(activeUi,/if\(report\.presentation\?\.version===1\)return timesheetPresentationDocument\(report\.presentation,options\)/);
  assert.match(activeUi,/function dashboardAbsenceEligibilityDetails/);
  assert.match(activeUi,/Jornada ausente ou sem vigência reconhecida/);
  assert.match(activeUi,/data\.absence\?\.eligibility_diagnostics\?\.reasons/);
@@ -252,14 +255,10 @@ test('fractional-minute measurements from second-precision marks remain in times
  const context={};vm.runInNewContext(`${ui.slice(start,end)};globalThis.durationHelpers={reportDuration,reportSigned};`,context);
  assert.equal(context.durationHelpers.reportDuration(480.5),'08:01');
  assert.equal(context.durationHelpers.reportSigned(-0.5),'-00:01');
- const summaryStart=activeUi.indexOf('periodSummary={...report.summary'),summaryEnd=activeUi.indexOf('const dayRows=visibleDays.map',summaryStart);
- assert.ok(summaryStart>=0&&summaryEnd>summaryStart,'management monthly summary and rows are present');
- const summary=activeUi.slice(summaryStart,summaryEnd);
- assert.match(summary,/Number\.isFinite\(d\.workedMinutes\)/);
- assert.match(summary,/Number\.isFinite\(d\.creditedMinutes\)/);
- assert.match(summary,/Number\.isFinite\(d\.dailyBalanceMinutes\)/);
- assert.doesNotMatch(summary,/Number\.isInteger\(d\.(?:workedMinutes|creditedMinutes|dailyBalanceMinutes)\)/);
- assert.match(activeUi,/Number\.isFinite\(d\.workedMinutes\)\?reportDuration\(d\.workedMinutes\):'—'/);
+ assert.match(activeUi,/periodSummary=report\.summary\|\|\{\}/);
+ assert.doesNotMatch(activeUi,/report\.summary=\{\.\.\.report\.summary,workedMinutes:/);
+ assert.match(activeUi,/esc\(reportDuration\(d\.workedMinutes\)\)/);
+ assert.match(activeUi,/timesheetPresentationDocument\(report\.presentation,options\)/);
  assert.match(html,/fractional-timesheet-minutes=20261204-v1/);assert.match(html,/time-display-hhmm=20261204-v1/);
  assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);
 });
@@ -274,3 +273,24 @@ test('post-employment dates are distinct from DSR and keep source marks visible 
 });
 
 test('partial ISO-week summary and reporting scopes are explicit',()=>{assert.match(activeUi,/s\.weeklyOvertimePartial\?'Parcial — há semana\(s\) em aberto; o total definitivo ainda não está disponível\./);assert.match(activeUi,/Os indicadores e a evolução do absenteísmo consideram somente o intervalo Data inicial–Data final abaixo/);assert.match(activeUi,/O relatório de registros considera exatamente o intervalo De–Até e os filtros selecionados/);assert.match(activeUi,/Estas exportações consideram o mês\/ano e colaborador selecionados; não herdam o intervalo, filial ou departamento do dashboard/);});
+
+test('active employee sidebar contains personal point views only; the notification bell retains access',()=>{
+ assert.match(activeUi,/user\.role==='employee'\?\['worker','timesheet'\]\.includes\(k\)/);
+ assert.match(activeUi,/id="notification-center-shortcut"/);
+ assert.match(activeUi,/notification-quick-all'\)\.onclick=\(\)=>\{closeQuickNotifications\(\);load\('notifications'\)\}/);
+});
+test('both portals share the same daily row and header, and employee rows expose no management edit target',()=>{
+ const start=activeUi.indexOf('function timesheetTableHeader()'),end=activeUi.indexOf('\nfunction timesheetDocument(',start);
+ assert.ok(start>=0&&end>start);
+ const helpers=vm.runInNewContext(`(()=>{const esc=String,reportSchedule=d=>d.schedule.start+'–'+d.schedule.end,reportSigned=v=>Number.isFinite(v)?(v>0?'+':'')+v:'—',reportDuration=v=>Number.isFinite(v)?String(v):'—',timesheetMarkSymbol=()=>'',timesheetMarkStatus=()=>'',reportCurrentDayStatus=()=> '—',reportObservations=()=> 'Extra 50% 00:30';${activeUi.slice(start,end)};return{timesheetTableHeader,timesheetDailyRow}})()`);
+ const d={date:'2026-11-03',schedule:{start:'08:00',end:'17:00'},workedMinutes:510,dailyBalanceMinutes:30,nightWork:{actualNightMinutes:0},rawMarkEvents:[{id:'b',timestamp:'2026-11-03T20:00:00Z'},{id:'a',timestamp:'2026-11-03T11:00:00Z'}]},report={timeZone:'America/Sao_Paulo'};
+ const employee=helpers.timesheetDailyRow(report,d),management=helpers.timesheetDailyRow(report,d,{selected:d.date,editable:true});
+ const cells=h=>Array.from(h.matchAll(/<td>([\s\S]*?)<\/td>/g),m=>m[1]);
+ assert.equal(cells(employee).length,8);
+ assert.deepEqual(cells(employee),cells(management));
+ assert.match(management,/data-records-day="2026-11-03"/);
+ assert.doesNotMatch(employee,/data-records-day=/);
+ assert.match(helpers.timesheetTableHeader(),/Jornada<\/th><th>Saldo diário<\/th><th>Marcações/);
+ assert.match(activeUi,/days\.map\(d=>timesheetDailyRow\(report,d,options\)\)/);
+ assert.match(activeUi,/timesheetDocument\(report,\{selected,editable:true\}\)/);assert.match(activeUi,/presentation_revision:revision/);
+});

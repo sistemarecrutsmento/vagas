@@ -110,6 +110,6 @@ test('opening review is contextual, administrator-only, explicit, signed and sep
  assert.match(page,/name="attested" required/);
  assert.match(page,/opening_balance_minutes:minutes,attested:true,audit_note:/);
  assert.match(page,/\/opening-balance/);
- assert.match(shell,/official-month=20261207-v2/);
- assert.match(sw,/official-month=20261207-v2/);
+ assert.match(shell,/timesheet-parity=20261207-v3/);
+ assert.match(sw,/timesheet-parity=20261207-v3/);
 });
