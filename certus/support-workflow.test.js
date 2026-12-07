@@ -96,3 +96,6 @@ test('homologation: both portal bundles preserve the official header, permission
  for(const file of ['operacao.js','operacao-schedules-v2.js']){
  const src=fs.readFileSync(path.join(dir,file),'utf8');assert.doesNotThrow(()=>new vm.Script(src));assert.doesNotMatch(src,/<header class="help-portal-topbar"/);assert.doesNotMatch(src,/class="worker-header-avatar"/);assert.match(src,/class="header-account-avatar"/);assert.doesNotMatch(src,/id="records-open-context-report"/);assert.match(src,/id="records-employee-search"/);assert.match(src,/id="create-access-branch-field"/);assert.match(src,/employee_id,branch_ids\}/);assert.equal((src.match(/function accountAccessForm\(id\)/g)||[]).length,1);}
 });
+
+
+test('active dashboard and compatibility bundle render the same operational journey categories',()=>{const get=s=>s.slice(s.indexOf('function renderDashboardSituation('),s.indexOf('const DASHBOARD_REQUEST_FALLBACK_MS='));const active=fs.readFileSync(path.join(dir,'operacao-schedules-v2.js'),'utf8');assert.equal(get(active),get(company));assert.match(get(active),/Jornada em andamento/);assert.match(get(active),/sit\.registered_presence/);});

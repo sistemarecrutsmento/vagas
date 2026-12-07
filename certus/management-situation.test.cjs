@@ -5,3 +5,6 @@ test('Gestão separa jornada concluída, em andamento e presença física regist
 test('dashboard API state fields are consumed only when present, preserving older offline responses',()=>{assert.match(app,/sit\.registered_presence!==undefined/);assert.match(app,/sit\.categories\?\.\[key\]/)});
 test('bank reconciliation is an explicit, audited, permission-gated UI command and never automatic',()=>{assert.match(app,/data-bank-reconcile=/);assert.match(app,/\$\$\('\[data-bank-reconcile\]'\)/);assert.match(app,/audit_note:audit_note\.trim\(\)/);assert.match(app,/as_of_month/);assert.doesNotMatch(app,/automatic_payroll_deduction:true/)});
 test('the changed dashboard asset and service worker shell are cache-versioned together',()=>{assert.match(html,/dashboard-journey-state-20261201-v1/);assert.match(worker,/dashboard-journey-state-20261201-v1/);assert.match(worker,/certus-static-v\d+-.+/) });
+
+
+test('published bundle also exposes registered presence and ongoing journeys',()=>{const active=fs.readFileSync(path.join(root,'operacao-schedules-v2.js'),'utf8');assert.match(active,/\['in_progress','Jornada em andamento','in_progress'\]/);assert.match(active,/sit\.registered_presence/);assert.match(active,/sit\.journey_states\?\.in_progress/);assert.match(active,/in_progress:'#1c7890'/)});
