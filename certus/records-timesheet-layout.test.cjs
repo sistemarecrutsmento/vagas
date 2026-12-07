@@ -112,7 +112,11 @@ test('management and employee report UI contains no generic Conferir batidas lab
 
 test('PWA refreshes the management script for the corrected MaxClean report',()=>{
  assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);assert.match(sw,/weekly-total-pending=20261204-v1/);assert.match(html,/weekly-total-pending=20261204-v1/);
- assert.match(activeUi,/extra50Minutes:reportSummaryExtra50Minutes\(visibleDays\)/);
+ assert.doesNotMatch(activeUi,/extra50Minutes:reportSummaryExtra50Minutes\(visibleDays\)/);
+ assert.match(activeUi,/if\(report\.presentation\?\.version===1\)return timesheetPresentationDocument\(report\.presentation,options\)/);
+ assert.match(activeUi,/const totals=p\.summary\.groups\.map/);
+ assert.match(activeUi,/timesheetDocument\(report,\{selected,editable:true\}\)/);
+ assert.match(activeUi,/timesheetDocument\(data\)/);
  assert.match(activeUi,/Déficit de jornada/);
  assert.match(sw,/operacao\.js\?v=custom-bank-cycle-policy-20261203-v1/);
  assert.match(html,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1&maxclean-summary=20261130-v1/);assert.match(sw,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1&maxclean-summary=20261130-v1/);assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);
