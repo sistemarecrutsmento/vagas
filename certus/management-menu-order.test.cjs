@@ -66,8 +66,8 @@ test('dashboard preserves exact date, branch and department context when opening
  assert.match(source,/dash_from:state\.from,dash_to:state\.to/);
  assert.match(source,/dashboardContext\?\.from/);
  assert.match(source,/recordsContextFrom/);
- assert.match(source,/records-open-context-report/);
- assert.match(source,/reportForm\.requestSubmit\(\)/);
+ assert.doesNotMatch(source,/records-open-context-report/);
+ assert.match(source,/form\.requestSubmit\(\)/);
  assert.match(source,/employeeById\.get\(x\.employee_id\)\?\.department_id/);
 });
 test('employee directory matches approved summary, filters, table layout and nested portal access',()=>{
@@ -177,8 +177,8 @@ test('dashboard summary and attendance fail independently and discard stale resu
 });
 test('dashboard preserves the exact date and organization context through records and native reports',()=>{
  assert.match(source,/dash_from:state\.from,dash_to:state\.to/);assert.match(source,/recordsContextFrom=state\.from/);assert.match(source,/recordsContextTo=state\.to/);
- assert.match(source,/records-open-context-report/);assert.match(source,/reportForm\.requestSubmit\(\)/);
- assert.match(source,/recordsContextFrom\?\{from:recordsContextFrom\}:\{\}/);assert.match(source,/employeeById\.get\(x\.employee_id\)\?\.department_id/);
+ assert.doesNotMatch(source,/records-open-context-report/);assert.match(source,/form\.requestSubmit\(\)/);
+ assert.match(source,/const requestFrom=\x60\$\{year\}/);assert.doesNotMatch(source,/const requestFrom=q\.get\('from'\)/);assert.match(source,/employeeById\.get\(x\.employee_id\)\?\.department_id/);
  assert.match(source,/recordsParams\.get\('branch_id'\)/);assert.match(source,/recordsParams\.get\('department_id'\)/);assert.match(source,/records-department-filter/);
 });
 
@@ -240,6 +240,6 @@ test('MaxClean: telas enxutas preservam cálculo real e só oferecem fechamento 
   assert.ok(settingsStart>=0&&settingsEnd>settingsStart);
   assert.doesNotMatch(settings,/renderLaborCatalogSettings\(\)/);
   assert.match(index,/schedule-assignment-cleanup=20261206-v1&bank-settlement-ui=20261206-v1/);
-  assert.match(serviceWorker,/VERSION='certus-static-v171-bank-settlement-20261206-canonical-20261207-parity-v3'/);
+  assert.match(serviceWorker,/VERSION='certus-static-v172-homologation-ui-20261207-v1'/);
   assert.match(serviceWorker,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1[^']*schedule-assignment-cleanup=20261206-v1&bank-settlement-ui=20261206-v1/);
 });
