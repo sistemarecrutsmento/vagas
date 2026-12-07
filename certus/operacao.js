@@ -121,7 +121,7 @@ function showInitialAccess(email,password){const d=document.createElement('dialo
 function managementMaintenanceActive(now=new Date()){if(!user||user.role==='employee'||user.support_session===true)return false;return now.getTime()<Date.parse('2026-12-05T00:00:00-03:00')}
 function showManagementMaintenance(){root.innerHTML=`<main class="login maintenance-screen"><section class="card login-card maintenance-card"><img class="brand-logo" src="./certus-logo-color.png" alt="Certus by VagasIO"><p class="eyebrow">MANUTENÇÃO PROGRAMADA</p><h1>Estamos em manutenção</h1><p>Estamos em manutenção até <strong>04/12/2026</strong>.</p><p>O serviço de registro de ponto está funcionando normalmente. Agradecemos a compreensão.</p><p>Em caso de dúvidas, fale com o suporte.</p><a class="primary maintenance-whatsapp" href="https://wa.me/5516988300435" target="_blank" rel="noopener noreferrer">Falar com o suporte no WhatsApp</a><button class="text-button maintenance-signout" id="maintenance-signout" type="button">Sair da conta</button></section></main>`;$('#maintenance-signout').onclick=()=>logout('Você saiu da conta.');setTimeout(()=>{if(user&&user.role!=='employee'&&user.support_session!==true&&!managementMaintenanceActive())shell()},Math.max(0,Date.parse('2026-12-05T00:00:00-03:00')-Date.now()))}
 
-function showManagementMfaNotice(policy=user?.management_mfa){
+function showManagementMfaNotice(policy=user?.management_mfa,onDeferred=()=>{}){
  if(!user||user.support_session||!['company_admin','hr','manager','supervisor'].includes(user.role)||!['grace','required'].includes(policy?.state))return false;
  const required=policy.state==='required',existing=document.getElementById('management-mfa-notice');
  if(existing){if(!required||existing.dataset.required==='true')return true;existing.close();existing.remove()}
@@ -134,7 +134,7 @@ function showManagementMfaNotice(policy=user?.management_mfa){
  el('management-mfa-deadline').textContent='Ativação obrigatória em '+date+'.';
  el('management-mfa-instruction').textContent=required?'O prazo terminou. Ative o autenticador para continuar.':'Você pode adiar até a data limite. O aviso aparecerá novamente diariamente.';
  el('management-mfa-defer').hidden=required;el('management-mfa-defer').disabled=required;
- const close=()=>{if(!required){try{localStorage.setItem(key,'1')}catch{}dialog.close()}};
+ const close=()=>{if(!required){try{localStorage.setItem(key,'1')}catch{}dialog.close();onDeferred()}};
  el('management-mfa-defer').onclick=close;
  dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
  dialog.addEventListener('close',()=>{dialog.remove();if(required)root.hidden=false},{once:true});
