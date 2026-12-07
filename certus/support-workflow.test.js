@@ -68,7 +68,7 @@ test('support conversation layout remains responsive on the company portal', () 
 
 
 test('company help center follows the supplied desktop and mobile reference layout',()=>{
- assert.match(company,/help-portal-topbar/);
+ assert.doesNotMatch(company,/<header class="help-portal-topbar"/);assert.match(company,/help-search-row/);
  assert.match(company,/id=\"help-global-search\"/);
  assert.match(company,/id=\"help-new-ticket-panel\"/);
  assert.match(company,/id=\"help-ticket-list\"/);
