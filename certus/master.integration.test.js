@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const html = fs.readFileSync(process.env.CERTUS_MASTER_HTML || 'certus/master.html', 'utf8');
 const runtimePath = process.env.CERTUS_MASTER_RUNTIME || 'certus/master-runtime.js';
 assert.match(html, /<script[^>]+src=["']\.\/master-runtime\.js(?:\?[^"']*)?["']/ , 'Master loads the external runtime');
-const script = fs.readFileSync(runtimePath, 'utf8');
+const script = html + '\n' + fs.readFileSync(runtimePath, 'utf8');
 
 test('all 18 navigation screens route to a data view', () => {
   const start = script.indexOf('const nav=[');
