@@ -8,14 +8,18 @@ const dir = __dirname;
 const company = fs.readFileSync(path.join(dir, 'operacao.js'), 'utf8');
 const masterHtml = fs.readFileSync(path.join(dir, 'master.html'), 'utf8');
 const css = fs.readFileSync(path.join(dir, 'operacao.css'), 'utf8');
-function inlineScript(html) {
-  const match = html.match(/<script>([\s\S]*?)<\/script>/i);
-  assert.ok(match, 'Master portal should have an inline application script');
-  return match[1];
+function masterApplicationScript(html) {
+  // The hardened Master CSP requires the application to load as a same-origin external script.
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  assert.equal(scripts.length, 1, 'Master must load exactly one application script');
+  assert.match(scripts[0][1], /^\s+src="\.\/master-runtime\.js(?:\?v=[\w-]+)?"\s*$/);
+  assert.equal(scripts[0][2].trim(), '', 'Master must not embed inline application code');
+  return fs.readFileSync(path.join(dir, 'master-runtime.js'), 'utf8');
 }
+const master = masterApplicationScript(masterHtml);
 test('company and Master support portal scripts parse', () => {
   assert.doesNotThrow(() => new vm.Script(company));
-  assert.doesNotThrow(() => new vm.Script(inlineScript(masterHtml)));
+  assert.doesNotThrow(() => new vm.Script(master));
 });
 test('company support menu and form are limited to management roles', () => {
   assert.match(company, /support:'Chamados de suporte'/);
@@ -25,11 +29,11 @@ test('company support menu and form are limited to management roles', () => {
   assert.match(company, /help-close-ticket/);
 });
 test('Master support inbox offers public response, private note and audited updates', () => {
-  assert.match(masterHtml, /Fila de chamados/);
-  assert.match(masterHtml, /Nota interna \(não aparece para a empresa\)/);
-  assert.match(masterHtml, /\/api\/master\/support\/tickets/);
-  assert.match(masterHtml, /Justificativa para auditoria/);
-  assert.match(masterHtml, /Respostas públicas ficam disponíveis no portal da empresa/);
+  assert.match(master, /Fila de chamados/);
+  assert.match(master, /Nota interna \(não aparece para a empresa\)/);
+  assert.match(master, /\/api\/master\/support\/tickets/);
+  assert.match(master, /Justificativa para auditoria/);
+  assert.match(master, /Respostas públicas ficam disponíveis no portal da empresa/);
 });
 test('company support shortcut is removed from primary navigation and placed in sidebar footer', () => {
   const managementNav=company.match(/\(user\.role==='employee'\?Object\.entries\(views\):\[(.*?)\]\.map\(k=>\[k,views\[k\]\]\)\)/s);
