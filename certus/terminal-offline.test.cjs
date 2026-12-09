@@ -7,6 +7,12 @@ const page=fs.readFileSync('certus/terminal.html','utf8');
 const sw=fs.readFileSync('certus/service-worker.js','utf8');
 const css=fs.readFileSync('certus/terminal-audit.css','utf8');
 
+test('clocking flow performs facial matching without guided blink prompts',()=>{
+ const punch=ui.slice(ui.indexOf('async function punch('));
+ assert.match(punch,/camera\(\)/);
+ assert.doesNotMatch(punch,/camera\(undefined,true\)/);
+});
+
 test('shared terminal preloads pinned face assets and its branch context automatically while connected',()=>{
  assert.match(ui,/async function prepareTerminalOffline\(\)[\s\S]*?serviceWorker\.ready[\s\S]*?api\/terminal\/offline-context[\s\S]*?saveTerminalOfflineFaceCache/);
  assert.match(ui,/prepareTerminalOffline\(\)\.then\(ready/);
