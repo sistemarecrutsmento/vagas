@@ -5,10 +5,14 @@ const fs=require('node:fs');
 const path=require('node:path');
 const http=require('node:http');
 const {chromium}=require('playwright');
-const html=fs.readFileSync(process.env.CERTUS_MASTER_HTML||path.join(__dirname,'master.html'),'utf8');
+const masterPath=process.env.CERTUS_MASTER_HTML||path.join(__dirname,'master.html');
+const html=fs.readFileSync(masterPath,'utf8');
+const masterRuntime=fs.readFileSync(path.join(path.dirname(masterPath),'master-runtime.js'));
 const companyId='11111111-1111-4111-8111-111111111111',contractId='22222222-2222-4222-8222-222222222222',loanId='33333333-3333-4333-8333-333333333333';
 test('Master portal creates, lists and returns fictional equipment loans without making a contract effective or sending anything',async()=>{
- let origin;const server=http.createServer((req,res)=>{if(req.url==='/certus/master.html'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(html.replace('<head>','<head><base href="'+origin+'/certus/">'))}const logo=req.url==='/certus/certus-logo-color.png'?'certus-logo-color.png':req.url==='/certus/certus-logo-white.png'?'certus-logo-white.png':null;if(logo){res.writeHead(200,{'content-type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,logo)))}res.writeHead(404);res.end('Not found')});
+ let origin;const server=http.createServer((req,res)=>{
+  if(new URL(req.url,'http://localhost').pathname==='/certus/master-runtime.js'){res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});return res.end(masterRuntime)}
+if(req.url==='/certus/master.html'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(html.replace('<head>','<head><base href="'+origin+'/certus/">'))}const logo=req.url==='/certus/certus-logo-color.png'?'certus-logo-color.png':req.url==='/certus/certus-logo-white.png'?'certus-logo-white.png':null;if(logo){res.writeHead(200,{'content-type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,logo)))}res.writeHead(404);res.end('Not found')});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin=`http://127.0.0.1:${server.address().port}`;
  const browser=await chromium.launch({headless:true}),page=await browser.newPage(),calls=[];let items=[];
  const company={id:companyId,name:'Empresa Fixture',slug:'fixture',status:'active',users:1,employees:0,branches:1,clock_events:0,pending_adjustments:0};
