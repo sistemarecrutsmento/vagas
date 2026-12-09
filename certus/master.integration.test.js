@@ -154,9 +154,17 @@ test('contract party profiles are tenant-specific, versioned and do not claim au
 });
 
 const companyPortalScript=fs.readFileSync('certus/operacao.js','utf8');
-test('Master support entry restores session before asynchronous persistence and skips employee refresh storage',()=>{
-  assert.match(companyPortalScript,/certus_master_return/);
-  assert.match(companyPortalScript,/persistent=token&&user\?null:await Promise\.race\(\[loadPersistentSession\(\),new Promise\(resolve=>setTimeout\(\(\)=>resolve\(null\),3000\)\)\]\)/);
+test('Master support restores its session first and never adopts a different persistent session',()=>{
+  for(const source of [companyPortalScript,fs.readFileSync('certus/operacao-schedules-v2.js','utf8')]){
+    const start=source.slice(source.indexOf('async function start(){'));
+    assert.match(start,/certus_master_return/);
+    const restore=start.indexOf("sessionStorage.setItem(userKey,JSON.stringify(user))");
+    const load=start.indexOf('const storedSession=await Promise.race');
+    assert.ok(restore>=0&&load>restore,'restore Master session before reading persistent storage');
+    assert.match(start,/const storedSession=await Promise\.race\(\[loadPersistentSession\(\),new Promise\(resolve=>setTimeout\(\(\)=>resolve\(null\),3000\)\)\]\)/);
+    assert.match(start,/persistent=storedSession&&\(!token\|\|!user\|\|!user\.support_session&&sessionIdHint\(token\)===storedSession\.session_id&&user\.company\?\.slug===storedSession\.company_slug\)\?storedSession:null/);
+    assert.match(start,/if\(!token\|\|!user\)\{if\(persistent\)\{try\{if\(await refreshSession\(\)\)/);
+  }
 });
 
 test('support session opens shell from its signed company profile without blocking on /api/me hydration',()=>{
