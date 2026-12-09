@@ -7,11 +7,17 @@ const page=fs.readFileSync('certus/terminal.html','utf8');
 const sw=fs.readFileSync('certus/service-worker.js','utf8');
 const css=fs.readFileSync('certus/terminal-audit.css','utf8');
 
+test('clocking flow performs facial matching without guided blink prompts',()=>{
+ const punch=ui.slice(ui.indexOf('async function punch('));
+ assert.match(punch,/camera\(\)/);
+ assert.doesNotMatch(punch,/camera\(undefined,true\)/);
+});
+
 test('shared terminal preloads pinned face assets and its branch context automatically while connected',()=>{
  assert.match(ui,/async function prepareTerminalOffline\(\)[\s\S]*?serviceWorker\.ready[\s\S]*?api\/terminal\/offline-context[\s\S]*?saveTerminalOfflineFaceCache/);
  assert.match(ui,/prepareTerminalOffline\(\)\.then\(ready/);
  assert.match(ui,/https:\/\/cdn\.jsdelivr\.net\/npm\/@vladmandic\/face-api@1\.7\.15\/model/);
- assert.match(page,/terminal\.js\?v=20261128-offline-time-pending-v1/);
+ assert.match(page,/terminal\.js\?v=20261208-no-guided-blink-v1/);
  assert.doesNotMatch(ui,/id="prepare-offline|Tentar enviar agora/);
 });
 
@@ -99,7 +105,7 @@ test('offline history presents saved marks with automatic sync status and no ret
 
 test('service worker caches terminal bundle and the same version-pinned face assets without caching API responses',()=>{
  assert.match(sw,/certus-static-v\d+-[^']+/);
- assert.match(sw,/terminal\.js\?v=20261128-offline-time-pending-v1/);
+ assert.match(sw,/terminal\.js\?v=20261208-no-guided-blink-v1/);
  assert.match(sw,/face-api@1\.7\.15/);
  assert.match(sw,/url\.pathname\.includes\('\/api\/'\)/);
 });

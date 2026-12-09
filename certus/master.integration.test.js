@@ -5,9 +5,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 const html = fs.readFileSync(process.env.CERTUS_MASTER_HTML || 'certus/master.html', 'utf8');
-const match = html.match(/<script>([\s\S]*?)<\/script>/);
-assert.ok(match, 'embedded Master script exists');
-const script = match[1];
+const runtimePath = process.env.CERTUS_MASTER_RUNTIME || 'certus/master-runtime.js';
+assert.match(html, /<script[^>]+src=["']\.\/master-runtime\.js(?:\?[^"']*)?["']/ , 'Master loads the external runtime');
+const script = html + '\n' + fs.readFileSync(runtimePath, 'utf8');
 
 test('all 18 navigation screens route to a data view', () => {
   const start = script.indexOf('const nav=[');
