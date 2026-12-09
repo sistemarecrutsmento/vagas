@@ -7,7 +7,9 @@ const http=require('node:http');
 const crypto=require('node:crypto');
 const {chromium}=require('playwright');
 
-const html=fs.readFileSync(process.env.CERTUS_MASTER_HTML||path.join(__dirname,'master.html'),'utf8');
+const masterPath=process.env.CERTUS_MASTER_HTML||path.join(__dirname,'master.html');
+const html=fs.readFileSync(masterPath,'utf8');
+const masterRuntime=fs.readFileSync(path.join(path.dirname(masterPath),'master-runtime.js'));
 const companyId='11111111-1111-4111-8111-111111111111';
 const contractId='22222222-2222-4222-8222-222222222222';
 const versionId='33333333-3333-4333-8333-333333333333';
@@ -17,6 +19,8 @@ const otpSessionId='66666666-6666-4666-8666-666666666666';
 test('Master signing console previews a synthetic invite and keeps real delivery blocked without matching legal and party checks',async()=>{
  let origin;
  const server=http.createServer((req,res)=>{
+  if(new URL(req.url,'http://localhost').pathname==='/certus/master-runtime.js'){res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});return res.end(masterRuntime)}
+
   if(req.url==='/certus/master.html'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(html.replace('<head>','<head><base href="'+origin+'/certus/">'))}
   const logo=req.url==='/certus/certus-logo-color.png'?'certus-logo-color.png':req.url==='/certus/certus-logo-white.png'?'certus-logo-white.png':null;
   if(logo){res.writeHead(200,{'content-type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,logo)))}
