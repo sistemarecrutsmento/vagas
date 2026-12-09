@@ -45,7 +45,7 @@ test('failed network during punch preserves a local mark instead of losing the u
   assert.doesNotMatch(ui, /if\(offlineQueued\).*?message\('Marcação registrada com sucesso\.'/);
 });
 
-test('sync is ordered and idempotent, and local data is deleted only after explicit pending-review response', () => {
+test('sync is ordered and idempotent, and local data is deleted only after explicit server acknowledgement', () => {
   const start = ui.indexOf('async function syncOfflineClocks');
   const end = ui.indexOf('\nfunction scheduleForPortal', start);
   assert.ok(start >= 0 && end > start, 'offline sync implementation exists');
@@ -53,8 +53,12 @@ test('sync is ordered and idempotent, and local data is deleted only after expli
   assert.match(sync, /sort\(\(a,b\)=>Date\.parse\(a\.client_captured_at\)-Date\.parse\(b\.client_captured_at\)\)/);
   assert.match(sync, /'Idempotency-Key':x\.id/);
   assert.match(sync, /alreadyRecorded=item\?\.validation_status==='validated'/);
-  assert.match(sync, /if\(!pendingReview&&!alreadyRecorded\)throw/);
-  assert.ok(sync.indexOf('response.requires_review!==true||response.official_time_confirmed!==false') < sync.indexOf('await deleteOfflineMark(x.id)'), 'delete only after server confirms pending review without claiming official time');
+  assert.match(sync, /if\(!pendingReview&&!alreadyRecorded&&!confirmedRepPReplay\)throw/);
+  const guard=sync.indexOf('if(!pendingReview&&!alreadyRecorded&&!confirmedRepPReplay)throw');
+  const deletion=sync.indexOf('await deleteOfflineMark(x.id)');
+  assert.ok(guard>=0&&deletion>guard,'delete only after explicit server acknowledgement');
+  assert.match(sync,/confirmedRepPReplay=response\.duplicate===true&&response\.official_time_confirmed===true&&item\?\.idempotency_key===x\.id&&item\?\.employee_id===x\.employee_id&&item\?\.branch_id===x\.branch_id&&item\?\.source==='personal_device'&&Number\.isSafeInteger\(Number\(item\.rep_p_nsr\)\)&&Number\(item\.rep_p_nsr\)>0&&Number\(response\.rep_p\?\.nsr\)===Number\(item\.rep_p_nsr\)/);
+  assert.match(sync,/pendingReview=response\.requires_review===true&&response\.official_time_confirmed===false&&item\?\.validation_status==='pending'/);
   assert.match(sync, /catch\(e\)\{error=String\(e\?\.message/);
   assert.match(sync, /Envio interrompido/);
 });

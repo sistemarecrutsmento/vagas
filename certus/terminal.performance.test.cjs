@@ -82,7 +82,8 @@ test('preparation progress remains hidden and hidden status cards cannot produce
 test('offline sync never resends face vectors or blocks the rest of the queue on a 4xx item',()=>{
  assert.match(script,/const\{face_descriptor,\.\.\.syncPayload\}=mark;if\(!syncPayload\.expected_employee_id&&syncPayload\.local_employee_id\)/);
  assert.match(script,/if\(e\?\.httpStatus>=400&&e\?\.httpStatus<500\)continue;break/);
- assert.match(script,/data\.received===true&&identityMatches&&\(pendingReceipt\|\|legacyTestReceipt\|\|alreadyReviewedDuplicate\)/);assert.match(script,/pendingReceipt=data\.requires_review===true&&data\.official_time_confirmed===false&&data\.item\?\.validation_status==='pending'/);assert.match(script,/data\.official_time_confirmed===false/);
+ assert.match(script,/data\.received===true&&identityMatches&&\(pendingReceipt\|\|legacyTestReceipt\|\|alreadyReviewedDuplicate\|\|confirmedRepPReplay\)/);assert.match(script,/pendingReceipt=data\.requires_review===true&&data\.official_time_confirmed===false&&data\.item\?\.validation_status==='pending'/);assert.match(script,/data\.official_time_confirmed===false/);
+ assert.match(script,/confirmedRepPReplay=data\.duplicate===true&&data\.official_time_confirmed===true&&Number\.isSafeInteger\(Number\(data\.item\?\.rep_p_nsr\)\)&&Number\(data\.item\.rep_p_nsr\)>0&&Number\(data\.rep_p\?\.nsr\)===Number\(data\.item\.rep_p_nsr\)/);
 });
 
 
