@@ -4,10 +4,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const html = fs.readFileSync(process.env.CERTUS_MASTER_HTML || 'certus/master.html', 'utf8');
-const match = html.match(/<script>([\s\S]*?)<\/script>/);
-assert.ok(match, 'embedded Master script exists');
-const script = match[1];
+const path = require('node:path');
+const masterPath = process.env.CERTUS_MASTER_HTML || 'certus/master.html';
+const markup = fs.readFileSync(masterPath, 'utf8');
+const scripts = [...markup.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+assert.equal(scripts.length, 1, 'Master must load exactly one script');
+assert.match(scripts[0][1], /^\s+src="\.\/master-runtime\.js(?:\?v=[\w-]+)?"\s*$/);
+assert.equal(scripts[0][2].trim(), '', 'Master CSP requires no inline application script');
+const script = fs.readFileSync(path.join(path.dirname(masterPath), 'master-runtime.js'), 'utf8');
+const html = markup + '\n' + script;
 
 test('all 18 navigation screens route to a data view', () => {
   const start = script.indexOf('const nav=[');
@@ -149,9 +154,17 @@ test('contract party profiles are tenant-specific, versioned and do not claim au
 });
 
 const companyPortalScript=fs.readFileSync('certus/operacao.js','utf8');
-test('Master support entry restores session before asynchronous persistence and skips employee refresh storage',()=>{
-  assert.match(companyPortalScript,/certus_master_return/);
-  assert.match(companyPortalScript,/persistent=token&&user\?null:await Promise\.race\(\[loadPersistentSession\(\),new Promise\(resolve=>setTimeout\(\(\)=>resolve\(null\),3000\)\)\]\)/);
+test('Master support restores its session first and never adopts a different persistent session',()=>{
+  for(const source of [companyPortalScript,fs.readFileSync('certus/operacao-schedules-v2.js','utf8')]){
+    const start=source.slice(source.indexOf('async function start(){'));
+    assert.match(start,/certus_master_return/);
+    const restore=start.indexOf("sessionStorage.setItem(userKey,JSON.stringify(user))");
+    const load=start.indexOf('const storedSession=await Promise.race');
+    assert.ok(restore>=0&&load>restore,'restore Master session before reading persistent storage');
+    assert.match(start,/const storedSession=await Promise\.race\(\[loadPersistentSession\(\),new Promise\(resolve=>setTimeout\(\(\)=>resolve\(null\),3000\)\)\]\)/);
+    assert.match(start,/persistent=storedSession&&\(!token\|\|!user\|\|!user\.support_session&&sessionIdHint\(token\)===storedSession\.session_id&&user\.company\?\.slug===storedSession\.company_slug\)\?storedSession:null/);
+    assert.match(start,/if\(!token\|\|!user\)\{if\(persistent\)\{try\{if\(await refreshSession\(\)\)/);
+  }
 });
 
 test('support session opens shell from its signed company profile without blocking on /api/me hydration',()=>{
@@ -187,7 +200,6 @@ test('management maintenance screen remains through 04 December 2026, bypasses s
 });
 
 test('Master UI exposes audited manual monthly subscription and PIX entry without creating a checkout',()=>{
- const html=fs.readFileSync('certus/master.html','utf8');
  assert.match(html,/Lançar assinatura e pagamento manual/);
  assert.match(html,/name="first_payment_date" type="date" value="2026-11-10"/);
  assert.match(html,/name="due_day" type="number" min="1" max="28" value="10"/);
@@ -294,7 +306,6 @@ test('bank-hours page exposes an all-company read-only historical reconciliation
 
 
 test('Portal Master waits for its TOTP code before accepting the global admin session',()=>{
- const html=fs.readFileSync('certus/master.html','utf8');
  const login=html.slice(html.indexOf('async function login(e)'),html.indexOf('function shell()'));
  assert.match(html,/id="master-totp-label" hidden/);
  assert.match(html,/name="totp_code"[^>]*autocomplete="one-time-code"/);

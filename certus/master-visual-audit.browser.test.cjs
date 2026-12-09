@@ -6,7 +6,9 @@ const path=require('node:path');
 const http=require('node:http');
 const {chromium}=require('playwright');
 
-const html=fs.readFileSync(process.env.CERTUS_MASTER_HTML||path.join(__dirname,'master.html'),'utf8');
+const masterPath=process.env.CERTUS_MASTER_HTML||path.join(__dirname,'master.html');
+const html=fs.readFileSync(masterPath,'utf8');
+const masterRuntime=fs.readFileSync(path.join(path.dirname(masterPath),'master-runtime.js'));
 const managementUi=fs.readFileSync(path.join(__dirname,'operacao.js'),'utf8');
 const managementMobileCss=fs.readFileSync(path.join(__dirname,'operacao-mobile.css'),'utf8');
 const companies=[{id:'11111111-1111-4111-8111-111111111111',name:'Empresa de exemplo com nome extenso',slug:'empresa-exemplo',status:'active',users:2,employees:4,branches:1,clock_events:12,pending_adjustments:0}];
@@ -30,6 +32,8 @@ test('management portal avoids word-by-word wrapping, uses readable status/date 
 test('Master pages render without viewport overflow and keep long table data readable on desktop and mobile',async()=>{
  let origin;
  const server=http.createServer((req,res)=>{
+  if(new URL(req.url,'http://localhost').pathname==='/certus/master-runtime.js'){res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});return res.end(masterRuntime)}
+
   const asset=req.url==='/certus/certus-logo-color.png'?'certus-logo-color.png':req.url==='/certus/certus-logo-white.png'?'certus-logo-white.png':null;
   if(req.url==='/certus/master.html'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(html.replace('<head>','<head><base href="'+origin+'/certus/">'))}
   if(asset){res.writeHead(200,{'content-type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,asset)))}

@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const html = fs.readFileSync('certus/master.html', 'utf8');
+const html = fs.readFileSync('certus/master-runtime.js', 'utf8');
 
 test('Master exposes only draft/version review controls and separate lifecycle labels', () => {
   assert.match(html, /master-contract-version-form/);
