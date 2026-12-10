@@ -1,0 +1,24 @@
+name: CERTUS Mercado Pago checkout browser gate
+on:
+  push:
+    branches: [sandbox/certus-mercadopago-checkout-20261210]
+    paths:
+      - 'certus/mercadopago-checkout*'
+      - 'certus/operacao-schedules-v2.js'
+      - 'certus/index.html'
+      - '.github/workflows/certus-mercadopago-sandbox.yml'
+permissions:
+  contents: read
+jobs:
+  checkout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1.55.0
+      - run: npx playwright install chromium
+      - run: node --check certus/mercadopago-checkout.js && node --check certus/operacao-schedules-v2.js
+      - run: node --test --test-reporter=spec certus/mercadopago-checkout.browser.test.cjs certus/subscription-management.browser.test.cjs
