@@ -431,5 +431,5 @@ test('TOTP details are fetched only when selected, safely rendered, and reset us
  assert.match(src,/reason\.length<8/);
  assert.match(src,/!\/\^\[0-9\]\{6\}\$\/\.test\(code\)/);
  assert.match(src,/await loadData\(12\)/);
- assert.match(src,/mfa_enabled\?'Ativo':'Não informado'/);
+ assert.match(src,/d\.totp_enabled\?'Ativo':'Não informado'/);
 });
