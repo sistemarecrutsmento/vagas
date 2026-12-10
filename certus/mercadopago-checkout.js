@@ -9,6 +9,7 @@ function safeTicket(raw){try{const u=new URL(raw);return u.protocol==='https:'&&
 function money(n){return Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
 async function open({api,invoice,onClose,onPaid}){
  if(activeDialog||opening)throw Error('Já existe um checkout aberto.');
+ if(invoice?.payment_review_required)throw Error('Pagamento em revisão financeira. Entre em contato com o suporte.');
  if(!invoice?.id||!Number.isFinite(Number(invoice.amount))||Number(invoice.amount)<1)throw Error('Fatura inválida.');
  opening=true;let config;try{config=await api('/api/subscription/mercadopago/config')}finally{opening=false}if(!config?.enabled||!config.public_key)throw Error('Pagamento indisponível.');
  const endpoint='/api/subscription/invoices/'+encodeURIComponent(invoice.id)+'/mercadopago/order';
@@ -22,15 +23,16 @@ async function open({api,invoice,onClose,onPaid}){
  async function finish(){if(closed)return;closed=true;generation++;try{await unmount()}finally{dlg.remove();activeDialog=null;onClose?.()}}
  dlg.addEventListener('close',finish);dlg.addEventListener('cancel',e=>{if(busy)e.preventDefault()});close.addEventListener('click',()=>{if(!busy)dlg.close()});
  function instructions(order){
-  area.replaceChildren();const p=el('p',{},order.confirmed?'Pagamento confirmado.':order.status==='processed'?'Pagamento aprovado pelo provedor; confirmando fatura.':'Acompanhe o status do pagamento.');area.append(p);
+  area.replaceChildren();if(order.review_required||order.status==='refunded'||order.status==='charged_back'||order.status_detail==='partially_refunded'){area.append(el('p',{},'Pagamento em revisão financeira. Entre em contato com o suporte.'));return}const p=el('p',{},order.confirmed?'Pagamento confirmado.':order.status==='processed'?'Pagamento aprovado pelo provedor; confirmando fatura.':'Acompanhe o status do pagamento.');area.append(p);
   if(order.qr_code_base64&&/^[A-Za-z0-9+/=]+$/.test(order.qr_code_base64)&&order.qr_code_base64.length<300000)area.append(el('img',{src:'data:image/png;base64,'+order.qr_code_base64,alt:'QR Code Pix',width:'200',height:'200'}));
   for(const [name,value] of [['Código Pix',order.qr_code],['Linha digitável',order.digitable_line]])if(typeof value==='string'&&value.length){const t=el('textarea',{readonly:'',rows:'3','aria-label':name});t.value=value;const b=el('button',{type:'button',class:'secondary'},'Copiar '+name);b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(value);setStatus('Código copiado.')}catch{t.focus();t.select();setStatus('Selecione e copie o código.')}});area.append(el('label',{},name),t,b)}
   const url=safeTicket(order.ticket_url);if(url)area.append(el('a',{href:url,target:'_blank',rel:'noopener noreferrer',class:'secondary'},'Abrir instruções do pagamento'));
  }
  async function reconcile(order){
+  if(order.review_required||order.status==='refunded'||order.status==='charged_back'||order.status_detail==='partially_refunded'){setStatus('Pagamento em revisão financeira. Não gere outra cobrança.');return}
   if(order.confirmed){setStatus('Pagamento confirmado.');onPaid?.();return}
   if(order.status==='processed'&&order.status_detail==='accredited'){
-   const r=await api(endpoint.replace(/\/order$/,'/reconcile'),{method:'POST',body:'{}'});if(r.confirmed){setStatus('Pagamento confirmado e fatura atualizada.');onPaid?.();return}
+   const r=await api(endpoint.replace(/\/order$/,'/reconcile'),{method:'POST',body:'{}'});if(r.confirmed){setStatus('Pagamento confirmado e fatura atualizada.');onPaid?.();return}if(r.review_required){instructions(r);setStatus('Pagamento em revisão financeira. Não gere outra cobrança.');return}
   }
   if(order.status==='reconciliation_required')setStatus('Uma tentativa anterior precisa ser conciliada. Não gere outra cobrança.');
   else if(['failed','canceled','expired'].includes(order.status))setStatus('Pagamento não concluído. Consulte o pagamento para verificar se uma nova tentativa está disponível.');

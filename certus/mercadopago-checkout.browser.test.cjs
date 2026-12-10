@@ -19,7 +19,7 @@ async function fixture(scenario,run){
    if(p.endsWith('/config'))return {enabled:true,public_key:'fixture'};
    if(p.endsWith('/reconcile'))return {confirmed:true};
    if(p.endsWith('/recover')){sent=false;return {status:'not_started',retry_available:true};}
-   if(opt?.method==='POST'){if(sent)throw Error('duplicate');sent=true;if(scenario==='retry')return {status:'failed',status_detail:'failed'};if(scenario==='card')return {status:'processed',status_detail:'accredited'};if(scenario==='boleto')return {status:'action_required',digitable_line:'fixture-line',ticket_url:'https://evil.invalid'};return {status:'action_required',qr_code:'fixture-pix'};}
+   if(opt?.method==='POST'){if(sent)throw Error('duplicate');sent=true;if(scenario==='review')return {status:'charged_back',review_required:true,qr_code:'must-not-display'};if(scenario==='retry')return {status:'failed',status_detail:'failed'};if(scenario==='card')return {status:'processed',status_detail:'accredited'};if(scenario==='boleto')return {status:'action_required',digitable_line:'fixture-line',ticket_url:'https://evil.invalid'};return {status:'action_required',qr_code:'fixture-pix'};}
    if(scenario==='retry')return {status:'failed',status_detail:'failed'};
    return {status:'processed',status_detail:'accredited'};
   };
@@ -57,3 +57,5 @@ test('declined order allows a new manual attempt only after verified recovery',a
  assert.equal(await page.getByRole('button',{name:'Pix',exact:true}).isEnabled(),true);
  assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.method==='POST'&&c.p.endsWith('/order')).length),1);
 }));
+
+test('financial review hides payment instructions and prevents a second submission',async()=>fixture('review',async page=>{await page.getByLabel('E-mail').fill('test@example.invalid');await page.getByRole('button',{name:'Gerar Pix'}).click();await page.getByText('Pagamento em revisão financeira. Não gere outra cobrança.').waitFor();assert.equal(await page.getByLabel('Código Pix',{exact:true}).count(),0);assert.equal(await page.getByRole('button',{name:'Pix',exact:true}).isDisabled(),true)}));
