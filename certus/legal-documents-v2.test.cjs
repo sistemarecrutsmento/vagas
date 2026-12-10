@@ -15,5 +15,5 @@ test('Master requires final field confirmation, exact review and separate public
  const ui=load('master-runtime.js').CertusFinalLegalMaster;
  const sources=[{id:1,document_key:'equipment_bailment',title:'Comodato',revision_label:'0.3'}];
  const html=ui.render(sources,[{id,title:'Fixture',revision_label:'1.0',state:'draft',sha256:'a'.repeat(64),events:[]},{id,title:'Fixture',revision_label:'2.0',state:'approved',sha256:'b'.repeat(64),events:[]}]);
- for(const term of ['confirm_fields_resolved','confirm_no_internal_pages','confirm_reviewed','confirm_publish','effective_from','data-final-pdf'])assert.ok(html.includes(term),term);
+ for(const term of ['confirm_fields_resolved','confirm_no_internal_pages','confirm_reviewed','confirm_publish','effective_from','data-final-pdf','document_text','legal-load-template','legal-required-fields'])assert.ok(html.includes(term),term);
 });
