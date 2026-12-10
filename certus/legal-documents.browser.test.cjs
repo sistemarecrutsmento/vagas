@@ -27,11 +27,17 @@ test('legal documents remain available through authorized routes and the Multigy
   }
   assert.equal(visible({role:'employee',company:{id:tenant}}),false);
   assert.equal(visible({role:'unknown',company:{id:tenant}}),false);
-  assert.equal(visible({role:'company_admin',company:{id:tenant},scope:'master_company',is_superadmin:true}),false);
+  assert.equal(visible({role:'company_admin',company:{id:tenant},scope:'master_company',is_superadmin:true}),true);
+  for(const flag of ['support_session','company_portal_master']){
+    assert.equal(visible({role:'company_admin',company:{id:tenant},[flag]:true}),true);
+    assert.equal(visible({role:'company_admin',company:{id:'11111111-1111-4111-8111-111111111111'},[flag]:true}),false);
+    assert.equal(visible({role:'employee',company:{id:tenant},[flag]:true}),false);
+  }
+  assert.equal(visible({role:'company_admin',company:{id:tenant},scope:'master',is_superadmin:true}),false);
   assert.match(indexHtml,/legal-documents-v2\.js/);
   assert.match(portalShell,/\.\.\.\(showMultigymLegalDocumentsMenu\(user\)\?\['documents'\]:\[\]\)/);
-  assert.match(indexHtml,/multigym-legal-documents=20261210-v1/);
-  assert.match(serviceWorker,/multigym-legal-documents=20261210-v1/);
+  assert.match(indexHtml,/multigym-legal-documents=20261210-v2/);
+  assert.match(serviceWorker,/multigym-legal-documents=20261210-v2/);
   assert.match(portalShell, /if\(v==='documents'\)return await renderLegalDocuments\(\)/);
   assert.match(portalShell, /fetchAvailable\(\{apiBase:API,token,companyId:user\?\.company\?\.id\|\|user\?\.company_id,role:user\?\.role\}\)/);
   assert.match(indexHtml, /legal-documents\.js\?v=approved-legal-docs-20261130-v1/);
