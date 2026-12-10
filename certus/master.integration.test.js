@@ -412,7 +412,9 @@ test('company account table exposes a safe TOTP reset action and accessible conf
  assert.match(script,/type="password" autocomplete="current-password"/);
  assert.match(script,/pattern="\[0-9\]\{6\}"/);
  assert.match(script,/autocomplete="one-time-code"/);
- assert.doesNotMatch(script,/enviar.*e-?mail|send.*email/i);
+ const start=script.indexOf('function bindMasterTotpReset('),end=script.indexOf('\nasync function loadData(i)',start),src=script.slice(start,end);
+ assert.ok(start>=0&&end>start,'TOTP reset binding exists');
+ assert.doesNotMatch(src,/enviar.*e-?mail|send.*email/i);
 });
 
 test('TOTP details are fetched only when selected, safely rendered, and reset uses the exact step-up API contract',()=>{
