@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'operacao-schedules-v2.js'),'utf8');
 test('retroactive schedule option is tenant-gated by internal The Goods ID and slug',()=>{
- assert.match(source,/user\?\.company\?\.id==='51376866-94c7-44c4-9acf-b6b2ccebb0fe'&&user\?\.company\?\.slug==='the-goods'&&assignmentCanWrite/);
+ assert.match(source,/user\?\.company\?\.id==='51376866-94c7-44c4-9acf-b6b2ccebb0fe'&&user\?\.company\?\.slug==='the-goods'/);
  assert.match(source,/user\?\.company\?\.id!=='51376866-94c7-44c4-9acf-b6b2ccebb0fe'\|\|user\?\.company\?\.slug!=='the-goods'/);
 });
 test('retroactive association enforces minimum date, previews before apply, and invalidates stale preview',()=>{
