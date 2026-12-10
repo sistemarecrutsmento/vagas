@@ -16,7 +16,7 @@ on:
       - 'certus/legal-documents.js'
       - 'certus/legal-documents.browser.test.cjs'
       - 'certus/legal-documents-v2.js'
-      - 'certus/legal-documents-master-v2.js'
+      - 'certus/master-runtime.js'
       - 'certus/legal-documents-v2.test.cjs'
       - 'certus/management-situation.test.cjs'
       - 'certus/management-menu-order.test.cjs'
