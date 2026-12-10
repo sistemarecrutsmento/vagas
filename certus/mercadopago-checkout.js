@@ -33,7 +33,7 @@ async function open({api,invoice,onClose,onPaid}){
    const r=await api(endpoint.replace(/\/order$/,'/reconcile'),{method:'POST',body:'{}'});if(r.confirmed){setStatus('Pagamento confirmado e fatura atualizada.');onPaid?.();return}
   }
   if(order.status==='reconciliation_required')setStatus('Uma tentativa anterior precisa ser conciliada. Não gere outra cobrança.');
-  else if(['failed','cancelled','expired'].includes(order.status))setStatus('Pagamento não concluído. Consulte o suporte antes de gerar outra tentativa.');
+  else if(['failed','canceled','expired'].includes(order.status))setStatus('Pagamento não concluído. Consulte o pagamento para verificar se uma nova tentativa está disponível.');
   else setStatus('Aguardando confirmação do pagamento.');
  }
  async function submit(input){
@@ -59,7 +59,7 @@ async function open({api,invoice,onClose,onPaid}){
   f.append(el('button',{type:'submit',class:'primary'},method==='pix'?'Gerar Pix':'Gerar boleto'));area.append(f);f.addEventListener('submit',async e=>{e.preventDefault();const input={method,email:email.value};if(method==='boleto'){const d=f.elements.document.value;Object.assign(input,{first_name:f.elements.first_name.value,last_name:f.elements.last_name.value,identification:{type:d.length===11?'CPF':'CNPJ',number:d},address:Object.fromEntries(['street_name','street_number','zip_code','neighborhood','state','city'].map(k=>[k,k==='state'?f.elements[k].value.toUpperCase():f.elements[k].value]))})}try{await submit(input)}catch{}});
  }
  for(const [method,label] of [['pix','Pix'],['card','Cartão'],['boleto','Boleto']]){const b=el('button',{type:'button',class:'secondary','data-method':method,'aria-pressed':'false'},label);b.addEventListener('click',()=>select(method));methods.append(b)}
- refresh.addEventListener('click',async()=>{if(busy)return;disable(true);try{const order=await api(endpoint);if(order.status==='not_started'&&!invoice.mercadopago_attempt_status){started=false;disable(false);await select('pix');refresh.hidden=true;setStatus('Nenhuma tentativa ativa.')}else{started=true;await unmount();instructions(order);await reconcile(order)}}catch{setStatus('Não foi possível consultar o pagamento. Tente consultar novamente.')}finally{disable(false)}});
+ refresh.addEventListener('click',async()=>{if(busy)return;disable(true);try{let order=await api(endpoint);if(['reconciliation_required','failed','canceled','expired'].includes(order.status))order=await api(endpoint.replace(/\/order$/,'/recover'),{method:'POST',body:'{}'});if(order.status==='not_started'){started=false;disable(false);await select('pix');refresh.hidden=true;setStatus(order.retry_available?'Tentativa anterior encerrada sem pagamento. Você pode escolher uma nova forma de pagamento.':'Nenhuma tentativa ativa.')}else{started=true;await unmount();instructions(order);await reconcile(order)}}catch{setStatus('Não foi possível consultar o pagamento. Tente consultar novamente.')}finally{disable(false)}});
  dlg.showModal();if(started){refresh.hidden=false;refresh.click()}else await select('pix');
 }
 global.CertusMercadoPagoCheckout={open};
