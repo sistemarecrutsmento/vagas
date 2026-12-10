@@ -156,3 +156,28 @@ test('pilot document center groups final documents, protects signed artifacts an
   assert.ok(result.calls.every(c=>c.cache==='no-store'));assert.match(result.calls[1].url,/legal-document-center\/publication\/11111111-1111-4111-8111-111111111111\/pdf$/);
  }finally{await browser.close()}
 });
+
+test('Master legal center collects required source fields, uploads a final PDF and records explicit approval/publication',async()=>{
+ const browser=await chromium.launch({headless:true}),page=await browser.newPage();
+ try{
+  await page.route('https://master-legal-fixture.test/**',route=>route.fulfill({status:200,contentType:'text/html',body:'<main id="fixture"></main>'}));
+  await page.goto('https://master-legal-fixture.test/');
+  const master=fs.readFileSync(path.join(__dirname,'master-runtime.js'),'utf8'),from=master.indexOf('const LEGAL_PILOT_COMPANY='),to=master.indexOf('function legalDocumentLibraryView(items)',from);
+  assert.ok(from>=0&&to>from);
+  await page.addScriptTag({content:`const $=s=>document.querySelector(s);const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');const API='https://api.test';let token='fixture';window.calls=[];window.errors=[];window.confirm=()=>true;window.alert=e=>window.errors.push(e);async function apiWrite(path,method,body){window.calls.push({path,method,body})}`+master.slice(from,to)+`
+   const sources=[{id:17,document_key:'terms_of_service',title:'Termos sintéticos',revision_label:'0.3',required_dynamic_fields:['effective date']}];
+   const items=[{id:'11111111-1111-4111-8111-111111111111',title:'Documento revisado',revision:'2',latest_action:'approved',sha256:'a'.repeat(64),page_count:1,events:[]}];
+   $('#fixture').innerHTML=legalCenterMasterView(sources,items,'');bindLegalCenterMaster(sources,async()=>{});
+  `});
+  const form=page.locator('#legal-center-create');
+  await form.locator('[name=source_id]').selectOption('17');await form.locator('[name=field_0]').fill('2026-12-10');await form.locator('[name=revision]').fill('1');
+  await form.locator('[name=pdf]').setInputFiles({name:'fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF synthetic upload fixture')});
+  await form.locator('[name=confirm_final]').check();await form.locator('[name=confirm_no_internal]').check();await form.getByRole('button',{name:'Cadastrar versão para revisão'}).click();
+  await page.waitForFunction(()=>window.calls.length===1);
+  const event=page.locator('.legal-center-event');await event.locator('[name=action]').selectOption('published');await event.locator('[name=effective_from]').fill('2026-12-11T09:30');await event.locator('[name=note]').fill('Synthetic publication only');await event.locator('[name=confirm]').check();await event.getByRole('button',{name:'Registrar decisão'}).click();
+  await page.waitForFunction(()=>window.calls.length===2);
+  const result=await page.evaluate(()=>({calls:window.calls,errors:window.errors}));assert.deepEqual(result.errors,[]);
+  assert.equal(result.calls[0].body.source_id,17);assert.equal(result.calls[0].body.field_values['effective date'],'2026-12-10');assert.equal(result.calls[0].body.confirm_final_pdf,true);assert.equal(result.calls[0].body.confirm_no_internal_pages,true);assert.equal(Buffer.from(result.calls[0].body.pdf_base64,'base64').toString(),'%PDF synthetic upload fixture');
+  assert.match(result.calls[1].path,/legal-document-center\/11111111-1111-4111-8111-111111111111\/events$/);assert.equal(result.calls[1].body.action,'published');assert.equal(result.calls[1].body.effective_from,'2026-12-11T09:30:00-03:00');assert.equal(result.calls[1].body.sha256,'a'.repeat(64));
+ }finally{await browser.close()}
+});
