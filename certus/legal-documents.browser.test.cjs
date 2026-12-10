@@ -27,6 +27,8 @@ test('legal documents remain available through authorized routes and the Multigy
   }
   assert.equal(visible({role:'employee',company:{id:tenant}}),false);
   assert.equal(visible({role:'unknown',company:{id:tenant}}),false);
+  assert.equal(visible({role:'company_admin',company:{id:tenant},scope:'master_company',is_superadmin:true}),false);
+  assert.match(indexHtml,/legal-documents-v2\.js/);
   assert.match(portalShell,/\.\.\.\(showMultigymLegalDocumentsMenu\(user\)\?\['documents'\]:\[\]\)/);
   assert.match(indexHtml,/multigym-legal-documents=20261210-v1/);
   assert.match(serviceWorker,/multigym-legal-documents=20261210-v1/);
