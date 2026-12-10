@@ -420,11 +420,11 @@ test('company account table exposes a safe TOTP reset action and accessible conf
 test('TOTP details are fetched only when selected, safely rendered, and reset uses the exact step-up API contract',()=>{
  const start=script.indexOf('function bindMasterTotpReset('),end=script.indexOf('\nasync function loadData(i)',start),src=script.slice(start,end);
  assert.ok(start>=0&&end>start,'reset binding exists');
- assert.match(src,/apiGet\('\/api\/master\/companies\/'.*\/accounts\/'.*\/totp/);
- for(const field of ['linked_companies','company_memberships','mfa_state','totp_enabled_at','grace_days_remaining','grace_ends_at'])assert.ok(src.includes(field),field);
+ assert.ok(src.includes('/management-mfa-impact'));
+ for(const field of ['affected_companies','linkedIds','totp_enabled','grace_days_remaining'])assert.ok(src.includes(field),field);
  assert.match(src,/details\.innerHTML=`[\s\S]*?\$\{esc\(d\.email/);
- assert.match(src,/apiWrite\('\/api\/master\/companies\/'.*\/totp\/reset','POST',body\)/);
- for(const field of ['current_password:password','current_code:code','reason','acknowledge_global_reset:true','request_id:requestId'])assert.ok(src.includes(field),field);
+ assert.ok(src.includes('/restart-mfa-grace'));assert.ok(src.includes("'Idempotency-Key':requestId"));
+ for(const field of ['current_password:password','current_code:code','note:reason','confirm_global_effect:true','expected_linked_company_ids:linkedIds'])assert.ok(src.includes(field),field);
  assert.match(src,/crypto\.randomUUID\(\)/);
  assert.match(src,/busy\)return/);
  assert.match(src,/submit\.disabled=true/);
