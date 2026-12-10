@@ -387,3 +387,18 @@ test('data-subject request lifecycle is Master-only, minimal and explicitly non-
   assert.match(script,/pattern=\"\(CASE\|REQ\)-\[A-Za-z0-9_\-\]\{1,112\}\"/);
   assert.match(script,/Nenhuma conclusão legal é presumida/);
 });
+
+
+test('Master company registration allows 15-day trial without initial schedules or employees',()=>{
+ assert.match(script,/Jornadas iniciais 12×36 \(opcional\)/);
+ assert.match(script,/Equipe inicial \(opcional\)/);
+ assert.doesNotMatch(script,/if\(!employees\.length\)\{result\.textContent='Cadastre ao menos um colaborador inicial\.'/);
+ assert.match(script,/\.filter\(x=>x\.cycle_anchor_date\)/);
+ assert.match(script,/partialEmployees/);
+ assert.match(script,/initial_schedules:breaks,initial_employees:employees\.map/);
+ assert.match(script,/Teste de 15 dias sem plano pago nem cobrança/);
+ assert.match(script,/master-initial-employees'\)\.innerHTML=''/);
+ assert.doesNotMatch(script,/name="anchor_date_\$\{g\}" type="date" required/);
+ assert.doesNotMatch(script,/name="full_name" maxlength="160" required/);
+ assert.doesNotMatch(script,/name="cpf" inputmode="numeric" maxlength="14" required/);
+});
