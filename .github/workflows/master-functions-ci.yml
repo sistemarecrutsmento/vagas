@@ -15,6 +15,9 @@ on:
       - 'certus/operacao-schedules-v2.js'
       - 'certus/legal-documents.js'
       - 'certus/legal-documents.browser.test.cjs'
+      - 'certus/legal-documents-v2.js'
+      - 'certus/master-runtime.js'
+      - 'certus/legal-documents-v2.test.cjs'
       - 'certus/management-situation.test.cjs'
       - 'certus/management-menu-order.test.cjs'
       - 'certus/reports-monthly-pdf.test.cjs'
@@ -70,6 +73,7 @@ jobs:
             certus/reports-monthly-pdf.test.cjs \
             certus/management-visual-polish.browser.test.cjs \
             certus/legal-documents.browser.test.cjs \
+            certus/legal-documents-v2.test.cjs \
             certus/management-situation.test.cjs; do
             echo "CORE2_MASTER_TEST_START $test_file"
             timeout --signal=TERM --kill-after=15s 8m node --test --test-concurrency=1 --test-reporter=spec "$test_file"
