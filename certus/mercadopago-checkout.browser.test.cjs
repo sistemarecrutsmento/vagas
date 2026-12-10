@@ -18,7 +18,9 @@ async function fixture(scenario,run){
   const api=async(p,opt)=>{window.calls.push({p,method:opt?.method||'GET',body:opt?.body?JSON.parse(opt.body):null});
    if(p.endsWith('/config'))return {enabled:true,public_key:'fixture'};
    if(p.endsWith('/reconcile'))return {confirmed:true};
-   if(opt?.method==='POST'){if(sent)throw Error('duplicate');sent=true;if(scenario==='card')return {status:'processed',status_detail:'accredited'};if(scenario==='boleto')return {status:'action_required',digitable_line:'fixture-line',ticket_url:'https://evil.invalid'};return {status:'action_required',qr_code:'fixture-pix'};}
+   if(p.endsWith('/recover')){sent=false;return {status:'not_started',retry_available:true};}
+   if(opt?.method==='POST'){if(sent)throw Error('duplicate');sent=true;if(scenario==='retry')return {status:'failed',status_detail:'failed'};if(scenario==='card')return {status:'processed',status_detail:'accredited'};if(scenario==='boleto')return {status:'action_required',digitable_line:'fixture-line',ticket_url:'https://evil.invalid'};return {status:'action_required',qr_code:'fixture-pix'};}
+   if(scenario==='retry')return {status:'failed',status_detail:'failed'};
    return {status:'processed',status_detail:'accredited'};
   };
   await window.CertusMercadoPagoCheckout.open({api,invoice:inv,onPaid:()=>window.paid++});
@@ -45,4 +47,13 @@ test('boleto collects payer fields, renders digit line and refuses foreign link'
  await page.getByRole('button',{name:'Gerar boleto'}).click();await page.getByLabel('Linha digitável',{exact:true}).waitFor();
  assert.equal(await page.getByRole('link',{name:'Abrir instruções do pagamento'}).count(),0);
  const body=await page.evaluate(()=>window.calls.find(c=>c.method==='POST'&&c.p.endsWith('/order')).body);assert.equal(body.identification.type,'CPF');assert.equal(body.address.state,'SE');
+}));
+
+test('declined order allows a new manual attempt only after verified recovery',async()=>fixture('retry',async page=>{
+ await page.getByLabel('E-mail').fill('test@example.invalid');await page.getByRole('button',{name:'Gerar Pix'}).click();
+ await page.getByRole('button',{name:'Consultar pagamento'}).click();
+ await page.waitForFunction(()=>window.calls.some(c=>c.p.endsWith('/recover')));
+ await page.getByLabel('E-mail').waitFor();
+ assert.equal(await page.getByRole('button',{name:'Pix',exact:true}).isEnabled(),true);
+ assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.method==='POST'&&c.p.endsWith('/order')).length),1);
 }));
