@@ -6,6 +6,9 @@ on:
       - 'certus/mercadopago-checkout*'
       - 'certus/operacao-schedules-v2.js'
       - 'certus/index.html'
+      - 'certus/service-worker.js'
+      - 'certus/master-runtime.js'
+      - 'certus/master.html'
       - '.github/workflows/certus-mercadopago-sandbox.yml'
 permissions:
   contents: read
@@ -20,5 +23,5 @@ jobs:
           node-version: 22
       - run: npm install --no-save playwright@1.55.0
       - run: npx playwright install chromium
-      - run: node --check certus/mercadopago-checkout.js && node --check certus/operacao-schedules-v2.js
+      - run: node --check certus/mercadopago-checkout.js && node --check certus/operacao-schedules-v2.js && node --check certus/master-runtime.js && node --check certus/service-worker.js
       - run: node --test --test-reporter=spec certus/mercadopago-checkout.browser.test.cjs certus/subscription-management.browser.test.cjs
