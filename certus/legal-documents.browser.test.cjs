@@ -27,6 +27,7 @@ test('legal documents remain available through authorized routes and the Multigy
   }
   assert.equal(visible({role:'employee',company:{id:tenant}}),false);
   assert.equal(visible({role:'unknown',company:{id:tenant}}),false);
+  assert.equal(visible({role:'company_admin',company:{id:tenant},support_session:true}),false);
   assert.match(portalShell,/\.\.\.\(showMultigymLegalDocumentsMenu\(user\)\?\['documents'\]:\[\]\)/);
   assert.match(indexHtml,/multigym-legal-documents=20261210-v1/);
   assert.match(serviceWorker,/multigym-legal-documents=20261210-v1/);
@@ -124,4 +125,59 @@ test('authenticated legal-document portal filters by role and downloads only thr
     await browser.close();
   }
   assert.equal(calls.length,2);
+});
+
+test('pilot document center groups final documents, protects signed artifacts and rejects tampered downloads', async()=>{
+ const browser=await chromium.launch({headless:true}),page=await browser.newPage();
+ const companyId='219932e2-9809-410e-9845-48c61133b433';
+ try{
+  await page.route('https://legal-center.test/**',route=>route.fulfill({status:200,contentType:'text/html',body:'<main id="content"></main>'}));
+  await page.goto('https://legal-center.test/');await page.addScriptTag({content:script});
+  const result=await page.evaluate(async({companyId})=>{
+   const text='%PDF synthetic final',sha=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+   const rows=[
+    {id:'11111111-1111-4111-8111-111111111111',kind:'publication',status:'effective',document_key:'terms_of_service',title:'Termos <img src=x>',revision:'2',effective_from:'2026-12-01',sha256:sha,page_count:1},
+    {id:'22222222-2222-4222-8222-222222222222',kind:'publication',status:'archived',document_key:'terms_of_service',title:'Versão retirada',revision:'1',effective_from:'2026-11-01',sha256:sha},
+    {id:'33333333-3333-4333-8333-333333333333',kind:'signed',status:'signed',document_key:'contract_main',title:'Contrato assinado',revision:'3',signed_at:'2026-12-01',sha256:sha},
+    {id:'44444444-4444-4444-8444-444444444444',kind:'publication',status:'draft',document_key:'terms_of_service',title:'Minuta privada',revision:'4',sha256:sha}
+   ];
+   const calls=[],errors=[];
+   const fetchImpl=async(url,opts)=>{calls.push({url,cache:opts.cache});return url.endsWith('/pdf')?{ok:true,headers:{get:k=>k==='content-type'?'application/pdf':sha},blob:async()=>new Blob(['tampered'],{type:'application/pdf'})}:{ok:true,json:async()=>({items:rows})}};
+   const options={apiBase:'https://api.test',token:'synthetic',companyId,role:'hr',fetchImpl};
+   const center=await window.CertusLegalDocuments.fetchCenter(options),root=document.querySelector('#content');root.innerHTML=window.CertusLegalDocuments.renderCenter(center);
+   window.CertusLegalDocuments.bindCenter({...options,root,onError:e=>errors.push(e)});
+   const html=root.innerHTML,btn=root.querySelector('[data-center-document]');btn.click();
+   await new Promise((resolve,reject)=>{let n=0;const timer=setInterval(()=>{if(errors.length){clearInterval(timer);resolve()}else if(++n>100){clearInterval(timer);reject(Error('No integrity error'))}},10)});
+   const admin=await window.CertusLegalDocuments.fetchCenter({...options,role:'company_admin'});
+   return {html,count:root.querySelectorAll('[data-center-document]').length,errors,calls,admin:admin.items.map(x=>x.status)};
+  },{companyId});
+  assert.match(result.html,/Termos e políticas/);assert.match(result.html,/Histórico de versões/);assert.match(result.html,/&lt;img/);assert.doesNotMatch(result.html,/<img src=x|Contrato assinado|Minuta privada/);assert.equal(result.count,1);
+  assert.deepEqual(result.admin,['effective','archived','signed']);assert.match(result.errors[0],/Integridade/);
+  assert.ok(result.calls.every(c=>c.cache==='no-store'));assert.match(result.calls[1].url,/legal-document-center\/publication\/11111111-1111-4111-8111-111111111111\/pdf$/);
+ }finally{await browser.close()}
+});
+
+test('Master legal center collects required source fields, uploads a final PDF and records explicit approval/publication',async()=>{
+ const browser=await chromium.launch({headless:true}),page=await browser.newPage();
+ try{
+  await page.route('https://master-legal-fixture.test/**',route=>route.fulfill({status:200,contentType:'text/html',body:'<main id="fixture"></main>'}));
+  await page.goto('https://master-legal-fixture.test/');
+  const master=fs.readFileSync(path.join(__dirname,'master-runtime.js'),'utf8'),from=master.indexOf('const LEGAL_PILOT_COMPANY='),to=master.indexOf('function legalDocumentLibraryView(items)',from);
+  assert.ok(from>=0&&to>from);
+  await page.addScriptTag({content:`const $=s=>document.querySelector(s);const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');const API='https://api.test';let token='fixture';window.calls=[];window.errors=[];window.confirm=()=>true;window.alert=e=>window.errors.push(e);async function apiWrite(path,method,body){window.calls.push({path,method,body})}`+master.slice(from,to)+`
+   const sources=[{id:17,document_key:'terms_of_service',title:'Termos sintéticos',revision_label:'0.3',required_dynamic_fields:['effective date']}];
+   const items=[{id:'11111111-1111-4111-8111-111111111111',title:'Documento revisado',revision:'2',latest_action:'approved',sha256:'a'.repeat(64),page_count:1,events:[]}];
+   $('#fixture').innerHTML=legalCenterMasterView(sources,items,'');bindLegalCenterMaster(sources,async()=>{});
+  `});
+  const form=page.locator('#legal-center-create');
+  await form.locator('[name=source_id]').selectOption('17');await form.locator('[name=field_0]').fill('2026-12-10');await form.locator('[name=revision]').fill('1');
+  await form.locator('[name=pdf]').setInputFiles({name:'fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF synthetic upload fixture')});
+  await form.locator('[name=confirm_final]').check();await form.locator('[name=confirm_no_internal]').check();await form.getByRole('button',{name:'Cadastrar versão para revisão'}).click();
+  await page.waitForFunction(()=>window.calls.length===1);
+  const event=page.locator('.legal-center-event');await event.locator('[name=action]').selectOption('published');await event.locator('[name=effective_from]').fill('2026-12-11T09:30');await event.locator('[name=note]').fill('Synthetic publication only');await event.locator('[name=confirm]').check();await event.getByRole('button',{name:'Registrar decisão'}).click();
+  await page.waitForFunction(()=>window.calls.length===2);
+  const result=await page.evaluate(()=>({calls:window.calls,errors:window.errors}));assert.deepEqual(result.errors,[]);
+  assert.equal(result.calls[0].body.source_id,17);assert.equal(result.calls[0].body.field_values['effective date'],'2026-12-10');assert.equal(result.calls[0].body.confirm_final_pdf,true);assert.equal(result.calls[0].body.confirm_no_internal_pages,true);assert.equal(Buffer.from(result.calls[0].body.pdf_base64,'base64').toString(),'%PDF synthetic upload fixture');
+  assert.match(result.calls[1].path,/legal-document-center\/11111111-1111-4111-8111-111111111111\/events$/);assert.equal(result.calls[1].body.action,'published');assert.equal(result.calls[1].body.effective_from,'2026-12-11T09:30:00-03:00');assert.equal(result.calls[1].body.sha256,'a'.repeat(64));
+ }finally{await browser.close()}
 });
