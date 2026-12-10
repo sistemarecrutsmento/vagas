@@ -87,5 +87,40 @@
     });
   }
 
-  window.CertusLegalDocuments = Object.freeze({ fetchAvailable, render, bind });
+  const CENTER_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const STATUS = {effective:'Vigente',superseded:'Substituído',archived:'Arquivado',signed:'Assinado'};
+  const GROUPS = [
+    ['Contratos e propostas',['contract_main','commercial_proposal','data_processing_annex','support_sla']],
+    ['Comodato',['equipment_bailment']],
+    ['Termos e políticas',['privacy_policy','terms_of_service','cancellation_refund','cookies_local_storage']],
+  ];
+  function centerPath(companyId){if(!CENTER_UUID.test(companyId||''))throw Error('Empresa não identificada.');return '/api/companies/'+encodeURIComponent(companyId)+'/legal-document-center';}
+  async function fetchCenter({apiBase,token,companyId,role,fetchImpl=fetch}){
+    if(!token||!['company_admin','manager','hr','supervisor'].includes(role))throw Error('Perfil sem acesso à central jurídica.');
+    const r=await fetchImpl(apiBase+centerPath(companyId),{headers:{Authorization:'Bearer '+token,Accept:'application/json'},cache:'no-store'});
+    const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.error||'Central jurídica indisponível.');
+    if(!Array.isArray(data.items))throw Error('A central não retornou uma lista válida.');
+    const items=data.items.filter(x=>x&&CENTER_UUID.test(x.id)&&['publication','signed'].includes(x.kind)&&Object.hasOwn(STATUS,x.status)&&GROUPS.some(g=>g[1].includes(x.document_key))&&typeof x.title==='string'&&typeof x.revision==='string'&&/^[a-f0-9]{64}$/.test(String(x.sha256).trim())&&(x.kind!=='signed'||role==='company_admin'));
+    return {items};
+  }
+  function renderCenter({items}){
+    const fmt=v=>Number.isFinite(Date.parse(v))?new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeZone:'America/Sao_Paulo'}).format(new Date(v)):'—';
+    const row=x=>`<article class="card legal-document-card"><div><h3>${html(x.title)}</h3><p class="muted">Versão ${html(x.revision)} · ${STATUS[x.status]} · ${x.kind==='signed'?'Assinado em '+fmt(x.signed_at):'Vigência desde '+fmt(x.effective_from)}${x.page_count?' · '+Number(x.page_count)+' páginas':''}</p></div>${x.status==='archived'?'<span class="muted">Retirado de circulação</span>':`<button type="button" class="secondary" data-center-document="${html(x.id)}" data-kind="${html(x.kind)}" data-sha="${html(String(x.sha256).trim())}">Baixar PDF</button>`}</article>`;
+    const active=items.filter(x=>x.status==='effective'),history=items.filter(x=>['archived','superseded'].includes(x.status)),signed=items.filter(x=>x.status==='signed');
+    return `<section class="legal-documents-page"><p class="eyebrow">CERTUS · DOCUMENTOS</p><h2>Documentos da organização</h2><p class="muted">Documentos finais publicados, contratos assinados e histórico. Minutas não são exibidas.</p>${GROUPS.map(([title,keys])=>{const docs=active.filter(x=>keys.includes(x.document_key));return docs.length?`<h3>${title}</h3><div class="legal-documents-list">${docs.map(row).join('')}</div>`:''}).join('')}${!active.length&&!signed.length?'<article class="card legal-documents-empty"><h3>Nenhum documento vigente disponível</h3><p>Os documentos aparecem após revisão e publicação pelo CERTUS.</p></article>':''}${signed.length?`<h3>Contratos assinados</h3><p class="muted">Assinatura concluída não implica vigência contratual.</p><div class="legal-documents-list">${signed.map(row).join('')}</div>`:''}${history.length?`<details><summary>Histórico de versões (${history.length})</summary><div class="legal-documents-list">${history.map(row).join('')}</div></details>`:''}</section>`;
+  }
+  function bindCenter({root,apiBase,token,companyId,onError=()=>{},fetchImpl=fetch,cryptoImpl=crypto,documentImpl=document}){
+    root?.querySelectorAll('[data-center-document]').forEach(button=>button.addEventListener('click',async()=>{
+      button.disabled=true;try{
+        const {centerDocument:id,kind,sha}=button.dataset;
+        if(!CENTER_UUID.test(id)||!['publication','signed'].includes(kind)||!/^[a-f0-9]{64}$/.test(sha))throw Error('Documento inválido.');
+        const r=await fetchImpl(apiBase+centerPath(companyId)+'/'+kind+'/'+encodeURIComponent(id)+'/pdf',{headers:{Authorization:'Bearer '+token,Accept:'application/pdf'},cache:'no-store'});
+        if(!r.ok||!(r.headers.get('content-type')||'').toLowerCase().includes('application/pdf'))throw Error('PDF indisponível.');
+        const blob=await r.blob(),actual=[...new Uint8Array(await cryptoImpl.subtle.digest('SHA-256',await blob.arrayBuffer()))].map(x=>x.toString(16).padStart(2,'0')).join('');
+        if(actual!==sha||r.headers.get('X-Document-SHA256')!==sha)throw Error('Integridade do PDF divergente.');
+        const url=URL.createObjectURL(blob),a=documentImpl.createElement('a');a.href=url;a.download='certus-'+id+'.pdf';documentImpl.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+      }catch(e){onError(e.message||'Download indisponível.')}finally{button.disabled=false}
+    }));
+  }
+  window.CertusLegalDocuments = Object.freeze({ fetchAvailable, render, bind, fetchCenter, renderCenter, bindCenter });
 })();
