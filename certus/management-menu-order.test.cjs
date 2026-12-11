@@ -220,7 +220,7 @@ test('MaxClean: telas enxutas preservam cálculo real e só oferecem fechamento 
   assert.match(portalSource,/closurePanel=\(closureDueToday\|\|closureHistoricalMonth\)\?/);
   assert.match(portalSource,/closureDialog=\(closureDueToday\|\|closureHistoricalMonth\)\?/);
   assert.doesNotMatch(portalSource,/Dados de formalização da atribuição|schedule-assignment-details/);
-  assert.match(portalSource,/user\?\.company\?\.id==='51376866-94c7-44c4-9acf-b6b2ccebb0fe'&&user\?\.company\?\.slug==='the-goods'&&assignmentCanWrite\?`<section class=\"card schedule-legacy-regularization\"/);assert.match(portalSource,/legacy-schedule-regularization\/preview/);assert.match(portalSource,/legacy-schedule-regularization\/apply/);
+  assert.match(portalSource,/user\?\.company\?\.id==='51376866-94c7-44c4-9acf-b6b2ccebb0fe'&&user\?\.company\?\.slug==='the-goods'&&assignmentCanWrite\?`<section class=\"card schedule-legacy-regularization\"/);assert.match(portalSource,/schedule-assignments\/legacy-regularization\/preview/);assert.match(portalSource,/schedule-assignments\/legacy-regularization\/apply/);
   assert.match(portalSource,/schedule-history-details/);
   const assignmentStart=portalSource.indexOf("$('#schedule-assignment-form')?.addEventListener('submit'");
   const assignmentEnd=portalSource.indexOf("$('#schedule-pending-list')?.addEventListener",assignmentStart);
