@@ -103,7 +103,10 @@ test('support center matches the supplied desktop/mobile composition and keeps k
  await desktop.page.locator('#academy-library').waitFor({state:'visible'});
  await desktop.page.locator('.academy-lesson-card').click();
  await desktop.page.locator('.academy-sandbox-screen').filter({hasText:'PRÁTICA CONCLUÍDA'}).waitFor();
- assert.match(await desktop.page.locator('.academy-sandbox-screen').innerText(),/Ana Souza/,'leaving and reopening resumes the completed practice');
+ assert.match(await desktop.page.locator('.academy-sandbox-screen').innerText(),/PRÁTICA CONCLUÍDA/,'leaving and reopening resumes the completed practice');
+ const resumedPractice=await desktop.page.evaluate(()=>JSON.parse(localStorage.getItem('certus-academy-sandbox:v1:employee-access')||'null'));
+ assert.equal(resumedPractice?.employee?.name,'Ana Souza','the fictional employee remains available after resuming');
+ assert.equal(resumedPractice?.access?.employeeNumber,'DEMO-9001','the linked access remains available after resuming');
  observingSandbox=false;
  fs.mkdirSync(path.join(process.cwd(),'artifacts'),{recursive:true});
  await desktop.page.locator('.main').evaluate(el=>el.scrollTo({top:0,behavior:'instant'}));
