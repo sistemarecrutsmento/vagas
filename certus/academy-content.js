@@ -3169,7 +3169,7 @@ window.CERTUS_ACADEMY_DATA = [
       "Revise antes de aplicar"
     ],
     "image": "./assets/academy/regularizacao-historica-demo.png",
-    "imageAlt": "Área de Jornadas; usar captura real da regularização histórica com dados fictícios",
+    "imageAlt": "Captura da tela real de Jornadas com identificação substituída e dados fictícios",
     "imageCaption": "Tela real de Jornadas com dados fictícios e sem registros selecionados. Os números indicam a sequência do guia; não são botões.",
     "before": [
       "Este fluxo não é uma associação comum e está disponível somente quando a empresa e o perfil têm autorização. Use apenas a justificativa e as datas confirmadas pela empresa."
@@ -3196,7 +3196,7 @@ window.CERTUS_ACADEMY_DATA = [
           ],
           [
             "Confira preservação e confirme",
-            "A caixa de confirmação informa que marcações originais e períodos fechados ficam intactos. A aplicação só pode prosseguir se a prévia permitir e a pessoa autorizada confirmar."
+            "A caixa de confirmação informa que marcações originais e competências/ciclos fechados permanecem intactos. A aplicação só pode prosseguir se a prévia permitir e a pessoa autorizada confirmar."
           ],
           [
             "Verifique o histórico",
