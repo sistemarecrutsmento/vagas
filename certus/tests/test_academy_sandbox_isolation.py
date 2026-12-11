@@ -1,10 +1,9 @@
 """Static fail-closed regression guards for the isolated Academy practice."""
 from pathlib import Path
-import re
 
-ROOT = Path(__file__).resolve().parents[1]
-JS = (ROOT / "operacao.js").read_text()
-DATA = (ROOT / "content.js").read_text()
+ROOT = Path(__file__).resolve().parents[2] / "certus"
+JS = (ROOT / "operacao-schedules-v2.js").read_text()
+DATA = (ROOT / "academy-content.js").read_text()
 
 def test_lesson_is_in_requested_track():
     assert '"category": "Integração de novas empresas"' in DATA
@@ -27,7 +26,7 @@ def test_sandbox_handlers_never_use_network_or_real_api():
 
 def test_no_password_mail_or_terminal_activation_in_practice():
     block = JS.split("function academySandboxView()", 1)[1].split("function bindAcademySandbox(host)", 1)[0]
-    assert "type=\"password\"" not in block
+    assert 'type="password"' not in block
     assert "temporary password" not in block.lower()
     assert "sendmail" not in block.lower()
     assert "terminal" not in block.lower()
