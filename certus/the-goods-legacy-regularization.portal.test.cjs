@@ -10,7 +10,7 @@ test('retroactive schedule option is tenant-gated by internal The Goods ID and s
 });
 test('retroactive association enforces minimum date, previews before apply, and invalidates stale preview',()=>{
  assert.match(source,/min=\"2026-12-01\"/);assert.match(source,/from<'2026-12-01'/);
- assert.match(source,/legacy-schedule-regularization\/preview/);assert.match(source,/legacy-schedule-regularization\/apply/);
+ assert.match(source,/schedule-assignments\/legacy-regularization\/preview/);assert.match(source,/schedule-assignments\/legacy-regularization\/apply/);
  assert.match(source,/legacyPreviewFingerprint!==legacyCurrentFingerprint\(\)/);
  assert.match(source,/legacyInvalidatePreview/);
 });
