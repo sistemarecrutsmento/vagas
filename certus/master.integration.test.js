@@ -111,8 +111,8 @@ test('Master operational screens do not claim all modules are read-only',()=>{
  assert.doesNotMatch(script,/Somente leitura\. Nenhuma alteração, cobrança, marcação, mensagem ou comunicação foi executada/);
  assert.doesNotMatch(script,/Operações de escrita permanecem desabilitadas/);
  assert.match(script,/Ações disponíveis neste módulo seguem as permissões da API/);
- assert.match(script,/data-master-infinitepay/);
- assert.match(script,/INFINITEPAY_API_KEY|InfinitePay/i);
+ assert.match(script,/data-master-mercadopago-prepare/);
+ assert.match(script,/Mercado Pago/);assert.doesNotMatch(script,/data-master-infinitepay/);assert.match(script,/data-manual-settlement/);
  assert.match(script,/master-company-status-save/);
 });
 
