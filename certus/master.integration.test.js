@@ -402,3 +402,34 @@ test('Master company registration allows 15-day trial without initial schedules 
  assert.doesNotMatch(script,/name="full_name" maxlength="160" required/);
  assert.doesNotMatch(script,/name="cpf" inputmode="numeric" maxlength="14" required/);
 });
+
+test('company account table exposes a safe TOTP reset action and accessible confirmation dialog',()=>{
+ assert.match(script,/function masterCompanyAccountsTable\(items\)/);
+ assert.match(script,/data-master-totp-reset=/);
+ assert.match(script,/Redefinir autenticador/);
+ assert.match(script,/id="master-totp-reset-dialog"/);
+ for(const text of ['Todas as empresas vinculadas (MFA global)','invalida o autenticador antigo e todos os códigos de recuperação','encerra as sessões da pessoa em todas as empresas vinculadas','7 dias','último dia','acknowledge_global_reset','current_password','current_code']) assert.ok(script.includes(text),text);
+ assert.match(script,/type="password" autocomplete="current-password"/);
+ assert.match(script,/pattern="\[0-9\]\{6\}"/);
+ assert.match(script,/autocomplete="one-time-code"/);
+ const start=script.indexOf('function bindMasterTotpReset('),end=script.indexOf('\nasync function loadData(i)',start),src=script.slice(start,end);
+ assert.ok(start>=0&&end>start,'TOTP reset binding exists');
+ assert.doesNotMatch(src,/enviar.*e-?mail|send.*email/i);
+});
+
+test('TOTP details are fetched only when selected, safely rendered, and reset uses the exact step-up API contract',()=>{
+ const start=script.indexOf('function bindMasterTotpReset('),end=script.indexOf('\nasync function loadData(i)',start),src=script.slice(start,end);
+ assert.ok(start>=0&&end>start,'reset binding exists');
+ assert.ok(src.includes('/management-mfa-impact'));
+ for(const field of ['affected_companies','linkedIds','totp_enabled','grace_days_remaining'])assert.ok(src.includes(field),field);
+ assert.match(src,/details\.innerHTML=`[\s\S]*?\$\{esc\(d\.email/);
+ assert.ok(src.includes('/restart-mfa-grace'));assert.ok(src.includes("'Idempotency-Key':requestId"));
+ for(const field of ['current_password:password','current_code:code','note:reason','confirm_global_effect:true','expected_linked_company_ids:linkedIds'])assert.ok(src.includes(field),field);
+ assert.match(src,/crypto\.randomUUID\(\)/);
+ assert.match(src,/busy\)return/);
+ assert.match(src,/submit\.disabled=true/);
+ assert.match(src,/reason\.length<8/);
+ assert.match(src,/!\/\^\[0-9\]\{6\}\$\/\.test\(code\)/);
+ assert.match(src,/await loadData\(12\)/);
+ assert.match(src,/d\.totp_enabled\?'Ativo':'Não informado'/);
+});
