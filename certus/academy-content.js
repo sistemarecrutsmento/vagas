@@ -9,7 +9,8 @@ window.CERTUS_ACADEMY_DATA = [
     "minutes": 6,
     "flow": ["Funcionários", "Cadastrar funcionário", "Acessos e senhas", "Criar acesso"],
     "keywords": ["sandbox", "prática", "funcionário", "aplicativo", "acesso"],
-    "before": ["Esta prática usa somente dados fictícios guardados neste navegador. Nenhuma chamada à API, conta real, senha ou envio de e-mail é usado."],
+    "before": ["Esta prática usa somente dados fictícios guardados neste navegador. Não cria contas reais, senhas nem envia e-mails."],
+    "imageCaption": "Demonstração com dados fictícios; as telas são esquemáticas.",
     "sections": [],
     "checks": ["Funcionário de demonstração salvo neste navegador", "Acesso fictício vinculado ao funcionário de demonstração", "Nenhuma gravação na empresa real"],
     "note": "Exercício demonstrativo isolado: não crie dados reais aqui. Para operar sua empresa, saia da prática e abra a área real conscientemente."
