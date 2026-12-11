@@ -134,9 +134,11 @@ test('Master signing console previews a synthetic invite and keeps real delivery
   await send.click();
   assert.equal(calls.filter(c=>c.method==='POST'&&c.path.endsWith(`/signing-sessions/${sessionId}/send`)).length,0,'dismissing the final confirmation dialog prevents the send request');
   page.once('dialog',dialog=>{assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/Confirma o envio real/);dialog.accept()});
-  const sendRequest=page.waitForRequest(req=>req.method()==='POST'&&req.url().includes(`/signing-sessions/${sessionId}/send`));
+  const sendResponse=page.waitForResponse(res=>res.request().method()==='POST'&&res.url().includes(`/signing-sessions/${sessionId}/send`));
   await send.click();
-  const submittedRequest=await sendRequest;
+  const interceptedResponse=await sendResponse;
+  assert.equal(interceptedResponse.status(),200,'synthetic endpoint completed before its recorded calls are inspected');
+  const submittedRequest=interceptedResponse.request();
   assert.equal(submittedRequest.postDataJSON().confirm_send,true);
   const sendCalls=calls.filter(c=>c.method==='POST'&&c.path.endsWith(`/signing-sessions/${sessionId}/send`));
   assert.equal(sendCalls.length,1,'only the explicitly checked and confirmed synthetic request reaches the intercepted endpoint');
