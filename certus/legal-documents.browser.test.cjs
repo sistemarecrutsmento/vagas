@@ -10,11 +10,28 @@ const portalShell = fs.readFileSync(path.join(__dirname, 'operacao-schedules-v2.
 const indexHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const serviceWorker = fs.readFileSync(path.join(__dirname, 'service-worker.js'), 'utf8');
 
-test('legal documents remain available through authorized routes but not in either sidebar', () => {
+test('legal documents remain available through authorized routes and the Multigym management sidebar only', () => {
   assert.match(portalShell, /views=\{documents:'Documentos legais'/);
   assert.match(portalShell, /\['worker','timesheet'\]\.includes\(k\)/);assert.match(portalShell,/id="notification-center-shortcut"/);
   assert.match(portalShell, /'reports','password','settings'/);
   assert.doesNotMatch(portalShell, /'reports','documents','password','settings'/);
+  const helper = portalShell.match(/function showMultigymLegalDocumentsMenu\(account\)\{[^\n]+\}/)?.[0];
+  assert.ok(helper);
+  const visible = require('node:vm').runInNewContext(helper + ';showMultigymLegalDocumentsMenu');
+  const tenant = '219932e2-9809-410e-9845-48c61133b433';
+  for (const role of ['company_admin','manager','hr','supervisor']) {
+    assert.equal(visible({role,company:{id:tenant}}),true);
+    assert.equal(visible({role,company_id:tenant}),true);
+    assert.equal(visible({role,company:{id:'11111111-1111-4111-8111-111111111111',name:'Multigym'}}),false);
+    assert.equal(visible({role}),false);
+  }
+  assert.equal(visible({role:'employee',company:{id:tenant}}),false);
+  assert.equal(visible({role:'unknown',company:{id:tenant}}),false);
+  assert.equal(visible({role:'company_admin',company:{id:tenant},scope:'master_company',is_superadmin:true}),false);
+  assert.match(indexHtml,/legal-documents-v2\.js/);
+  assert.match(portalShell,/\.\.\.\(showMultigymLegalDocumentsMenu\(user\)\?\['documents'\]:\[\]\)/);
+  assert.match(indexHtml,/multigym-legal-documents=20261210-v1/);
+  assert.match(serviceWorker,/multigym-legal-documents=20261210-v1/);
   assert.match(portalShell, /if\(v==='documents'\)return await renderLegalDocuments\(\)/);
   assert.match(portalShell, /fetchAvailable\(\{apiBase:API,token,companyId:user\?\.company\?\.id\|\|user\?\.company_id,role:user\?\.role\}\)/);
   assert.match(indexHtml, /legal-documents\.js\?v=approved-legal-docs-20261130-v1/);

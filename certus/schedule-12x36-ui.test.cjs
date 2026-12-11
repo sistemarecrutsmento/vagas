@@ -86,8 +86,8 @@ test('schedule UI calls authenticated cycle preview for all configured positions
 });
 
 test('published portal and PWA shell use the cache-busted full-cycle schedule module', () => {
-  assert.match(indexHtml, /operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);
+  assert.match(indexHtml, /operacao-schedules-v2\.js\?v=the-goods-legacy-regularization-20261210-v1/);
   assert.match(serviceWorker, /certus-static-v\d+-[^']+/);
-  assert.match(serviceWorker, /operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);
+  assert.match(serviceWorker, /operacao-schedules-v2\.js\?v=the-goods-legacy-regularization-20261210-v1/);
   assert.match(serviceWorker, /certus-static-v\d+-.+/);
 });

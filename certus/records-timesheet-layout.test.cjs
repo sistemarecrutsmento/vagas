@@ -119,7 +119,7 @@ test('PWA refreshes the management script for the corrected MaxClean report',()=
  assert.match(activeUi,/timesheetDocument\(data\)/);
  assert.match(activeUi,/Déficit de jornada/);
  assert.match(sw,/operacao\.js\?v=custom-bank-cycle-policy-20261203-v1/);
- assert.match(html,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1&maxclean-summary=20261130-v1/);assert.match(sw,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1&maxclean-summary=20261130-v1/);assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);
+ assert.match(html,/operacao-schedules-v2\.js\?v=the-goods-legacy-regularization-20261210-v1(?:&academy-help-categories=20261210-v1)?&maxclean-summary=20261130-v1/);assert.match(sw,/operacao-schedules-v2\.js\?v=the-goods-legacy-regularization-20261210-v1(?:&academy-help-categories=20261210-v1)?&maxclean-summary=20261130-v1/);assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);
 });
 
 test('monthly extra-50 summary keeps gross extras separate from deficits',()=>{

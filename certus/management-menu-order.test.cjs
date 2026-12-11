@@ -27,9 +27,9 @@ test('desktop e mobile usam a mesma navegação lateral renderizada', () => {
 });
 
 test('PWA atualiza o cache para a versão nova do menu', () => {
-  assert.match(index, /operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);
+  assert.match(index, /operacao-schedules-v2\.js\?v=the-goods-legacy-regularization-20261210-v1/);
   assert.match(serviceWorker, /VERSION='certus-static-v\d+-[^']+'/);
-  assert.match(serviceWorker, /\.\/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1/);
+  assert.match(serviceWorker, /\.\/operacao-schedules-v2\.js\?v=the-goods-legacy-regularization-20261210-v1/);
 });
 
 test('navigation caches only safe reference lists briefly in memory and ignores stale renders',()=>{
@@ -220,7 +220,7 @@ test('MaxClean: telas enxutas preservam cálculo real e só oferecem fechamento 
   assert.match(portalSource,/closurePanel=\(closureDueToday\|\|closureHistoricalMonth\)\?/);
   assert.match(portalSource,/closureDialog=\(closureDueToday\|\|closureHistoricalMonth\)\?/);
   assert.doesNotMatch(portalSource,/Dados de formalização da atribuição|schedule-assignment-details/);
-  assert.doesNotMatch(portalSource,/Regularização auditável de vigência histórica|legacy-schedule-regularization-form|legacy-schedule-preview|legacy-schedule-apply/);
+  assert.match(portalSource,/user\?\.company\?\.id==='51376866-94c7-44c4-9acf-b6b2ccebb0fe'&&user\?\.company\?\.slug==='the-goods'&&assignmentCanWrite\?`<section class=\"card schedule-legacy-regularization\"/);assert.match(portalSource,/schedule-assignments\/legacy-regularization\/preview/);assert.match(portalSource,/schedule-assignments\/legacy-regularization\/apply/);
   assert.match(portalSource,/schedule-history-details/);
   const assignmentStart=portalSource.indexOf("$('#schedule-assignment-form')?.addEventListener('submit'");
   const assignmentEnd=portalSource.indexOf("$('#schedule-pending-list')?.addEventListener",assignmentStart);
@@ -240,6 +240,6 @@ test('MaxClean: telas enxutas preservam cálculo real e só oferecem fechamento 
   assert.ok(settingsStart>=0&&settingsEnd>settingsStart);
   assert.doesNotMatch(settings,/renderLaborCatalogSettings\(\)/);
   assert.match(index,/schedule-assignment-cleanup=20261206-v1&bank-settlement-ui=20261206-v1/);
-  assert.match(serviceWorker,/VERSION='certus-static-v174-remove-movement-advisory-20261209-v1'/);assert.match(index,/homologation-ui=20261207-v1/);
-  assert.match(serviceWorker,/operacao-schedules-v2\.js\?v=optional-bank-evidence-20261203-v1[^']*schedule-assignment-cleanup=20261206-v1&bank-settlement-ui=20261206-v1/);
+  assert.match(serviceWorker,/VERSION='certus-static-v178-customer-help-20261210-v1'/);assert.match(index,/homologation-ui=20261207-v1/);
+  assert.match(serviceWorker,/operacao-schedules-v2\.js\?v=the-goods-legacy-regularization-20261210-v1[^']*schedule-assignment-cleanup=20261206-v1&bank-settlement-ui=20261206-v1/);
 });
