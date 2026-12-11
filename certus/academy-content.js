@@ -1,6 +1,21 @@
 /* Certus Academy V3 — customer-first clarity, safe troubleshooting and glossary. */
 window.CERTUS_ACADEMY_DATA = [
   {
+    "id": "pratica-cadastro-funcionario-acesso-sandbox",
+    "category": "Integração de novas empresas",
+    "title": "Cadastrar funcionário e liberar acesso ao aplicativo",
+    "summary": "Pratique o cadastro e a vinculação de acesso em um ambiente demonstrativo isolado, sem gravar dados da sua empresa.",
+    "audience": ["Administrador titular", "RH"],
+    "minutes": 6,
+    "flow": ["Funcionários", "Cadastrar funcionário", "Acessos e senhas", "Criar acesso"],
+    "keywords": ["sandbox", "prática", "funcionário", "aplicativo", "acesso"],
+    "before": ["Esta prática usa somente dados fictícios guardados neste navegador. Nenhuma chamada à API, conta real, senha ou envio de e-mail é usado."],
+    "sections": [],
+    "checks": ["Funcionário de demonstração salvo neste navegador", "Acesso fictício vinculado ao funcionário de demonstração", "Nenhuma gravação na empresa real"],
+    "note": "Exercício demonstrativo isolado: não crie dados reais aqui. Para operar sua empresa, saia da prática e abra a área real conscientemente."
+  },
+
+  {
     "id": "primeiro-acesso",
     "category": "Primeiros passos",
     "title": "Entrar e conhecer o Portal de Gestão",
