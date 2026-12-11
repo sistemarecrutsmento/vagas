@@ -139,7 +139,7 @@ window.CERTUS_ACADEMY_DATA = [
           ],
           [
             "Registros, ajustes e inconsistências",
-            "Registros de ponto abre a seleção de colaborador e seu espelho. Ajustes reúne pedidos enviados para análise. Inconsistências diárias aponta dias com quantidade ímpar de marcações validadas para conferência."
+            "Registros, ajustes e conferências — Registros de ponto mostra o espelho da pessoa. Ajustes reúne pedidos enviados para análise. Inconsistências diárias separa situações para conferência; leia o título e a explicação da tela para saber o que cada lista inclui."
           ],
           [
             "Banco de horas e relatórios",
@@ -147,7 +147,7 @@ window.CERTUS_ACADEMY_DATA = [
           ],
           [
             "Terminais e dispositivos, Configurações e Ajuda",
-            "Terminais e dispositivos gerencia aparelhos autorizados conforme as permissões. Configurações reúne dados da empresa e opções de segurança. Ajuda reúne chamados e a Base de Conhecimento; daí você pode abrir a Certus Academy."
+            "Terminais e dispositivos, Segurança, Configurações e Ajuda — Terminais e dispositivos cuida dos aparelhos autorizados. Segurança cuida da sua conta. Configurações guarda os dados gerais da empresa. Ajuda reúne chamados, a Base de Conhecimento e a Certus Academy."
           ]
         ]
       }
@@ -159,7 +159,7 @@ window.CERTUS_ACADEMY_DATA = [
       },
       {
         "question": "Por que não aparece Configurações ou Terminais?",
-        "answer": "Essas telas têm regras próprias de perfil. O administrador titular pode confirmar o acesso adequado sem compartilhar credenciais."
+        "answer": "A disponibilidade depende do seu perfil e das permissões da empresa. Peça ao administrador titular para conferir o acesso necessário; não use a conta de outra pessoa."
       },
       {
         "question": "Posso usar um módulo para corrigir outro?",
@@ -472,7 +472,7 @@ window.CERTUS_ACADEMY_DATA = [
     "id": "filiais-departamentos",
     "category": "Organização",
     "title": "Cadastrar filiais e departamentos",
-    "summary": "Organize as unidades e os departamentos, confira a localização e entenda por que o Plus Code e o raio importam.",
+    "summary": "Cadastre a unidade e confira endereço e local no mapa antes de liberar o uso.",
     "audience": [
       "Administrador titular",
       "RH"
@@ -499,15 +499,15 @@ window.CERTUS_ACADEMY_DATA = [
           ],
           [
             "Preencha a unidade real",
-            "Selecione Nova filial. Informe o nome, endereço e o Plus Code da localização. Um código Plus curto exige um Plus Code completo próximo como referência para o portal converter a localização."
+            "Selecione Nova filial e informe os dados reais da unidade. Confira o endereço e o ponto indicado no mapa. Se a localização não estiver correta, peça ajuda antes de salvar."
           ],
           [
             "Confira a geolocalização",
-            "Defina o raio de marcação permitido dentro dos limites exibidos no formulário (10 a 2000 metros). Revise o ponto no mapa/resultado apresentado; não aumente o raio apenas para ignorar um erro de localização."
+            "Confira o local indicado no mapa e o raio permitido na tela. Não aumente o raio só para fazer desaparecer um aviso; confirme a localização correta com a empresa."
           ],
           [
             "Informe dados legais somente com fonte oficial",
-            "CNPJ do estabelecimento e local de prestação de serviços devem ser dados verdadeiros. O fluxo REP-A possui inicialização separada; o formulário informa que ela não pode ser revertida."
+            "Informe dados da unidade somente quando estiverem confirmados pela empresa. Se aparecer uma etapa adicional de configuração, não a inicie sem autorização do responsável."
           ],
           [
             "Cadastre o departamento",
@@ -536,12 +536,11 @@ window.CERTUS_ACADEMY_DATA = [
     ],
     "keywords": [
       "filial",
+      "unidade",
       "departamento",
-      "plus code",
-      "geofence",
-      "localização",
-      "raio de marcação",
-      "rep-a"
+      "endereço",
+      "mapa",
+      "localização"
     ],
     "related": [
       "cadastro-funcionario",
@@ -552,7 +551,7 @@ window.CERTUS_ACADEMY_DATA = [
       "CNPJ e endereço vêm de fonte oficial da empresa.",
       "A inicialização REP-A é separada e irreversível; confira antes de iniciar."
     ],
-    "note": "Os nomes dos botões e os recursos disponíveis podem variar conforme o perfil, as permissões da empresa e a versão do portal. Siga sempre os dados e confirmações apresentados na sua tela.",
+    "note": "Use dados confirmados pela empresa. Se o mapa não localizar o endereço, peça ajuda ao responsável antes de salvar.",
     "ifDifferent": [
       {
         "symptom": "Um Plus Code curto não é aceito",
@@ -666,7 +665,7 @@ window.CERTUS_ACADEMY_DATA = [
     "id": "jornadas",
     "category": "Jornadas e escalas",
     "title": "Configurar uma jornada por dia da semana",
-    "summary": "Preencha início, término e intervalo de cada dia, confira descanso e carga líquida antes de atribuir a escala.",
+    "summary": "Cadastre os horários de cada dia e confira a jornada antes de associá-la a uma pessoa.",
     "audience": [
       "Administrador titular",
       "RH"
@@ -738,13 +737,11 @@ window.CERTUS_ACADEMY_DATA = [
     ],
     "keywords": [
       "jornada",
-      "escala",
+      "horários",
       "intervalo",
-      "carga semanal",
+      "dias de trabalho",
       "descanso",
-      "DSR",
-      "turno",
-      "banco de horas"
+      "escala"
     ],
     "related": [
       "escala-12x36",
@@ -755,7 +752,7 @@ window.CERTUS_ACADEMY_DATA = [
       "Carga semanal é líquida: duração diária menos intervalo.",
       "Descanso e horários podem ser diferentes em cada dia."
     ],
-    "note": "A prévia do portal ajuda a detectar inconsistências de preenchimento; a adequação ao contrato, à CLT e a instrumento coletivo deve ser confirmada pelo RH responsável.",
+    "note": "A prévia ajuda a conferir o preenchimento; a empresa deve confirmar os horários e regras aplicáveis.",
     "ifDifferent": [
       {
         "symptom": "Carga semanal ficou maior ou menor do que o esperado",
@@ -773,7 +770,7 @@ window.CERTUS_ACADEMY_DATA = [
     "id": "escala-12x36",
     "category": "Jornadas e escalas",
     "title": "Cadastrar uma escala 12×36 sem perder a referência",
-    "summary": "Use o modelo específico, escolha a data e hora de início do ciclo e confira o padrão de alternância antes de atribuir.",
+    "summary": "Cadastre uma escala 12×36 e confira o primeiro dia de trabalho e descanso antes de salvar.",
     "audience": [
       "Administrador titular",
       "RH"
@@ -838,8 +835,8 @@ window.CERTUS_ACADEMY_DATA = [
     "keywords": [
       "12x36",
       "12×36",
-      "data âncora",
-      "ciclo",
+      "início do ciclo",
+      "plantão",
       "descanso",
       "escala"
     ],
@@ -852,7 +849,7 @@ window.CERTUS_ACADEMY_DATA = [
       "Confira a data âncora antes de salvar.",
       "Compare a prévia com a escala aprovada antes de vincular pessoas."
     ],
-    "note": "Os nomes dos botões e os recursos disponíveis podem variar conforme o perfil, as permissões da empresa e a versão do portal. Siga sempre os dados e confirmações apresentados na sua tela.",
+    "note": "Confirme com a empresa a data e o horário de início do ciclo. A tela cadastra as informações; não valida documentos.",
     "ifDifferent": [
       {
         "symptom": "O ciclo parece começar no dia errado",
@@ -869,23 +866,23 @@ window.CERTUS_ACADEMY_DATA = [
   {
     "id": "atribuir-jornada",
     "category": "Jornadas e escalas",
-    "title": "Vincular a jornada correta a um funcionário",
-    "summary": "Revise a ficha, a filial e o grupo antes de associar o turno cadastrado.",
+    "title": "Associar uma escala ao colaborador",
+    "summary": "Em Jornadas, escolha a pessoa, a escala e o período em que ela deve valer; confira o histórico depois de salvar.",
     "audience": [
       "Administrador titular",
       "RH"
     ],
     "minutes": 5,
     "flow": [
-      "Confira a jornada cadastrada",
-      "Abra Funcionários",
-      "Valide o espelho"
+      "Abra Jornadas",
+      "Escolha colaborador e escala",
+      "Informe a vigência e confira"
     ],
-    "image": "./assets/academy/tour-funcionarios.png",
-    "imageAlt": "Lista de funcionários",
-    "imageCaption": "Captura demonstrativa com dados fictícios: nomes, jornadas, horários, valores e registros não representam uma empresa real. Os dados da sua conta podem ser diferentes.",
+    "image": "./assets/academy/tour-jornadas.png",
+    "imageAlt": "Demonstração da área Jornadas; adicionar captura atual da associação antes da publicação",
+    "imageCaption": "Exemplo demonstrativo. Substituir esta imagem por captura atual da seção “Associar escala a um colaborador”, com nomes e dados fictícios.",
     "before": [
-      "A jornada já precisa existir e ter sido conferida. Selecione a pessoa e a filial corretas antes de alterar o vínculo."
+      "A escala precisa estar cadastrada e ativa. Confira com a gestão qual escala, pessoa, filial e data de início foram confirmadas."
     ],
     "sections": [
       {
@@ -912,41 +909,51 @@ window.CERTUS_ACADEMY_DATA = [
     ],
     "faqs": [
       {
-        "question": "A jornada não aparece no campo.",
-        "answer": "Confirme que a jornada está cadastrada e ativa, que a lista foi recarregada e que seu perfil tem permissão. Não crie uma jornada duplicada como tentativa."
+        "question": "Onde faço a associação?",
+        "answer": "No Portal de Gestão, abra Jornadas e localize “Associar escala a um colaborador”."
       },
       {
-        "question": "A mudança corrigiu o passado?",
-        "answer": "Não assuma que alterar o vínculo reescreve dados históricos. Consulte o período e as regras de apuração; use o fluxo de ajuste quando houver uma solicitação legítima."
+        "question": "Qual data devo informar?",
+        "answer": "Use a data de início confirmada pela empresa. A vigência registrada determina em quais datas aquela escala se aplica."
+      },
+      {
+        "question": "Isso muda marcações já feitas?",
+        "answer": "Não. A associação não reescreve marcações originais. Para correções históricas, use somente o fluxo histórico se ele estiver disponível e autorizado."
+      },
+      {
+        "question": "Como confirmo que salvou?",
+        "answer": "Selecione “Consultar histórico de escalas”, escolha a pessoa e confira a escala, o período e o status apresentados."
       }
     ],
     "keywords": [
-      "atribuir jornada",
+      "associar escala",
       "vincular jornada",
       "funcionário",
-      "escala",
-      "horário previsto"
+      "período",
+      "vigência",
+      "histórico"
     ],
     "related": [
       "jornadas",
       "escala-12x36",
-      "cadastro-funcionario"
+      "espelho-e-simbolos"
     ],
     "checks": [
-      "Confira o dia de descanso e a unidade antes de salvar.",
-      "Verifique o resultado no espelho sem editar marcações originais."
+      "Confira a pessoa e a filial.",
+      "Revise escala e datas de vigência.",
+      "Consulte o histórico para confirmar a associação."
     ],
-    "note": "Os nomes dos botões e os recursos disponíveis podem variar conforme o perfil, as permissões da empresa e a versão do portal. Siga sempre os dados e confirmações apresentados na sua tela.",
+    "note": "Associar uma escala cria uma vigência para o período escolhido. Não altera marcações originais nem muda, por si só, períodos fechados.",
     "ifDifferent": [
       {
-        "symptom": "A jornada recém-criada não aparece na ficha",
-        "check": "A lista pode não ter sido recarregada ou a jornada pode não estar ativa/disponível.",
-        "next": "Atualize a tela e confirme cadastro, status e permissões; não duplique a jornada."
+        "symptom": "A escala não aparece na lista",
+        "check": "A escala pode estar inativa, ser apenas um modelo ou ainda não estar cadastrada.",
+        "next": "Confira a lista de escalas e peça ao responsável para validar antes de criar uma segunda cópia."
       },
       {
-        "symptom": "O espelho mostra outra previsão",
-        "check": "A pessoa pode estar vinculada a uma jornada diferente ou o período pode usar um vínculo histórico.",
-        "next": "Confira ficha, filial e data consultada; não presuma que editar a ficha reescreve o histórico."
+        "symptom": "A vigência aparece incorreta",
+        "check": "A pessoa, a escala, a filial ou as datas podem não corresponder ao que foi confirmado.",
+        "next": "Não envie outra associação sem conferir o histórico; peça à gestão para revisar a vigência existente."
       }
     ]
   },
@@ -1368,7 +1375,7 @@ window.CERTUS_ACADEMY_DATA = [
           ],
           [
             "Anexe somente evidência necessária",
-            "O portal aceita imagem ou PDF dentro do limite exibido, atualmente até 5 MB por anexo. O documento deve corresponder ao pedido e não incluir dados de outras pessoas sem necessidade."
+            "Se a tela permitir anexos, use apenas o tipo e o tamanho aceitos pelo formulário atual. Envie somente o documento necessário e oculte dados de outras pessoas quando não forem relevantes."
           ],
           [
             "Envie uma vez e acompanhe",
@@ -1388,7 +1395,7 @@ window.CERTUS_ACADEMY_DATA = [
       },
       {
         "question": "O arquivo não anexou.",
-        "answer": "Confira o formato e o limite exibido, que admite foto/PDF de até 5 MB por arquivo. Se não funcionar, descreva o problema e envie chamado sem anexar documento por um canal inseguro."
+        "answer": "Confira os formatos e o limite mostrados no próprio formulário de solicitação. Se continuar sem funcionar, descreva o problema em um chamado, sem enviar documentos por canal inseguro."
       }
     ],
     "keywords": [
@@ -1424,7 +1431,7 @@ window.CERTUS_ACADEMY_DATA = [
     "id": "revisar-ajustes",
     "category": "Ajustes e justificativas",
     "title": "Analisar pedidos de ajuste com rastreabilidade",
-    "summary": "Filtre a lista, confira dados e anexos e registre uma decisão explicada; o histórico original é preservado.",
+    "summary": "Confira o pedido, compare com as informações do dia e registre sua decisão com uma explicação clara.",
     "audience": [
       "Administrador titular",
       "Gerente",
@@ -1484,13 +1491,11 @@ window.CERTUS_ACADEMY_DATA = [
       }
     ],
     "keywords": [
-      "analisar solicitação",
+      "pedido de ajuste",
       "aprovar",
       "recusar",
-      "revisar",
-      "auditoria",
-      "marca original",
-      "retificação"
+      "pedir informação",
+      "histórico"
     ],
     "related": [
       "ajustes-ponto",
@@ -1502,7 +1507,7 @@ window.CERTUS_ACADEMY_DATA = [
       "A nota deve explicar a decisão.",
       "Registros originais devem permanecer auditáveis."
     ],
-    "note": "Os nomes dos botões e os recursos disponíveis podem variar conforme o perfil, as permissões da empresa e a versão do portal. Siga sempre os dados e confirmações apresentados na sua tela.",
+    "note": "Use o histórico do pedido para consultar a decisão e a justificativa.",
     "ifDifferent": [
       {
         "symptom": "O pedido não aparece na lista esperada",
@@ -1750,7 +1755,7 @@ window.CERTUS_ACADEMY_DATA = [
         "steps": [
           [
             "Abra Inconsistências diárias",
-            "Confira colaborador, data, contagem, primeira/última marca e situação. A página agrupa os dados pelo fuso horário da empresa."
+            "Abra Inconsistências diárias — Confira pessoa, data e as informações mostradas na linha. A lista ajuda a identificar o que merece conferência; ela não explica sozinha o motivo."
           ],
           [
             "Abra o espelho da mesma pessoa e data",
@@ -1774,7 +1779,7 @@ window.CERTUS_ACADEMY_DATA = [
     "faqs": [
       {
         "question": "Quantidade ímpar significa ausência?",
-        "answer": "Não. A tela descreve dias com quantidade ímpar de marcações validadas para conferência. Verifique jornada, registros e pedidos antes de concluir qualquer causa."
+        "answer": "Não. Significa apenas que a quantidade de registros daquele dia merece ser conferida. Veja a jornada e as informações do espelho antes de tirar qualquer conclusão."
       },
       {
         "question": "Posso corrigir diretamente na lista?",
@@ -1820,7 +1825,7 @@ window.CERTUS_ACADEMY_DATA = [
     "id": "banco-horas",
     "category": "Banco de horas",
     "title": "Consultar saldo e registrar horas pagas",
-    "summary": "Filtre mês/ano, compare acumulado, horas pagas e saldo; registre pagamento apenas quando autorizado e confirmado.",
+    "summary": "Escolha mês e ano e compare o acumulado, as horas pagas e o saldo atual.",
     "audience": [
       "Administrador titular",
       "Gerente",
@@ -1853,7 +1858,7 @@ window.CERTUS_ACADEMY_DATA = [
           ],
           [
             "Leia os componentes do saldo",
-            "Compare acumulado, horas pagas e saldo atual. A página informa que o saldo é calculado com marcas validadas e jornada vinculada; horas pagas são abatidas e registradas em auditoria."
+            "Compare os três campos: acumulado, horas pagas e saldo atual. O saldo atual é o resultado mostrado depois das horas pagas; confira mês e ano antes de comparar."
           ],
           [
             "Investigue valores inesperados",
@@ -1891,10 +1896,10 @@ window.CERTUS_ACADEMY_DATA = [
     "keywords": [
       "banco de horas",
       "saldo",
-      "horas pagas",
       "acumulado",
-      "compensação",
-      "extrato"
+      "horas pagas",
+      "mês",
+      "ano"
     ],
     "related": [
       "jornadas",
@@ -1905,7 +1910,7 @@ window.CERTUS_ACADEMY_DATA = [
       "Confira o mês/ano.",
       "Horas pagas reduzem o saldo, não alteram marcações originais."
     ],
-    "note": "A tela informa que limites e prazos de compensação seguem o regime configurado para o vínculo. Confirme a regra e a autorização interna antes de registrar horas pagas.",
+    "note": "Registre horas pagas somente quando houver confirmação real e autorização.",
     "ifDifferent": [
       {
         "symptom": "Saldo mudou após registrar horas pagas",
@@ -1923,7 +1928,7 @@ window.CERTUS_ACADEMY_DATA = [
     "id": "relatorios",
     "category": "Relatórios",
     "title": "Gerar e baixar relatórios sem perder o escopo",
-    "summary": "Selecione período e filial, gere a prévia e escolha CSV ou PDF; o PDF mensal coletivo só libera após fechamento.",
+    "summary": "Escolha o relatório, a filial e o período; confira os dados antes de baixar.",
     "audience": [
       "Administrador titular",
       "Gerente",
@@ -1991,10 +1996,9 @@ window.CERTUS_ACADEMY_DATA = [
       "relatório",
       "CSV",
       "PDF",
-      "exportar",
-      "mês fechado",
-      "PDF mensal",
-      "arquivo oficial"
+      "baixar",
+      "período",
+      "filial"
     ],
     "related": [
       "espelho-e-simbolos",
@@ -2005,7 +2009,7 @@ window.CERTUS_ACADEMY_DATA = [
       "Revise filial e datas antes de exportar.",
       "Proteja arquivos com dados de funcionários."
     ],
-    "note": "Os nomes dos botões e os recursos disponíveis podem variar conforme o perfil, as permissões da empresa e a versão do portal. Siga sempre os dados e confirmações apresentados na sua tela.",
+    "note": "A disponibilidade do arquivo depende do tipo de relatório e das informações apresentadas na tela. Siga a mensagem atual do Portal.",
     "ifDifferent": [
       {
         "symptom": "PDF mensal ainda não está disponível",
@@ -2023,7 +2027,7 @@ window.CERTUS_ACADEMY_DATA = [
     "id": "configuracoes-empresa",
     "category": "Organização",
     "title": "Conferir dados da empresa e das filiais",
-    "summary": "Saiba em qual tela ficam dados legais, filiais, localização e regras de acesso; altere somente informação oficial.",
+    "summary": "Confira se o dado é da empresa ou de uma filial e use apenas informações confirmadas.",
     "audience": [
       "Administrador titular",
       "Gerente",
@@ -2084,12 +2088,10 @@ window.CERTUS_ACADEMY_DATA = [
     ],
     "keywords": [
       "configurações",
-      "dados da empresa",
-      "CNPJ",
+      "empresa",
       "filial",
-      "localização",
-      "privacidade",
-      "endereço"
+      "dados cadastrais",
+      "localização"
     ],
     "related": [
       "filiais-departamentos",
@@ -2100,7 +2102,7 @@ window.CERTUS_ACADEMY_DATA = [
       "Diferencie o dado geral da empresa do dado do estabelecimento.",
       "Use documentos oficiais antes de salvar."
     ],
-    "note": "Os nomes dos botões e os recursos disponíveis podem variar conforme o perfil, as permissões da empresa e a versão do portal. Siga sempre os dados e confirmações apresentados na sua tela.",
+    "note": "Se houver dúvida sobre qual unidade alterar, confirme com o responsável pela empresa antes de salvar.",
     "ifDifferent": [
       {
         "symptom": "Não sei se edito Empresa ou Filial",
@@ -2118,7 +2120,7 @@ window.CERTUS_ACADEMY_DATA = [
     "id": "seguranca-conta",
     "category": "Segurança",
     "title": "Trocar senha e ativar dois fatores",
-    "summary": "Proteja sua conta individual; saiba o que o código de autenticação faz e como pedir ajuda com acesso perdido.",
+    "summary": "Proteja sua conta e siga o aviso de segurança mostrado no Portal.",
     "audience": [
       "Administrador titular",
       "Gerente",
@@ -2127,9 +2129,9 @@ window.CERTUS_ACADEMY_DATA = [
     ],
     "minutes": 6,
     "flow": [
-      "Segurança",
-      "Senha forte",
-      "Configure autenticador"
+      "Abra Segurança",
+      "Leia a orientação exibida",
+      "Siga o fluxo da sua conta"
     ],
     "image": "./assets/academy/tour-seguranca.png",
     "imageAlt": "Tela de Segurança",
@@ -2179,12 +2181,11 @@ window.CERTUS_ACADEMY_DATA = [
       }
     ],
     "keywords": [
-      "senha",
       "segurança",
-      "2FA",
+      "senha",
       "autenticador",
-      "código seis dígitos",
-      "perdi acesso"
+      "código de acesso",
+      "proteger conta"
     ],
     "related": [
       "primeiro-acesso",
@@ -2195,7 +2196,7 @@ window.CERTUS_ACADEMY_DATA = [
       "Use uma senha exclusiva com pelo menos 14 caracteres.",
       "Nunca compartilhe senha, chave ou código de autenticação."
     ],
-    "note": "Os nomes dos botões e os recursos disponíveis podem variar conforme o perfil, as permissões da empresa e a versão do portal. Siga sempre os dados e confirmações apresentados na sua tela.",
+    "note": "A exigência e as opções de autenticação podem mudar. Use as orientações atuais da tela Segurança.",
     "ifDifferent": [
       {
         "symptom": "O código de dois fatores expirou",
@@ -2616,11 +2617,11 @@ window.CERTUS_ACADEMY_DATA = [
           ],
           [
             "Leia a mensagem completa",
-            "Anote o texto, o módulo, a hora aproximada e a ação que estava fazendo. Não atualize várias vezes se havia uma gravação em andamento."
+            "Leia a mensagem — Anote as palavras principais, a tela em que estava e o que aconteceu. Se uma gravação pode estar em andamento, não repita a ação antes de conferir o histórico."
           ],
           [
             "Confira perfil e filial",
-            "Se o botão ou módulo não aparece, confirme a conta, perfil e filial autorizada. Oculte opções indisponíveis não significa que a conta está quebrada."
+            "Confira seu perfil e a unidade — Se um botão ou módulo não aparecer, pode ser que sua conta não tenha acesso ou que a unidade selecionada seja diferente. Peça ao administrador titular para confirmar antes de tentar por outro caminho."
           ],
           [
             "Tente uma atualização segura",
@@ -2679,7 +2680,7 @@ window.CERTUS_ACADEMY_DATA = [
     "id": "assinatura-faturas",
     "category": "Assinatura",
     "title": "Consultar plano, faturas e período da empresa",
-    "summary": "Veja quem pode acessar a assinatura, como conferir o ciclo e onde validar as informações antes de qualquer ação.",
+    "summary": "Confira o plano, as faturas e o status antes de iniciar qualquer alteração ou pagamento.",
     "audience": [
       "Administrador titular original"
     ],
@@ -2745,16 +2746,14 @@ window.CERTUS_ACADEMY_DATA = [
       "plano",
       "fatura",
       "vencimento",
-      "periodicidade",
-      "checkout",
-      "cobrança"
+      "pagamento"
     ],
     "related": [
       "acessos-contas",
       "abrir-chamado"
     ],
     "checks": [],
-    "note": "Os nomes dos botões e os recursos disponíveis podem variar conforme o perfil, as permissões da empresa e a versão do portal. Siga sempre os dados e confirmações apresentados na sua tela.",
+    "note": "Abrir uma página de pagamento não significa que a fatura foi paga; confirme o status no Portal.",
     "ifDifferent": [
       {
         "symptom": "A fatura ainda consta como aberta depois do checkout",
@@ -2772,7 +2771,7 @@ window.CERTUS_ACADEMY_DATA = [
     "id": "marcas-manuais",
     "category": "Registro de ponto",
     "title": "Incluir, editar ou excluir uma marcação manual",
-    "summary": "Corrija somente lançamentos manuais elegíveis, respeite o prazo da tela e deixe justificativa rastreável em cada tratamento.",
+    "summary": "Confira o tipo e o dia antes de tratar um lançamento manual permitido; as marcas originais do relógio não podem ser editadas por esse fluxo.",
     "audience": [
       "Administrador titular",
       "Gerente",
@@ -2990,7 +2989,7 @@ window.CERTUS_ACADEMY_DATA = [
     "id": "glossario-certus",
     "category": "Primeiros passos",
     "title": "Glossário rápido: termos e símbolos do Certus",
-    "summary": "Entenda os rótulos mais comuns da Academy, do espelho e dos cadastros antes de interpretar números e pedidos.",
+    "summary": "Consulte palavras que aparecem nos guias e nas telas do Portal.",
     "audience": [
       "Colaborador",
       "Administrador titular",
@@ -3072,17 +3071,11 @@ window.CERTUS_ACADEMY_DATA = [
       }
     ],
     "keywords": [
-      "glossário",
       "termos",
-      "siglas",
-      "DSR",
-      "Plus Code",
-      "geofence",
+      "símbolos",
+      "saldo",
       "pendente",
-      "validado",
-      "#",
-      "*",
-      "saldo"
+      "validado"
     ],
     "related": [
       "primeiro-acesso",
@@ -3097,7 +3090,7 @@ window.CERTUS_ACADEMY_DATA = [
       "Confira o módulo, a pessoa, o período e o fuso.",
       "Consulte o guia detalhado do assunto antes de agir."
     ],
-    "note": "Este glossário explica termos da interface; não é interpretação jurídica nem validação do enquadramento de um vínculo.",
+    "note": "Use o nome e a explicação exibidos na tela; se um termo técnico não estiver nela, não precisa memorizá-lo.",
     "ifDifferent": [
       {
         "symptom": "O mesmo nome de campo aparece em duas telas",
@@ -3157,6 +3150,114 @@ window.CERTUS_ACADEMY_DATA = [
       {
         "term": "Localização / raio de marcação",
         "meaning": "O Plus Code ajuda a indicar a localização; o raio define a área aceita para o registro de ponto."
+      }
+    ]
+  },
+  {
+    "id": "regularizacao-historica-escala",
+    "category": "Jornadas e escalas",
+    "title": "Regularizar uma associação histórica de escala",
+    "summary": "Para o fluxo histórico disponível à The Goods, confira a prévia, o período e o que será preservado antes de aplicar.",
+    "audience": [
+      "Administrador titular",
+      "RH"
+    ],
+    "minutes": 6,
+    "flow": [
+      "Abra Jornadas",
+      "Preencha e gere a prévia",
+      "Revise antes de aplicar"
+    ],
+    "image": "./assets/academy/regularizacao-historica-demo.png",
+    "imageAlt": "Captura da tela real de Jornadas com identificação substituída e dados fictícios",
+    "imageCaption": "Tela real de Jornadas com dados fictícios e sem registros selecionados. Os números indicam a sequência do guia; não são botões.",
+    "before": [
+      "Este fluxo não é uma associação comum e está disponível somente quando a empresa e o perfil têm autorização. Use apenas a justificativa e as datas confirmadas pela empresa."
+    ],
+    "sections": [
+      {
+        "title": "Passo a passo",
+        "steps": [
+          [
+            "Abra Jornadas",
+            "Confira se a rotina “Regularizar associação histórica” aparece para sua empresa e seu perfil. Se não aparecer, não tente usar outra tela como substituta."
+          ],
+          [
+            "Escolha a pessoa e a escala ativa",
+            "Confirme colaborador, escala e filial conforme o caso. A lista aceita apenas escalas ativas elegíveis."
+          ],
+          [
+            "Informe a vigência e a justificativa",
+            "A tela mostra a data mínima permitida. Informe início, término se aplicável, e descreva a origem da informação com clareza."
+          ],
+          [
+            "Gere a prévia",
+            "Leia o resultado antes de qualquer aplicação. A prévia verifica conflitos e períodos fechados; ela ainda não grava a associação."
+          ],
+          [
+            "Confira preservação e confirme",
+            "A caixa de confirmação informa que marcações originais e competências/ciclos fechados permanecem intactos. A aplicação só pode prosseguir se a prévia permitir e a pessoa autorizada confirmar."
+          ],
+          [
+            "Verifique o histórico",
+            "Depois da aplicação, consulte o histórico de escalas da pessoa e confira a escala e o período. Não aplique novamente se já houver resultado ou se a tela tiver ficado sem resposta."
+          ]
+        ]
+      }
+    ],
+    "faqs": [
+      {
+        "question": "É o mesmo que “Associar escala a um colaborador”?",
+        "answer": "Não. São dois fluxos separados. A associação comum registra a escala para o período informado no formulário regular. A regularização histórica é uma opção especial, restrita à empresa e a perfis autorizados."
+      },
+      {
+        "question": "A prévia já salva a associação?",
+        "answer": "Não. A prévia apenas mostra se a operação pode prosseguir. A gravação ocorre somente ao confirmar a ação de aplicação."
+      },
+      {
+        "question": "Ela altera marcações ou períodos fechados?",
+        "answer": "Não. A interface exige confirmar que as marcações originais e os períodos fechados permaneçam intactos. Períodos fechados que bloqueiam a operação não são recalculados."
+      },
+      {
+        "question": "Essa rotina está disponível para toda empresa?",
+        "answer": "Não. A tela atual informa que está disponível somente para The Goods. Use a orientação exibida no seu próprio Portal."
+      }
+    ],
+    "keywords": [
+      "regularizar escala",
+      "histórico de escalas",
+      "associação histórica",
+      "vigência",
+      "prévia",
+      "The Goods"
+    ],
+    "related": [
+      "atribuir-jornada",
+      "jornadas",
+      "espelho-e-simbolos"
+    ],
+    "checks": [
+      "A empresa e o perfil têm autorização.",
+      "Reviseu pessoa, escala, datas e justificativa.",
+      "Leu a prévia antes de aplicar.",
+      "Conferiu o histórico depois da aplicação."
+    ],
+    "note": "Este guia descreve a tela. A operação não é executada por este artigo e não substitui validação dos responsáveis da empresa.",
+    "ifDifferent": [
+      {
+        "symptom": "A rotina informa que é exclusiva da The Goods",
+        "check": "O fluxo está restrito à empresa autorizada.",
+        "next": "Não tente contornar o bloqueio nem use outra empresa; solicite orientação pelo canal de suporte."
+      },
+      {
+        "symptom": "A prévia bloqueia a aplicação",
+        "check": "Pode existir conflito, período fechado ou informação incompatível.",
+        "next": "Leia os detalhes da prévia e não tente aplicar novamente para contornar o bloqueio."
+      },
+      {
+        "symptom": "A página demorou depois da aplicação",
+        "check": "A operação pode ter sido processada mesmo sem a tela atualizar.",
+        "next": "Consulte primeiro o histórico de escalas. Se ainda houver dúvida, peça ao suporte para verificar antes de repetir."
       }
     ]
   }
