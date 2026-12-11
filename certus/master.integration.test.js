@@ -201,9 +201,11 @@ test('management maintenance screen remains through 04 December 2026, bypasses s
 
 test('Master UI exposes audited manual monthly subscription and PIX entry without creating a checkout',()=>{
  assert.match(html,/Lançar assinatura e pagamento manual/);
- assert.match(html,/name="first_payment_date" type="date" value="2026-11-10"/);
+ assert.match(html,/name="first_payment_date" type="date" required/);
  assert.match(html,/name="due_day" type="number" min="1" max="28" value="10"/);
  assert.match(html,/payment_method:'pix_manual'/);
+ assert.match(html,/Código do autenticador Master/);
+ assert.match(html,/Registrar pagamento manual/);
  assert.match(html,/subscriptions\/manual-payment/);
  assert.match(html,/não há consulta nem confirmação bancária automática/);
 });
