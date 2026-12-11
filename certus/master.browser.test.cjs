@@ -12,7 +12,7 @@ const masterRuntime=fs.readFileSync(path.join(path.dirname(masterPath),'master-r
 const companyId='11111111-1111-4111-8111-111111111111';
 const invoiceId='44444444-4444-4444-8444-444444444444';
 
-test('Master creates an InfinitePay checkout only after confirmation and displays the provider URL',async()=>{
+test('Master prepares a Mercado Pago invoice only after confirmation without generating an external link',async()=>{
  let origin;const server=http.createServer((req,res)=>{
   if(new URL(req.url,'http://localhost').pathname==='/certus/master-runtime.js'){res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});return res.end(masterRuntime)}
 
@@ -34,9 +34,9 @@ test('Master creates an InfinitePay checkout only after confirmation and display
   if(u.pathname==='/api/master/auth/login'&&req.method()==='POST')return route.fulfill({status:200,contentType:'application/json',headers:common,body:JSON.stringify({access_token:'fixture-token',user:{id:'master-fixture',name:'Master Fixture',email:'master@example.test',role:'master'}})});
   if(u.pathname==='/api/master/overview')return route.fulfill({status:200,contentType:'application/json',headers:common,body:JSON.stringify({items:[company],total:1,active:1,trial:0,suspended:0})});
   if(u.pathname===`/api/master/companies/${companyId}/invoices`){return route.fulfill({status:200,contentType:'application/json',headers:common,body:JSON.stringify({items:[invoice]})})}
-  if(u.pathname===`/api/master/companies/${companyId}/invoices/${invoiceId}/infinitepay-link`&&req.method()==='POST'){
-   assert.ok(body.audit_note.length>=8);invoice.status='open';invoice.provider='infinitepay';invoice.payment_reference='https://buy.infinitepay.io/ci-fixture';
-   return route.fulfill({status:201,contentType:'application/json',headers:common,body:JSON.stringify({item:invoice,checkout_url:invoice.payment_reference,note:'Link fixture criado; nenhum pagamento realizado.'})});
+  if(u.pathname===`/api/master/companies/${companyId}/invoices/${invoiceId}/mercadopago-prepare`&&req.method()==='POST'){
+   assert.ok(body.audit_note.length>=8);invoice.status='open';invoice.provider='mercadopago';
+   return route.fulfill({status:201,contentType:'application/json',headers:common,body:JSON.stringify({item:invoice,provider:'mercadopago',note:'Fatura disponível para pagamento pelo titular na Gestão.'})});
   }
   return route.fulfill({status:404,contentType:'application/json',headers:common,body:JSON.stringify({error:`Unexpected fixture route ${req.method()} ${u.pathname}`})});
  });
@@ -44,11 +44,12 @@ test('Master creates an InfinitePay checkout only after confirmation and display
   await page.goto(`${origin}/certus/master.html`,{waitUntil:'domcontentloaded'});
   await page.getByLabel('E-mail Master').fill('master@example.test');await page.getByLabel('Senha',{exact:true}).fill('fake-only-password');await page.getByRole('button',{name:'Entrar'}).click();
   await page.getByRole('heading',{name:'Visão geral da plataforma'}).waitFor();await page.getByRole('button',{name:'Financeiro e Cobranças',exact:true}).click();
-  await page.locator('#company-select').waitFor();await page.locator('#company-select').selectOption(companyId);await page.getByRole('button',{name:'Gerar link InfinitePay'}).waitFor();assert.equal(calls.filter(c=>c.path.endsWith('/infinitepay-link')).length,0);
-  page.on('dialog',async d=>{if(d.type()==='prompt')await d.accept('CI-only payment audit reason');else await d.accept()});
-  await page.getByRole('button',{name:'Gerar link InfinitePay'}).click();
-  assert.ok(calls.some(c=>c.method==='POST'&&c.path===`/api/master/companies/${companyId}/invoices/${invoiceId}/infinitepay-link`));
-  const link=page.locator('a[href="https://buy.infinitepay.io/ci-fixture"]').first();await link.waitFor();assert.equal(await link.getAttribute('rel'),'noopener noreferrer');
+  await page.locator('#company-select').waitFor();await page.locator('#company-select').selectOption(companyId);await page.getByRole('button',{name:'Preparar Mercado Pago'}).waitFor();assert.equal(calls.filter(c=>c.path.endsWith('/mercadopago-prepare')).length,0);
+  let confirmed=false;page.on('dialog',async d=>{if(d.type()==='prompt')await d.accept('CI-only payment audit reason');else if(d.type()==='confirm'&&!confirmed)await d.dismiss();else await d.accept()});
+  await page.getByRole('button',{name:'Preparar Mercado Pago'}).click();assert.equal(calls.filter(c=>c.method==='POST'&&c.path.endsWith('/mercadopago-prepare')).length,0);confirmed=true;
+  await page.getByRole('button',{name:'Preparar Mercado Pago'}).click();
+  await page.getByText('Disponível na Gestão',{exact:true}).waitFor();
+  assert.equal(calls.filter(c=>c.method==='POST'&&c.path===`/api/master/companies/${companyId}/invoices/${invoiceId}/mercadopago-prepare`).length,1);assert.equal(invoice.status,'open');assert.equal(invoice.provider,'mercadopago');assert.equal(invoice.payment_reference,undefined);assert.ok(!calls.some(c=>c.path.endsWith('/infinitepay-link')));
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
 });
 
