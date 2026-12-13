@@ -199,6 +199,14 @@ test('management maintenance screen remains through 04 December 2026, bypasses s
  assert.match(companyPortalScript,/https:\/\/wa\.me\/5516988300435/);
 });
 
+test('Master UI exposes manual settlement for an existing subscription period beside the subscription',()=>{
+ assert.match(script,/Pagamentos manuais da assinatura/);
+ assert.match(script,/data-manual-settlement/);
+ assert.match(script,/Confirmar pagamento e acesso/);
+ assert.match(script,/Código do autenticador Master/);
+ assert.match(script,/invoices\?limit=200/);
+});
+
 test('Master UI exposes audited manual monthly subscription and PIX entry without creating a checkout',()=>{
  assert.match(html,/Lançar assinatura e pagamento manual/);
  assert.match(html,/name="first_payment_date" type="date" required/);
