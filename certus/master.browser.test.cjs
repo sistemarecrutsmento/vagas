@@ -188,3 +188,20 @@ if(req.url==='/certus/master.html'){res.writeHead(200,{'content-type':'text/html
   assert.deepEqual(events.map(e=>e.event_type),['intake_recorded','status_changed','response_recorded','closure_recorded']);assert.equal(item.status,'closed');assert.equal(calls.filter(c=>c.path.includes('/data-subject-requests')).length>=9,true);assert.ok(!calls.some(c=>/email|whatsapp|send/i.test(c.path)));
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
 });
+
+
+test('employee mobile header truncates long names to one line and stays compact',async()=>{
+ const operacaoCss=fs.readFileSync(path.join(path.dirname(masterPath),'operacao.css'),'utf8');
+  const portalHtml=fs.readFileSync(path.join(path.dirname(masterPath),'index.html'),'utf8');
+  assert.match(portalHtml,/employee-name-compact=20261213-v1/);
+ const browser=await chromium.launch({headless:true}),page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true});
+ try{
+  await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>${operacaoCss}</style><div class="layout employee-layout"><main class="main"><header><button class="menu-toggle" aria-label="Abrir menu"><span></span><span></span><span></span></button><div class="page-heading"><h1>Meu ponto</h1></div><div class="header-account-actions"><button class="header-notification-button" aria-label="Notificações">♧</button><details class="header-account-menu" open><summary><span id="identity">Luciana Pereira de Carvalho Machado</span><span class="header-account-avatar">LP</span><span class="header-account-chevron">⌄</span></summary><div class="header-account-popover"><strong>Luciana Pereira de Carvalho Machado</strong></div></details></div></header></main></div>`);
+  const identity=page.locator('#identity'),header=page.locator('.employee-layout>.main>header');
+  assert.equal(await identity.evaluate(e=>getComputedStyle(e).whiteSpace),'nowrap');
+  assert.equal(await identity.evaluate(e=>getComputedStyle(e).textOverflow),'ellipsis');
+  assert.ok(await identity.evaluate(e=>e.clientWidth<e.scrollWidth),'full employee name should be visually clipped when it does not fit');
+  assert.ok(await header.evaluate(e=>e.getBoundingClientRect().height<=82),'long names must not make the mobile header taller than 82px');
+  assert.equal(await page.locator('.header-account-popover strong').innerText(),'Luciana Pereira de Carvalho Machado','the profile menu still offers the full name');
+ }finally{await browser.close()}
+});
