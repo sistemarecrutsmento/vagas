@@ -205,3 +205,17 @@ test('employee mobile header truncates long names to one line and stays compact'
   assert.equal(await page.locator('.header-account-popover strong').innerText(),'Luciana Pereira de Carvalho Machado','the profile menu still offers the full name');
  }finally{await browser.close()}
 });
+
+
+test('employee portal resolves configured 12x36 hours and states same-month compensation accurately',async()=>{
+ const portalScript=fs.readFileSync(path.join(path.dirname(masterPath),'operacao.js'),'utf8');
+ const start=portalScript.indexOf('function portalScheduleHours('),end=portalScript.indexOf('\nfunction scheduleForPortal(',start);
+ const helper=start>=0&&end>start?portalScript.slice(start,end):'';
+ assert.ok(helper,'portal schedule resolver must be present');
+ const resolveHours=new Function(`${helper}; return portalScheduleHours;`)();
+ assert.deepEqual(resolveHours({template_type:'12x36',cycle_anchor_start:'08:00',work_minutes:720,break_minutes:60},'2026-12-13','America/Sao_Paulo'),{start:'08:00',end:'20:00'});
+ assert.deepEqual(resolveHours({daily_schedule:{sun:{rest:true}}},'2026-12-13','America/Sao_Paulo'),{start:null,end:null});
+ assert.match(portalScript,/scheduledStart=scheduleHours\.start,scheduledEnd=scheduleHours\.end/);
+ assert.match(portalScript,/Regra cadastrada na escala: compensação dentro do mesmo mês/);
+ assert.match(portalScript,/O saldo ainda não está disponível para consulta neste período/);
+});
