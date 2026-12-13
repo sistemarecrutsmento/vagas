@@ -193,6 +193,7 @@ if(req.url==='/certus/master.html'){res.writeHead(200,{'content-type':'text/html
 test('Master exposes audited manual payment from the subscription screen for an existing billing period',async()=>{
  let origin;const server=http.createServer((req,res)=>{
   if(new URL(req.url,'http://localhost').pathname==='/certus/master-runtime.js'){res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});return res.end(masterRuntime)}
+  if(new URL(req.url,'http://localhost').pathname==='/certus/master-legal-library.js'){res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});return res.end('window.CertusFinalLegalMaster={bind(){}};')}
   const logo=req.url==='/certus/certus-logo-color.png'?'certus-logo-color.png':req.url==='/certus/certus-logo-white.png'?'certus-logo-white.png':null;
   if(req.url==='/certus/master.html'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(html.replace('<head>','<head><base href="'+origin+'/certus/">'))}
   if(logo){res.writeHead(200,{'content-type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,logo)))}
