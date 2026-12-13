@@ -31,7 +31,7 @@ test('Master prepares a Mercado Pago invoice only after confirmation without gen
   const req=route.request(),u=new URL(url),body=req.postDataJSON?.()||{};const common={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};
   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:common});
   calls.push({method:req.method(),path:u.pathname,body});
-  if(u.pathname==='/api/master/auth/login'&&req.method()==='POST')return route.fulfill({status:200,contentType:'application/json',headers:common,body:JSON.stringify({access_token:'fixture-token',user:{id:'master-fixture',name:'Master Fixture',email:'master@example.test',role:'master'}})});
+  if(u.pathname==='/api/master/auth/login'&&req.method()==='POST')return route.fulfill({status:200,contentType:'application/json',headers:common,body:JSON.stringify({access_token:'fixture-token',user:{id:'master-fixture',name:'Master Fixture',email:'master@example.test',role:'master',is_superadmin:true}})});
   if(u.pathname==='/api/master/overview')return route.fulfill({status:200,contentType:'application/json',headers:common,body:JSON.stringify({items:[company],total:1,active:1,trial:0,suspended:0})});
   if(u.pathname===`/api/master/companies/${companyId}/invoices`){return route.fulfill({status:200,contentType:'application/json',headers:common,body:JSON.stringify({items:[invoice]})})}
   if(u.pathname===`/api/master/companies/${companyId}/invoices/${invoiceId}/mercadopago-prepare`&&req.method()==='POST'){
@@ -187,5 +187,54 @@ if(req.url==='/certus/master.html'){res.writeHead(200,{'content-type':'text/html
   await page.locator('#master-data-subject-response [name="response_channel"]').selectOption('email');await page.locator('#master-data-subject-response [name="summary"]').fill('Synthetic response record, nothing sent');await page.locator('#master-data-subject-response button[type="submit"]').click();
   await page.locator('#master-data-subject-close [name="closure_summary"]').fill('Synthetic closure summary only');await page.locator('#master-data-subject-close button[type="submit"]').click();
   assert.deepEqual(events.map(e=>e.event_type),['intake_recorded','status_changed','response_recorded','closure_recorded']);assert.equal(item.status,'closed');assert.equal(calls.filter(c=>c.path.includes('/data-subject-requests')).length>=9,true);assert.ok(!calls.some(c=>/email|whatsapp|send/i.test(c.path)));
+ }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
+});
+
+test('Master exposes audited manual payment from the subscription screen for an existing billing period',async()=>{
+ let origin;const server=http.createServer((req,res)=>{
+  if(new URL(req.url,'http://localhost').pathname==='/certus/master-runtime.js'){res.writeHead(200,{'content-type':'text/javascript; charset=utf-8'});return res.end(masterRuntime)}
+  const logo=req.url==='/certus/certus-logo-color.png'?'certus-logo-color.png':req.url==='/certus/certus-logo-white.png'?'certus-logo-white.png':null;
+  if(req.url==='/certus/master.html'){res.writeHead(200,{'content-type':'text/html; charset=utf-8'});return res.end(html.replace('<head>','<head><base href="'+origin+'/certus/">'))}
+  if(logo){res.writeHead(200,{'content-type':'image/png'});return res.end(fs.readFileSync(path.join(__dirname,logo)))}
+  res.writeHead(404);res.end('Not found');
+ });
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin=`http://127.0.0.1:${server.address().port}`;
+ const browser=await chromium.launch({headless:true}),page=await browser.newPage(),calls=[];
+ const company={id:companyId,name:'Empresa Fixture',slug:'empresa-fixture',status:'active',users:1,employees:1,branches:1,clock_events:0,pending_adjustments:0};
+ const invoice={id:invoiceId,company_id:companyId,subscription_id:'55555555-5555-4555-8555-555555555555',invoice_number:'CERTUS-RENEWAL-CI',status:'overdue',amount:'99.00',currency:'BRL',due_at:'2026-12-10',period_start:'2026-12-01',period_end:'2026-12-31',provider:'mercadopago',metadata:{subscription_renewal:true,billing_period:'monthly'}};
+ await page.route('**/*',async route=>{
+  const url=route.request().url();if(url.startsWith(origin+'/'))return route.continue();
+  if(!url.startsWith('https://certus-api.onrender.com/'))return route.abort();
+  const req=route.request(),u=new URL(url),body=req.postDataJSON?.()||{},common={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Cache-Control':'no-store'};
+  if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:common});
+  calls.push({method:req.method(),path:u.pathname,body});
+  const json=(value,status=200)=>route.fulfill({status,contentType:'application/json',headers:common,body:JSON.stringify(value)});
+  if(u.pathname==='/api/master/auth/login'&&req.method()==='POST')return json({access_token:'fixture-token',user:{id:'master-fixture',name:'Master Fixture',email:'master@example.test',role:'master',is_superadmin:true}});
+  if(u.pathname==='/api/master/overview')return json({items:[company],total:1,active:1,trial:0,suspended:0});
+  if(u.pathname==='/api/master/plans')return json({items:[{id:'66666666-6666-4666-8666-666666666666',code:'standard',name:'Standard',billing_period:'monthly',price:99,currency:'BRL',status:'active'}]});
+  if(u.pathname===`/api/master/companies/${companyId}/subscriptions`)return json({items:[{id:invoice.subscription_id,plan_name:'Standard',billing_period:'monthly',status:'past_due',price_locked:99,currency:'BRL',current_period_end:'2026-11-30T03:00:00.000Z'}]});
+  if(u.pathname===`/api/master/companies/${companyId}/invoices`)return json({items:[invoice]});
+  if(u.pathname===`/api/master/companies/${companyId}/invoices/${invoiceId}/manual-payment`&&req.method()==='POST'){
+   assert.equal(body.amount_cents,9900);assert.equal(body.code,'123456');assert.equal(body.audit_note,'Comprovante conferido com o titular');
+   invoice.status='paid';return json({paid:true,access_reactivated:true});
+  }
+  return json({error:`Unexpected fixture route ${req.method()} ${u.pathname}`},404);
+ });
+ try{
+  await page.goto(`${origin}/certus/master.html`,{waitUntil:'domcontentloaded'});
+  await page.getByLabel('E-mail Master').fill('master@example.test');await page.getByLabel('Senha',{exact:true}).fill('fake-only-password');await page.getByRole('button',{name:'Entrar'}).click();
+  await page.getByRole('heading',{name:'Visão geral da plataforma'}).waitFor();await page.getByRole('button',{name:'Planos e assinaturas',exact:true}).click();
+  await page.locator('#company-select').waitFor();await page.locator('#company-select').selectOption(companyId);
+  await page.getByRole('heading',{name:'Pagamentos manuais da assinatura'}).waitFor();
+  const form=page.locator(`form[data-manual-settlement="${invoiceId}"]`);await form.waitFor();
+  assert.equal(await form.getAttribute('data-cents'),'9900');
+  assert.equal(await form.getByLabel('Código do autenticador Master').isVisible(),true);
+  await form.getByLabel('Referência ou observação do recebimento').fill('Comprovante conferido com o titular');
+  await form.getByLabel('Código do autenticador Master').fill('123456');
+  page.on('dialog',async dialog=>dialog.accept());
+  await form.getByRole('button',{name:'Confirmar pagamento e acesso'}).click();
+  await page.getByRole('heading',{name:'Pagamentos manuais da assinatura'}).waitFor();
+  const write=calls.find(c=>c.method==='POST'&&c.path.endsWith(`/invoices/${invoiceId}/manual-payment`));
+  assert.ok(write,'manual settlement endpoint was called');assert.equal(write.body.amount_cents,9900);assert.equal(write.body.code,'123456');assert.equal(write.body.audit_note,'Comprovante conferido com o titular');
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
 });
