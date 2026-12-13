@@ -95,7 +95,8 @@ test('employee home exposes personal bank balance, cycles, ledger and authorized
  assert.match(worker,/api\('\/api\/bank-hours\/notifications'\)/);
  assert.match(worker,/Meu banco de horas/);
  assert.match(worker,/bankBalanceMinutes!==null&&bankSummary\.bankBalanceMinutes!==undefined/);
- assert.match(worker,/Não há acordo de compensação vigente registrado/);
+ assert.match(worker,/Regra cadastrada na escala: compensação dentro do mesmo mês/);
+ assert.match(worker,/Não há acordo de banco de horas vigente registrado/);
  assert.match(worker,/Saldo não disponível para conferência/);
  assert.match(worker,/data-employee-cycle=/);
  assert.match(worker,/worker-bank-section/);
