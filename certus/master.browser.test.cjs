@@ -227,7 +227,8 @@ test('Master exposes audited manual payment from the subscription screen for an 
   await page.getByRole('heading',{name:'Visão geral da plataforma'}).waitFor();await page.getByRole('button',{name:'Planos e assinaturas',exact:true}).click();
   await page.locator('#company-select').waitFor();await page.locator('#company-select').selectOption(companyId);
   await page.getByRole('heading',{name:'Pagamentos manuais da assinatura'}).waitFor();
-  const form=page.locator(`form[data-manual-settlement="${invoiceId}"]`);await form.waitFor();
+  const settlementDetails=page.locator(`form[data-manual-settlement="${invoiceId}"]`).locator('xpath=ancestor::details[1]');await settlementDetails.locator('summary').click();
+  const form=page.locator(`form[data-manual-settlement="${invoiceId}"]`);await form.waitFor({state:'visible'});
   assert.equal(await form.getAttribute('data-cents'),'9900');
   assert.equal(await form.getByLabel('Código do autenticador Master').isVisible(),true);
   await form.getByLabel('Referência ou observação do recebimento').fill('Comprovante conferido com o titular');
