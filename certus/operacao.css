@@ -654,3 +654,12 @@ body:has(.certus-dashboard){background:var(--certus-dashboard-bg);color:var(--ce
 
 /* Apuração mensal operacional: mesmos dados do espelho, sem layout de impressão. */
 .records-period-controls #records-filter{grid-template-columns:repeat(2,minmax(100px,1fr)) auto}.records-operational{min-width:0}.records-operational .records-totals{margin-top:10px}.records-operational .timesheet-mark-legend{display:block;margin-top:8px}.records-operational .timesheet-summary-groups{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}@media(max-width:600px){.records-period-controls #records-filter{grid-template-columns:repeat(2,minmax(0,1fr))}.records-period-controls #records-filter button{grid-column:1/-1}}
+
+/* Portal do colaborador: preservar a altura do cabeçalho com nomes extensos. */
+@media(max-width:760px), (hover:none) and (pointer:coarse){
+ .layout.employee-layout>.main>header .header-account-menu{min-width:0;max-width:140px;flex:0 1 140px}
+ .layout.employee-layout>.main>header .header-account-menu summary{min-width:0;max-width:140px;gap:6px;overflow:hidden}
+ .layout.employee-layout>.main>header .header-account-menu #identity{display:block!important;flex:1 1 auto!important;width:100%!important;min-width:0!important;max-width:82px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;overflow-wrap:normal!important;line-height:1.2!important}
+ .layout.employee-layout>.main>header .header-account-menu .header-account-avatar{flex:none}
+ .layout.employee-layout>.main>header .header-account-menu .header-account-chevron{flex:none}
+}
