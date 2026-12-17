@@ -3155,9 +3155,10 @@ window.CERTUS_ACADEMY_DATA = [
   },
   {
     "id": "regularizacao-historica-escala",
+    "company_id": "51376866-94c7-44c4-9acf-b6b2ccebb0fe",
     "category": "Jornadas e escalas",
     "title": "Regularizar uma associação histórica de escala",
-    "summary": "Para o fluxo histórico disponível à The Goods, confira a prévia, o período e o que será preservado antes de aplicar.",
+    "summary": "Para o fluxo de regularização histórica, confira a prévia, o período e o que será preservado antes de aplicar.",
     "audience": [
       "Administrador titular",
       "RH"
@@ -3220,7 +3221,7 @@ window.CERTUS_ACADEMY_DATA = [
       },
       {
         "question": "Essa rotina está disponível para toda empresa?",
-        "answer": "Não. A tela atual informa que está disponível somente para The Goods. Use a orientação exibida no seu próprio Portal."
+        "answer": "Não. A tela do Portal informa se esse fluxo está autorizado para sua empresa. Siga apenas a orientação exibida no seu próprio Portal."
       }
     ],
     "keywords": [
@@ -3229,7 +3230,7 @@ window.CERTUS_ACADEMY_DATA = [
       "associação histórica",
       "vigência",
       "prévia",
-      "The Goods"
+      "regularização histórica"
     ],
     "related": [
       "atribuir-jornada",
@@ -3245,7 +3246,7 @@ window.CERTUS_ACADEMY_DATA = [
     "note": "Este guia descreve a tela. A operação não é executada por este artigo e não substitui validação dos responsáveis da empresa.",
     "ifDifferent": [
       {
-        "symptom": "A rotina informa que é exclusiva da The Goods",
+        "symptom": "A rotina informa que exige autorização da empresa",
         "check": "O fluxo está restrito à empresa autorizada.",
         "next": "Não tente contornar o bloqueio nem use outra empresa; solicite orientação pelo canal de suporte."
       },
