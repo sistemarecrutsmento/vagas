@@ -132,3 +132,13 @@ test('no customer company names remain in Academy guide copy, keywords or metada
  const hits=names.flatMap(name=>catalog.flatMap(a=>JSON.stringify(a).includes(name)?[`${a.id}:${name}`]:[]));
  assert.deepEqual(hits,[]);
 });
+
+const academyCatalogSource=fs.readFileSync(path.join(dir,'academy-content.js'),'utf8');
+function academyCatalogFixture(){const m=academyCatalogSource.match(/window\.CERTUS_ACADEMY_DATA\s*=\s*([\s\S]*);\s*$/);assert.ok(m);return JSON.parse(m[1])}
+function academyEntriesFor(companyInfo){const a=portalApp.match(/function academyEntryAllowed\(a\)\{[^}]+\}/)?.[0],e=portalApp.match(/function academyEntries\(\)\{[^}]+\}/)?.[0];assert.ok(a&&e);return vm.runInNewContext(`${a};${e};academyEntries()`,{window:{CERTUS_ACADEMY_DATA:academyCatalogFixture()},user:{company:companyInfo}})}
+test('tenant-only Academy guide is excluded from list and search and direct links fail closed',()=>{
+ const id='regularizacao-historica-escala',owner='51376866-94c7-44c4-9acf-b6b2ccebb0fe',items=academyCatalogFixture(),guide=items.find(x=>x.id===id);assert.ok(guide);assert.equal(guide.company_id,owner);
+ assert.match(portalApp,/function academyFiltered\(\).*academyEntries\(\)\.filter/);assert.match(portalApp,/function showAcademyArticle\(id\).*academyEntries\(\)\.find/);assert.match(portalApp,/kb\.items\.filter\(academyEntryAllowed\)/);assert.match(portalApp,/academy:regularizacao-historica-escala.*?Artigo não encontrado/);
+ const other=academyEntriesFor({id:'other-fixture',slug:'other-fixture'}),goods=academyEntriesFor({id:owner,slug:'the-goods'});assert.equal(other.find(x=>x.id===id),undefined);assert.ok(goods.find(x=>x.id===id));assert.equal(other.filter(x=>JSON.stringify(x).toLowerCase().includes('the goods')).length,0);assert.equal(other.length,items.length-1);
+});
+test('no customer names remain in Academy content, keyword indexes or metadata',()=>{const names=['The Goods','MaxClean','MultiGym','Super Pane','Caixa by VagasIO'];const hits=names.flatMap(n=>academyCatalogFixture().flatMap(a=>JSON.stringify(a).includes(n)?[`${a.id}:${n}`]:[]));assert.deepEqual(hits,[])});
