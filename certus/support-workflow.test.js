@@ -12,9 +12,10 @@ const css = fs.readFileSync(path.join(dir, 'operacao.css'), 'utf8');
 function masterApplicationScript(html) {
   // The hardened Master CSP requires the application to load as a same-origin external script.
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
-  assert.equal(scripts.length, 1, 'Master must load exactly one application script');
+  assert.ok(scripts.length >= 1 && scripts.length <= 2, 'Master loads the runtime and at most the document queue script');
   assert.match(scripts[0][1], /^\s+src="\.\/master-runtime\.js(?:\?v=[\w-]+)?"\s*$/);
-  assert.equal(scripts[0][2].trim(), '', 'Master must not embed inline application code');
+  if (scripts[1]) assert.match(scripts[1][1], /^\s+src="\.\/master-document-queue\.js(?:\?v=[\w-]+)?"\s*$/);
+  for (const script of scripts) assert.equal(script[2].trim(), '', 'Master must not embed inline application code');
   return fs.readFileSync(path.join(dir, 'master-runtime.js'), 'utf8');
 }
 const master = masterApplicationScript(masterHtml);
