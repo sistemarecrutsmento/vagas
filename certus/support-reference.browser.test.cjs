@@ -82,7 +82,11 @@ assert.ok(await desktop.page.locator('[data-help-article^="academy:"]').count()>
  await desktop.page.waitForTimeout(100);
  await desktop.page.locator('.main').screenshot({path:path.join(process.cwd(),'artifacts','certus-academy-v3-desktop-catalog.png')});
  await desktop.page.locator('.main').evaluate(el=>el.scrollTo({top:0,behavior:'instant'}));
- assert.equal(await desktop.page.locator('.academy-lesson-card').count(),33,'Academy lists every expanded step-by-step tutorial');
+ assert.equal(await desktop.page.locator('.academy-lesson-card').count(),32,'Academy excludes the The Goods-only guide for this other-company fixture');
+ assert.equal(await desktop.page.locator('.academy-lesson-card[data-academy-article="regularizacao-historica-escala"]').count(),0,'owner-only guide card is absent for another company');
+ await desktop.page.locator('#academy-search').fill('The Goods');
+ assert.equal(await desktop.page.locator('.academy-lesson-card').count(),0,'Academy search for The Goods returns zero for another company');
+ await desktop.page.locator('#academy-search').fill('');
  const desktopCards=await desktop.page.locator('.academy-lesson-card').evaluateAll(cards=>cards.slice(0,6).map(card=>({height:card.getBoundingClientRect().height,title:card.querySelector('.academy-card-title')?.innerText,visibility:getComputedStyle(card).visibility})));
  assert.ok(desktopCards.every(card=>card.height>220&&card.height<500&&card.title&&card.visibility==='visible'),`desktop cards remain readable and bounded: ${JSON.stringify(desktopCards)}`);
  assert.ok(await desktop.page.locator('.academy-track').count()>=7,'Academy provides topic filters');
