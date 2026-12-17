@@ -1,7 +1,9 @@
 /* CERTUS Master — fila de pendências de assinatura/documentos por empresa.
-   Contingência manual: baixar o PDF gerado, assinar fora do servidor
-   (e-CPF nos atestados; e-CNPJ em nuvem no contrato) e subir o PDF
-   assinado. A API valida a assinatura PAdES antes de liberar à empresa. */
+   Atestados: assinatura automática e-CPF A1 no servidor. Contrato: com
+   sessão SafeID válida (e-CNPJ em nuvem autorizado pelo titular), a
+   Certus assina automaticamente; sem sessão, contingência manual
+   (baixar, assinar fora e subir o PDF). A API valida a assinatura
+   PAdES antes de liberar à empresa. */
 (() => {
   'use strict';
   const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -22,7 +24,7 @@
     return data;
   }
 
-  function renderQueue({ items, automatic_signing_configured }) {
+  function renderQueue({ items, automatic_signing_configured, safeid }) {
     const rows = items.map(item => '<article class="card" style="margin:8px 0;padding:12px">'
       + `<strong>${esc(item.employer_legal_name || item.company_name || '')}</strong> · ${esc(item.title)}<br>`
       + `<span>Status: ${esc(item.status_label)} · desde ${esc(date(item.generated_at))}`
@@ -32,14 +34,33 @@
       + `<button type="button" data-doc-download data-id="${esc(item.id)}">Baixar PDF gerado</button>`
       + (item.kind !== 'contrato'
         ? `<button type="button" data-doc-retry data-id="${esc(item.id)}">Tentar assinatura automática</button>` : '')
+      + (item.kind === 'contrato' && item.status === 'aguardando_assinatura_certus'
+        ? `<button type="button" data-doc-safeid data-id="${esc(item.id)}">Assinar com SafeID</button>` : '')
       + `<label>Subir PDF assinado<input type="file" accept="application/pdf" hidden data-doc-upload data-id="${esc(item.id)}"></label>`
       + '</div></article>').join('');
     return '<section id="master-document-queue" style="margin:16px">'
       + '<h2>Documentos — fila de assinatura</h2>'
       + `<p>Assinatura automática dos atestados (e-CPF A1 no servidor): <strong>${automatic_signing_configured ? 'configurada' : 'não configurada — pendências seguem manuais'}</strong>.</p>`
+      + renderSafeId(safeid)
       + (items.length ? rows : '<p>Nenhuma pendência de assinatura.</p>')
       + '<p data-doc-queue-message role="status"></p></section>';
   }
+
+  function renderSafeId(safeid) {
+    if (!safeid?.configured) {
+      return '<p>Contrato com SafeID (e-CNPJ em nuvem): <strong>não configurado no servidor</strong> — contratos seguem manuais até cadastrar a aplicação SafeID e as variáveis no Render.</p>';
+    }
+    if (safeid.connected) {
+      return `<p>Contrato com SafeID (e-CNPJ em nuvem): <strong>sessão ativa até ${esc(date(safeid.expires_at))}</strong> — contratos aguardando a Certus são assinados automaticamente.</p>`
+        + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">'
+        + '<button type="button" data-safeid-authorize>Renovar autorização SafeID</button>'
+        + '<button type="button" data-safeid-revoke>Revogar sessão SafeID</button></div>';
+    }
+    return '<p>Contrato com SafeID (e-CNPJ em nuvem): <strong>sem sessão válida</strong> — autorize uma vez (até 30 dias) para os contratos serem assinados automaticamente.</p>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">'
+      + '<button type="button" data-safeid-authorize>Autorizar SafeID</button></div>';
+  }
+
 
   async function refresh(root) {
     if (!token()) { root.innerHTML = ''; return; }
@@ -84,6 +105,39 @@
           message(data.item?.outcome === 'assinado_e_disponivel'
             ? 'Assinado e liberado para a empresa.'
             : `Continua pendente manual: ${data.item?.message || data.item?.outcome || ''}`);
+          await refresh(root);
+        } catch (error) { message(error.message); button.disabled = false; }
+      };
+    });
+
+    root.querySelectorAll('[data-safeid-authorize]').forEach(button => {
+      button.onclick = async () => {
+        button.disabled = true;
+        try {
+          const data = await api('/api/master/safeid/authorization', { method: 'POST' });
+          window.location.assign(data.authorization_url);
+        } catch (error) { message(error.message); button.disabled = false; }
+      };
+    });
+    root.querySelectorAll('[data-safeid-revoke]').forEach(button => {
+      button.onclick = async () => {
+        button.disabled = true;
+        try {
+          await api('/api/master/safeid/revoke', { method: 'POST' });
+          message('Sessão SafeID revogada. Para assinar de novo, autorize novamente.');
+          await refresh(root);
+        } catch (error) { message(error.message); button.disabled = false; }
+      };
+    });
+    root.querySelectorAll('[data-doc-safeid]').forEach(button => {
+      button.onclick = async () => {
+        if (!uuid.test(button.dataset.id)) return;
+        button.disabled = true;
+        try {
+          const data = await api(`/api/master/documents/${encodeURIComponent(button.dataset.id)}/sign-safeid`, { method: 'POST' });
+          message(data.item?.outcome === 'assinado_safeid_e_concluido'
+            ? 'Contrato assinado com SafeID e concluído.'
+            : `Continua pendente: ${data.item?.message || data.item?.outcome || ''}`);
           await refresh(root);
         } catch (error) { message(error.message); button.disabled = false; }
       };
