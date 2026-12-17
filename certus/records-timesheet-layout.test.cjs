@@ -82,15 +82,15 @@ test('wide management timesheet preserves readable columns when the details pane
 });
 
 
-test('MaxClean missing snapshots fall back to assigned workday; full-day abonos credit full net hours',()=>{
+test('Empresa Exemplo missing snapshots fall back to assigned workday; full-day abonos credit full net hours',()=>{
   const start=ui.indexOf('function reportFallbackSchedule(');
   const end=ui.indexOf('function reportSchedule(',start);
   assert.ok(start>=0&&end>start,'fallback helpers are present before report schedule rendering');
   const context={};
-  vm.runInNewContext(`${ui.slice(start,end)};globalThis.helpers={reportFallbackSchedule,reportEffectiveDay};`,context);
+  vm.runInNewContext(`function companyCapability(){return true}${ui.slice(start,end)};globalThis.helpers={reportFallbackSchedule,reportEffectiveDay};`,context);
   const {reportFallbackSchedule,reportEffectiveDay}=context.helpers;
-  const schedule={name:'MaxClean 6x1 — 44h semanais',rules:{daily_schedule:{mon:{start:'08:00',end:'17:30',break_minutes:90},tue:{start:'08:00',end:'17:30',break_minutes:90},wed:{start:'08:00',end:'17:30',break_minutes:90},thu:{start:'08:00',end:'17:30',break_minutes:90},fri:{start:'08:00',end:'17:30',break_minutes:90},sat:{start:'08:00',end:'12:00',break_minutes:0},sun:{rest:true}},days:['mon','tue','wed','thu','fri','sat'],rest_day:'sun'}};
-  const report={companyName:'MaxClean soluções em limpeza e higiene Ltda',contractualSchedule:schedule};
+  const schedule={name:'Empresa Exemplo 6x1 — 44h semanais',rules:{daily_schedule:{mon:{start:'08:00',end:'17:30',break_minutes:90},tue:{start:'08:00',end:'17:30',break_minutes:90},wed:{start:'08:00',end:'17:30',break_minutes:90},thu:{start:'08:00',end:'17:30',break_minutes:90},fri:{start:'08:00',end:'17:30',break_minutes:90},sat:{start:'08:00',end:'12:00',break_minutes:0},sun:{rest:true}},days:['mon','tue','wed','thu','fri','sat'],rest_day:'sun'}};
+  const report={companyName:'Empresa Exemplo Ltda',contractualSchedule:schedule};
   assert.equal(reportFallbackSchedule(report,'2026-11-03').plannedMinutes,480);
   const a=reportEffectiveDay(report,{date:'2026-11-02',schedule:{plannedMinutes:0,journeyUnknown:true},scheduleSource:'approved_day_abono',abonoType:'day',status:'aboned',marks:[]});
   const b=reportEffectiveDay(report,{date:'2026-11-20',schedule:{plannedMinutes:0,journeyUnknown:true},scheduleSource:'approved_day_abono',abonoType:'day',status:'aboned',marks:[]});
@@ -110,7 +110,7 @@ test('management and employee report UI contains no generic Conferir batidas lab
 });
 
 
-test('PWA refreshes the management script for the corrected MaxClean report',()=>{
+test('PWA refreshes the management script for the corrected Empresa Exemplo report',()=>{
  assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);assert.match(sw,/weekly-total-pending=20261204-v1/);assert.match(html,/weekly-total-pending=20261204-v1/);
  assert.doesNotMatch(activeUi,/extra50Minutes:reportSummaryExtra50Minutes\(visibleDays\)/);
  assert.match(activeUi,/if\(report\.presentation\?\.version===1\)return timesheetPresentationDocument\(report\.presentation,options\)/);
@@ -119,7 +119,7 @@ test('PWA refreshes the management script for the corrected MaxClean report',()=
  assert.match(activeUi,/timesheetDocument\(data\)/);
  assert.match(activeUi,/Déficit de jornada/);
  assert.match(sw,/operacao\.js\?v=custom-bank-cycle-policy-20261203-v1/);
- assert.match(html,/operacao-schedules-v2\.js\?v=the-goods-legacy-regularization-20261210-v1(?:&academy-help-categories=20261210-v1)?&maxclean-summary=20261130-v1/);assert.match(sw,/operacao-schedules-v2\.js\?v=the-goods-legacy-regularization-20261210-v1(?:&academy-help-categories=20261210-v1)?&maxclean-summary=20261130-v1/);assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);
+ assert.match(html,/operacao-schedules-v2\.js\?v=legacy-regularization-20261210-v1&company-capabilities=20261217-v1(?:&academy-tenant-detail=20261216-v1)?(?:&academy-help-categories=20261210-v1)?&records-summary=20261130-v1/);assert.match(sw,/operacao-schedules-v2\.js\?v=legacy-regularization-20261210-v1&company-capabilities=20261217-v1(?:&academy-tenant-detail=20261216-v1)?(?:&academy-help-categories=20261210-v1)?&records-summary=20261130-v1/);assert.match(sw,/certus-static-v\d+-.+/);assert.match(sw,/time-display-hhmm=20261204-v1/);
 });
 
 test('monthly extra-50 summary keeps gross extras separate from deficits',()=>{

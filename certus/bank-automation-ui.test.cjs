@@ -42,8 +42,8 @@ test('bank-hours agreement authorization helper distinguishes selected and unsel
  const end=bank.indexOf('\nfunction bankAgreementScopeLabel',start);
  assert.ok(start>=0&&end>start,'monthly authorization helper must be present');
  const authorized=vm.runInNewContext(`(()=>{${bank.slice(start,end).trim()};return bankHoursPeriodAuthorized})()`);
- const rows=[{id:'eliabe',bank_authorized:true},{id:'januario',bank_authorized:false}];
- assert.equal(authorized(rows,'eliabe'),true);
+ const rows=[{id:'gabriel',bank_authorized:true},{id:'januario',bank_authorized:false}];
+ assert.equal(authorized(rows,'gabriel'),true);
  assert.equal(authorized(rows,'januario'),false);
  assert.equal(authorized(rows,''),true);
  assert.equal(authorized([],''),false);

@@ -27,9 +27,9 @@ test('desktop e mobile usam a mesma navegação lateral renderizada', () => {
 });
 
 test('PWA atualiza o cache para a versão nova do menu', () => {
-  assert.match(index, /operacao-schedules-v2\.js\?v=the-goods-legacy-regularization-20261210-v1/);
+  assert.match(index, /operacao-schedules-v2\.js\?v=legacy-regularization-20261210-v1/);
   assert.match(serviceWorker, /VERSION='certus-static-v\d+-[^']+'/);
-  assert.match(serviceWorker, /\.\/operacao-schedules-v2\.js\?v=the-goods-legacy-regularization-20261210-v1/);
+  assert.match(serviceWorker, /\.\/operacao-schedules-v2\.js\?v=legacy-regularization-20261210-v1/);
 });
 
 test('navigation caches only safe reference lists briefly in memory and ignores stale renders',()=>{
@@ -214,14 +214,14 @@ test('maintenance cutoff is active through December 4 while support-session and 
  assert.equal(portalActive('manager',false,'2026-12-05T00:00:00-03:00'),false);assert.equal(portalActive('manager',true,'2026-12-04T12:00:00-03:00'),false);assert.equal(portalActive('employee',false,'2026-12-04T12:00:00-03:00'),false);
 });
 
-test('MaxClean: telas enxutas preservam cálculo real e só oferecem fechamento no último dia do mês',()=>{
+test('Empresa Exemplo: telas enxutas preservam cálculo real e só oferecem fechamento no último dia do mês',()=>{
   assert.doesNotMatch(portalSource,/Diagnóstico matemático detalhado|records-math-diagnostic card/);
   assert.match(portalSource,/closureDueToday=year===Number\(localToday\.slice\(0,4\)\)&&month===Number\(localToday\.slice\(5,7\)\)&&localToday===closureMonthEnd/);
   assert.match(portalSource,/closureHistoricalMonth=closureMonthEnd<localToday/);
   assert.match(portalSource,/closurePanel=\(closureDueToday\|\|closureHistoricalMonth\)\?/);
   assert.match(portalSource,/closureDialog=\(closureDueToday\|\|closureHistoricalMonth\)\?/);
   assert.doesNotMatch(portalSource,/Dados de formalização da atribuição|schedule-assignment-details/);
-  assert.match(portalSource,/user\?\.company\?\.id==='51376866-94c7-44c4-9acf-b6b2ccebb0fe'&&user\?\.company\?\.slug==='the-goods'&&assignmentCanWrite\?`<section class=\"card schedule-legacy-regularization\"/);assert.match(portalSource,/schedule-assignments\/legacy-regularization\/preview/);assert.match(portalSource,/schedule-assignments\/legacy-regularization\/apply/);
+  assert.match(portalSource,/companyCapability\('legacy_schedule_regularization'\)&&assignmentCanWrite\?`<section class=\"card schedule-legacy-regularization\"/);assert.match(portalSource,/schedule-assignments\/legacy-regularization\/preview/);assert.match(portalSource,/schedule-assignments\/legacy-regularization\/apply/);
   assert.match(portalSource,/schedule-history-details/);
   const assignmentStart=portalSource.indexOf("$('#schedule-assignment-form')?.addEventListener('submit'");
   const assignmentEnd=portalSource.indexOf("$('#schedule-pending-list')?.addEventListener",assignmentStart);
@@ -242,5 +242,5 @@ test('MaxClean: telas enxutas preservam cálculo real e só oferecem fechamento 
   assert.doesNotMatch(settings,/renderLaborCatalogSettings\(\)/);
   assert.match(index,/schedule-assignment-cleanup=20261206-v1&bank-settlement-ui=20261206-v1/);
   const cacheVersion=serviceWorker.match(/VERSION='certus-static-v(\d+)-[^']+'/);assert.ok(cacheVersion&&Number(cacheVersion[1])>=178,'Cache must retain or advance the customer-help release');assert.match(index,/homologation-ui=20261207-v1/);
-  assert.match(serviceWorker,/operacao-schedules-v2\.js\?v=the-goods-legacy-regularization-20261210-v1[^']*schedule-assignment-cleanup=20261206-v1&bank-settlement-ui=20261206-v1/);
+  assert.match(serviceWorker,/operacao-schedules-v2\.js\?v=legacy-regularization-20261210-v1[^']*schedule-assignment-cleanup=20261206-v1&bank-settlement-ui=20261206-v1/);
 });

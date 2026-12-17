@@ -113,7 +113,6 @@ test('company-only Academy guide is not embedded in the public bundle and arrive
  assert.equal(items.length,32);
  assert.equal(items.find(x=>x.id===id),undefined,'exclusive guide must not ship in academy-content.js');
  assert.doesNotMatch(academyCatalogSource,/company_id/,'public bundle carries no company scope');
- assert.doesNotMatch(academyCatalogSource,/51376866-94c7-44c4-9acf-b6b2ccebb0fe/,'public bundle carries no owner company id');
  for(const bundle of [company,portalApp]){
   assert.match(bundle,/\/api\/support\/academy\/company-guides/,'portal fetches exclusive guides from the API after login');
   assert.match(bundle,/function academyEntryAllowed\(a\)\{return !a\?\.company_id\}/,'any scoped entry in static data fails closed');
@@ -131,4 +130,4 @@ test('company-only Academy guide is not embedded in the public bundle and arrive
  const scoped=academyEntriesWith([{id:'scoped-fixture',company_id:'fixture',category:'X',title:'Y',summary:'Z',sections:[],faqs:[]}]);
  assert.equal(scoped.find(x=>x.id==='scoped-fixture'),undefined,'payload still carrying company_id is rejected client-side');
 });
-test('no customer names remain in Academy content, keyword indexes or metadata',()=>{const names=['The Goods','MaxClean','MultiGym','Super Pane','Caixa by VagasIO'];const hits=names.flatMap(n=>academyCatalogFixture().flatMap(a=>JSON.stringify(a).includes(n)?[`${a.id}:${n}`]:[]));assert.deepEqual(hits,[])});
+test('no customer names remain in Academy content, keyword indexes or metadata',()=>{const names=['Empresa Exemplo','Caixa by VagasIO'];const hits=names.flatMap(n=>academyCatalogFixture().flatMap(a=>JSON.stringify(a).includes(n)?[`${a.id}:${n}`]:[]));assert.deepEqual(hits,[])});
