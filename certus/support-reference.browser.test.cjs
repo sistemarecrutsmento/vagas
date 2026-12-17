@@ -52,7 +52,14 @@ test('support center matches the supplied desktop/mobile composition and keeps k
  assert.equal(await desktop.page.locator('#help-open-academy').count(),1,'Academy remains accessible from the Help screen');
 assert.ok(await desktop.page.locator('[data-help-article^="academy:"]').count()>=5,'empty backend knowledge base is filled by the first local Academy guides');
  await desktop.page.locator('#help-kb-all').click();
- assert.equal(await desktop.page.locator('[data-help-article^="academy:"]').count(),33,'Help > See all opens every local Academy article when the API knowledge base is empty');
+ assert.equal(await desktop.page.locator('[data-help-article^="academy:"]').count(),32,'Help > See all filters the company-only guide outside its owner company');
+ assert.equal(await desktop.page.locator('[data-help-article="academy:regularizacao-historica-escala"]').count(),0,'the private guide direct slug is absent from another company support list');
+ await desktop.page.locator('#help-kb-search').fill('The Goods');
+ await desktop.page.waitForTimeout(350);
+ assert.equal(await desktop.page.locator('#help-article-list [data-help-article]').count(),0,'search for client name returns no guides in another company');
+ await desktop.page.locator('#help-kb-search').fill('academy:regularizacao-historica-escala');
+ await desktop.page.waitForTimeout(350);
+ assert.equal(await desktop.page.locator('#help-article-list [data-help-article]').count(),0,'direct-slug search cannot find private guide');
  await desktop.page.locator('#help-kb-search').fill('Associar uma escala ao colaborador');
  await desktop.page.waitForTimeout(350);
  assert.ok(await desktop.page.locator('#help-article-list [data-help-article]').count()>=1,'Help search finds the updated schedule guide');
