@@ -107,10 +107,27 @@ test('active dashboard and compatibility bundle render the same operational jour
 
 const academyCatalogSource=fs.readFileSync(path.join(dir,'academy-content.js'),'utf8');
 function academyCatalogFixture(){const m=academyCatalogSource.match(/window\.CERTUS_ACADEMY_DATA\s*=\s*([\s\S]*);\s*$/);assert.ok(m);return JSON.parse(m[1])}
-function academyEntriesFor(companyInfo){const a=portalApp.match(/function academyEntryAllowed\(a\)\{[^}]+\}/)?.[0],e=portalApp.match(/function academyEntries\(\)\{[^}]+\}/)?.[0];assert.ok(a&&e);return vm.runInNewContext(`${a};${e};academyEntries()`,{window:{CERTUS_ACADEMY_DATA:academyCatalogFixture()},user:{company:companyInfo}})}
-test('tenant-only Academy guide is excluded from list and search and direct links fail closed',()=>{
- const id='regularizacao-historica-escala',owner='51376866-94c7-44c4-9acf-b6b2ccebb0fe',items=academyCatalogFixture(),guide=items.find(x=>x.id===id);assert.ok(guide);assert.equal(guide.company_id,owner);
- assert.match(portalApp,/function academyFiltered\(\).*academyEntries\(\)\.filter/);assert.match(portalApp,/function showAcademyArticle\(id\).*academyEntries\(\)\.find/);assert.match(portalApp,/kb\.items\.filter\(academyEntryAllowed\)/);assert.match(portalApp,/academy:regularizacao-historica-escala.*?Artigo não encontrado/);
- const other=academyEntriesFor({id:'other-fixture',slug:'other-fixture'}),goods=academyEntriesFor({id:owner,slug:'the-goods'});assert.equal(other.find(x=>x.id===id),undefined);assert.ok(goods.find(x=>x.id===id));assert.equal(other.filter(x=>JSON.stringify(x).toLowerCase().includes('the goods')).length,0);assert.equal(other.length,items.length-1);
+function academyEntriesWith(companyGuides){const block=portalApp.match(/let academyCompanyGuides=[\s\S]*?(?=async function loadAcademyCompanyGuides)/)?.[0];assert.ok(block,'academy company-guides merge block exists');return vm.runInNewContext(`${block};academyCompanyGuides=${JSON.stringify(companyGuides)};academyEntries()`,{window:{CERTUS_ACADEMY_DATA:academyCatalogFixture()}})}
+test('company-only Academy guide is not embedded in the public bundle and arrives only via the authenticated API',()=>{
+ const id='regularizacao-historica-escala',items=academyCatalogFixture();
+ assert.equal(items.length,32);
+ assert.equal(items.find(x=>x.id===id),undefined,'exclusive guide must not ship in academy-content.js');
+ assert.doesNotMatch(academyCatalogSource,/company_id/,'public bundle carries no company scope');
+ for(const bundle of [company,portalApp]){
+  assert.match(bundle,/\/api\/support\/academy\/company-guides/,'portal fetches exclusive guides from the API after login');
+  assert.match(bundle,/function academyEntryAllowed\(a\)\{return !a\?\.company_id\}/,'any scoped entry in static data fails closed');
+  assert.match(bundle,/await loadAcademyCompanyGuides\(\);return renderAcademy\(\)/,'Academy loads company guides before rendering');
+ }
+ assert.match(portalApp,/function academyFiltered\(\).*academyEntries\(\)\.filter/);
+ assert.match(portalApp,/function showAcademyArticle\(id\).*academyEntries\(\)\.find/);
+ assert.match(portalApp,/kb\.items\.filter\(academyEntryAllowed\)/);
+ const withoutApi=academyEntriesWith([]);
+ assert.equal(withoutApi.length,32);
+ assert.equal(withoutApi.find(x=>x.id===id),undefined,'API failure or other company: guide simply does not appear');
+ const withApi=academyEntriesWith([{id,category:'Jornadas e escalas',title:'Guia exclusivo fictício',summary:'Fixture',audience:['RH'],minutes:1,sections:[],faqs:[],related:[]}]);
+ assert.equal(withApi.length,33);
+ assert.ok(withApi.find(x=>x.id===id),'owner company receives the guide from the API and it joins the catalog');
+ const scoped=academyEntriesWith([{id:'scoped-fixture',company_id:'fixture',category:'X',title:'Y',summary:'Z',sections:[],faqs:[]}]);
+ assert.equal(scoped.find(x=>x.id==='scoped-fixture'),undefined,'payload still carrying company_id is rejected client-side');
 });
-test('no customer names remain in Academy content, keyword indexes or metadata',()=>{const names=['The Goods','MaxClean','MultiGym','Super Pane','Caixa by VagasIO'];const hits=names.flatMap(n=>academyCatalogFixture().flatMap(a=>JSON.stringify(a).includes(n)?[`${a.id}:${n}`]:[]));assert.deepEqual(hits,[])});
+test('no customer names remain in Academy content, keyword indexes or metadata',()=>{const names=['Empresa Exemplo','Caixa by VagasIO'];const hits=names.flatMap(n=>academyCatalogFixture().flatMap(a=>JSON.stringify(a).includes(n)?[`${a.id}:${n}`]:[]));assert.deepEqual(hits,[])});

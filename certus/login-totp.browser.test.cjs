@@ -24,14 +24,14 @@ test('Management login handles Master-user TOTP in-page, not a dismissible promp
   if(url.pathname==='/api/auth/login')return json({two_factor_required:true,challenge_token:'fixture-management-totp-challenge',expires_in:300});
   if(url.pathname==='/api/auth/totp/verify'){
    assert.equal(body.challenge_token,'fixture-management-totp-challenge');assert.equal(body.code,'123456');
-   return json({access_token:'fixture-management-session',token_type:'Bearer',expires_in:7200,persistent:false,user:{id:'fixture-manager',name:'MaxClean QA',email:'manager@example.test',role:'company_admin',must_change_password:false,company:{id:'fixture-company',slug:'maxclean-solucoes',name:'MaxClean-soluções'}}});
+   return json({access_token:'fixture-management-session',token_type:'Bearer',expires_in:7200,persistent:false,user:{id:'fixture-manager',name:'Gestor Exemplo',email:'manager@example.test',role:'company_admin',must_change_password:false,company:{id:'fixture-company',slug:'empresa-exemplo',name:'Empresa Exemplo'}}});
   }
-  if(url.pathname==='/api/me')return json({id:'fixture-manager',name:'MaxClean QA',role:'company_admin',company:{id:'fixture-company',slug:'maxclean-solucoes',name:'MaxClean-soluções'}});
+  if(url.pathname==='/api/me')return json({id:'fixture-manager',name:'Gestor Exemplo',role:'company_admin',company:{id:'fixture-company',slug:'empresa-exemplo',name:'Empresa Exemplo'}});
   return json({items:[],companies:[],branches:[],departments:[],schedules:[],total:0});
  });
  await page.goto(`${origin}/index.html`,{waitUntil:'domcontentloaded'});
  await page.locator('#login-form').waitFor();
- await page.locator('[name="slug"]').fill('MaxClean-soluções');
+ await page.locator('[name="slug"]').fill('Empresa Exemplo');
  await page.locator('#login-form [name="email"]').fill('manager@example.test');
  await page.locator('[name="password"]').fill('fixture-only-password');
  await page.locator('#login-submit').click();
@@ -44,6 +44,6 @@ test('Management login handles Master-user TOTP in-page, not a dismissible promp
  await page.waitForFunction(()=>sessionStorage.getItem('certus_token')==='fixture-management-session',null,{timeout:10000});
  assert.deepEqual(dialogs,[],'login must not use browser prompt/confirm dialogs');
  assert.deepEqual(apiCalls.filter(c=>c.path.startsWith('/api/auth/')).map(c=>c.path),['/api/auth/login','/api/auth/totp/verify']);
- assert.equal(apiCalls[0].body.company_slug,'MaxClean-soluções');
+ assert.equal(apiCalls[0].body.company_slug,'Empresa Exemplo');
  assert.equal(apiCalls[1].body.code,'123456');
 });

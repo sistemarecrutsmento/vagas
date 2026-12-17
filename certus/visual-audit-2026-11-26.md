@@ -3,7 +3,7 @@
 ## Escopo efetivamente conferido
 
 - Portal Master: navegação pelas 14 áreas superiores (visão geral, empresas, planos, contratos, financeiro, suporte, monitoramento, dispositivos, implantação, configurações globais, catálogo de recursos, comunicados, acessos e auditoria). Foram revisadas a estrutura e as regras responsivas compartilhadas; a captura real detalhada foi feita na área Auditoria e Logs, em desktop.
-- Acesso de gestão da The Goods: navegação por Jornadas e inspeção dos padrões de empresa/colaborador; nenhuma operação de negócio foi executada na auditoria.
+- Acesso de gestão da Empresa Exemplo: navegação por Jornadas e inspeção dos padrões de empresa/colaborador; nenhuma operação de negócio foi executada na auditoria.
 - Portal público/login e terminal: consulta de HTML, estilos responsivos e uso de service worker.
 - Revisão estática dos componentes responsivos globais do Portal Master e da gestão.
 
@@ -23,9 +23,9 @@
 - Incremento de versão dos assets/cache para que a atualização seja efetivamente carregada após eventual publicação.
 - Testes estáticos e Playwright previstos para as 14 páginas principais do Master, em 1440×900 e 390×844, incluindo tabela com datas, identificadores e JSON comprido.
 
-## Portal de gestão da The Goods — conferência adicional ao vivo
+## Portal de gestão da Empresa Exemplo — conferência adicional ao vivo
 
-A sessão autenticada Master foi usada para abrir a sessão temporária auditada da The Goods, sem gravar alterações. Em desktop, foram percorridas as telas Visão geral, Funcionários, Registros de ponto, Ajustes, Acessos de funcionários, Banco de horas, Jornadas, Terminais e dispositivos, Relatórios e exportações, Segurança, Configurações, Filiais, Inconsistências diárias e Assinatura. Foi aberto e fechado (sem salvar) o modal Criar acesso.
+A sessão autenticada Master foi usada para abrir a sessão temporária auditada da Empresa Exemplo, sem gravar alterações. Em desktop, foram percorridas as telas Visão geral, Funcionários, Registros de ponto, Ajustes, Acessos de funcionários, Banco de horas, Jornadas, Terminais e dispositivos, Relatórios e exportações, Segurança, Configurações, Filiais, Inconsistências diárias e Assinatura. Foi aberto e fechado (sem salvar) o modal Criar acesso.
 
 Achados visuais específicos da gestão:
 

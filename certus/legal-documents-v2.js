@@ -4,10 +4,9 @@
 const roles=new Set(['company_admin','manager','hr','supervisor']);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const tenant='219932e2-9809-410e-9845-48c61133b433';
 const base=(apiBase,companyId)=>apiBase+'/api/companies/'+encodeURIComponent(companyId)+'/legal-documents-v2';
 async function fetchAvailable({apiBase,token,companyId,role,fetchImpl=fetch}){
- if(companyId!==tenant||!roles.has(role)||!token)throw Error('Área de documentos indisponível para este perfil.');
+ if(!uuid.test(String(companyId||''))||!roles.has(role)||!token)throw Error('Área de documentos indisponível para este perfil.');
  const r=await fetchImpl(base(apiBase,companyId),{headers:{Authorization:'Bearer '+token,Accept:'application/json'},cache:'no-store'});
  const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Não foi possível consultar os documentos.');
  if(!Array.isArray(d.items))throw Error('Resposta inválida.');
