@@ -105,36 +105,6 @@ test('homologation: both portal bundles preserve the official header, permission
 
 test('active dashboard and compatibility bundle render the same operational journey categories',()=>{const get=s=>s.slice(s.indexOf('function renderDashboardSituation('),s.indexOf('const DASHBOARD_REQUEST_FALLBACK_MS='));const active=fs.readFileSync(path.join(dir,'operacao-schedules-v2.js'),'utf8');assert.equal(get(active),get(company));assert.match(get(active),/Jornada em andamento/);assert.match(get(active),/sit\.registered_presence/);});
 
-const academyContent = fs.readFileSync(path.join(dir, 'academy-content.js'), 'utf8');
-function academyFixture() {
-  const match = academyContent.match(/window\.CERTUS_ACADEMY_DATA\s*=\s*([\s\S]*);\s*$/);
-  assert.ok(match, 'Academy catalog must remain a JSON-compatible array');
-  return JSON.parse(match[1]);
-}
-function academyForCompany(companyInfo) {
-  const sandbox = { window: { CERTUS_ACADEMY_DATA: academyFixture() }, user: { company: companyInfo } };
-  const allowed = company.match(/function academyEntryAllowed\(a\)\{[^}]+\}/)?.[0];
-  const entries = company.match(/function academyEntries\(\)\{[^}]+\}/)?.[0];
-  assert.ok(allowed && entries, 'Academy filter functions must exist');
-  return vm.runInNewContext(`${allowed};${entries};academyEntries()`, sandbox);
-}
-test('The Goods historical schedule guide is tenant-scoped in Academy and support knowledge', () => {
-  const guideId = 'regularizacao-historica-escala';
-  assert.match(company, /function academyEntryAllowed\(a\).*?user\?\.company\?\.id==='51376866-94c7-44c4-9acf-b6b2ccebb0fe'&&user\?\.company\?\.slug==='the-goods'/);
-  assert.match(company, /kb\.items\.filter\(academyEntryAllowed\)/);
-  const forOther = academyForCompany({ id: 'other-company-fixture', slug: 'other-company' });
-  const forTheGoods = academyForCompany({ id: '51376866-94c7-44c4-9acf-b6b2ccebb0fe', slug: 'the-goods' });
-  assert.equal(forOther.some(x => x.id === guideId), false);
-  assert.equal(forTheGoods.some(x => x.id === guideId), true);
-  assert.equal(forOther.length, academyFixture().length - 1);
-});
-test('Academy catalog has no other named customer references', () => {
-  const catalog = academyFixture();
-  const namedCustomerNames = ['The Goods', 'MaxClean', 'MultiGym', 'Super Pane', 'Caixa by VagasIO'];
-  const matches = namedCustomerNames.flatMap(name => catalog.flatMap(article => JSON.stringify(article).includes(name) ? [article.id + ':' + name] : []));
-  assert.deepEqual(matches, [ 'regularizacao-historica-escala:The Goods' ]);
-});
-
 const academyCatalogSource = fs.readFileSync(path.join(dir, 'academy-content.js'), 'utf8');
 function academyCatalogFixture() {
  const match=academyCatalogSource.match(/window\.CERTUS_ACADEMY_DATA\s*=\s*([\s\S]*);\s*$/);
@@ -143,7 +113,7 @@ function academyCatalogFixture() {
 function academyEntriesFor(companyInfo) {
  const allowed=portalApp.match(/function academyEntryAllowed\(a\)\{[^}]+\}/)?.[0];
  const entries=portalApp.match(/function academyEntries\(\)\{[^}]+\}/)?.[0];
- assert.ok(allowed&&entries,'tenant filter must be in the actual served app bundle');
+ assert.ok(allowed&&entries,'tenant filter must be in actual served app bundle');
  return vm.runInNewContext(`${allowed};${entries};academyEntries()`,{window:{CERTUS_ACADEMY_DATA:academyCatalogFixture()},user:{company:companyInfo}});
 }
 test('served Academy scopes The Goods guide in list, search, detail and support knowledge',()=>{
@@ -157,7 +127,7 @@ test('served Academy scopes The Goods guide in list, search, detail and support 
  assert.equal(other.filter(x=>JSON.stringify(x).toLocaleLowerCase('pt-BR').includes('the goods')).length,0);
  assert.equal(other.find(x=>x.id===id),undefined); assert.equal(other.length,catalog.length-1);
 });
-test('no client company names remain in Academy guide copy, keywords or metadata',()=>{
+test('no customer company names remain in Academy guide copy, keywords or metadata',()=>{
  const catalog=academyCatalogFixture(),names=['The Goods','MaxClean','MultiGym','Super Pane','Caixa by VagasIO'];
  const hits=names.flatMap(name=>catalog.flatMap(a=>JSON.stringify(a).includes(name)?[`${a.id}:${name}`]:[]));
  assert.deepEqual(hits,[]);
