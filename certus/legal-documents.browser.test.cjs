@@ -23,13 +23,13 @@ test('legal documents remain available through authorized routes and the capabil
     assert.equal(visible({role,company:{id:tenant}}),true);
     assert.equal(visible({role,company_id:tenant}),true);
     assert.equal(visible({role,company:{id:'11111111-1111-4111-8111-111111111111',name:'Empresa Exemplo'}}),true,'menu follows the server capability, not a company id in the bundle');
-    assert.equal(visible({role}),false);
+    assert.equal(visible({role}),true,'capability comes from the authenticated session, not a company id');
   }
   assert.equal(visible({role:'employee',company:{id:tenant}}),false);
   assert.equal(visible({role:'unknown',company:{id:tenant}}),false);
   assert.equal(visible({role:'company_admin',company:{id:tenant},scope:'master_company',is_superadmin:true}),false);
   assert.match(indexHtml,/legal-documents-v2\.js/);
-  assert.match(portalShell,/\.\.\.\(showEmpresa ExemploLegalDocumentsMenu\(user\)\?\['documents'\]:\[\]\)/);
+  assert.match(portalShell,/\.\.\.\(showLegalDocumentsMenu\(user\)\?\['documents'\]:\[\]\)/);
   assert.match(indexHtml,/legal-documents-menu=20261210-v1/);
   assert.match(serviceWorker,/legal-documents-menu=20261210-v1/);
   assert.match(portalShell, /if\(v==='documents'\)return await renderLegalDocuments\(\)/);
