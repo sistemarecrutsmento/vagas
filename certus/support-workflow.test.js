@@ -6,6 +6,7 @@ const vm = require('node:vm');
 const path = require('node:path');
 const dir = __dirname;
 const company = fs.readFileSync(path.join(dir, 'operacao.js'), 'utf8');
+const portalApp = fs.readFileSync(path.join(dir, 'operacao-schedules-v2.js'), 'utf8');
 const masterHtml = fs.readFileSync(path.join(dir, 'master.html'), 'utf8');
 const css = fs.readFileSync(path.join(dir, 'operacao.css'), 'utf8');
 function masterApplicationScript(html) {
@@ -132,4 +133,32 @@ test('Academy catalog has no other named customer references', () => {
   const namedCustomerNames = ['The Goods', 'MaxClean', 'MultiGym', 'Super Pane', 'Caixa by VagasIO'];
   const matches = namedCustomerNames.flatMap(name => catalog.flatMap(article => JSON.stringify(article).includes(name) ? [article.id + ':' + name] : []));
   assert.deepEqual(matches, [ 'regularizacao-historica-escala:The Goods' ]);
+});
+
+const academyCatalogSource = fs.readFileSync(path.join(dir, 'academy-content.js'), 'utf8');
+function academyCatalogFixture() {
+ const match=academyCatalogSource.match(/window\.CERTUS_ACADEMY_DATA\s*=\s*([\s\S]*);\s*$/);
+ assert.ok(match,'Academy catalog must remain JSON-compatible'); return JSON.parse(match[1]);
+}
+function academyEntriesFor(companyInfo) {
+ const allowed=portalApp.match(/function academyEntryAllowed\(a\)\{[^}]+\}/)?.[0];
+ const entries=portalApp.match(/function academyEntries\(\)\{[^}]+\}/)?.[0];
+ assert.ok(allowed&&entries,'tenant filter must be in the actual served app bundle');
+ return vm.runInNewContext(`${allowed};${entries};academyEntries()`,{window:{CERTUS_ACADEMY_DATA:academyCatalogFixture()},user:{company:companyInfo}});
+}
+test('served Academy scopes The Goods guide in list, search, detail and support knowledge',()=>{
+ const id='regularizacao-historica-escala',owner='51376866-94c7-44c4-9acf-b6b2ccebb0fe',catalog=academyCatalogFixture(),guide=catalog.find(x=>x.id===id);
+ assert.ok(guide); assert.equal(guide.company_id,owner);
+ assert.match(portalApp,/function academyFiltered\(\).*academyEntries\(\)\.filter/);
+ assert.match(portalApp,/function showAcademyArticle\(id\).*academyEntries\(\)\.find/);
+ assert.match(portalApp,/kb\.items\.filter\(academyEntryAllowed\)/);
+ const other=academyEntriesFor({id:'other-fixture',slug:'other-fixture'}),goods=academyEntriesFor({id:owner,slug:'the-goods'});
+ assert.equal(other.some(x=>x.id===id),false); assert.equal(goods.some(x=>x.id===id),true);
+ assert.equal(other.filter(x=>JSON.stringify(x).toLocaleLowerCase('pt-BR').includes('the goods')).length,0);
+ assert.equal(other.find(x=>x.id===id),undefined); assert.equal(other.length,catalog.length-1);
+});
+test('no client company names remain in Academy guide copy, keywords or metadata',()=>{
+ const catalog=academyCatalogFixture(),names=['The Goods','MaxClean','MultiGym','Super Pane','Caixa by VagasIO'];
+ const hits=names.flatMap(name=>catalog.flatMap(a=>JSON.stringify(a).includes(name)?[`${a.id}:${name}`]:[]));
+ assert.deepEqual(hits,[]);
 });
