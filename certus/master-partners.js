@@ -25,6 +25,10 @@
 (() => {
 'use strict';
 const API_BASE = 'https://certus-api.onrender.com';
+/* Token real da sessão Master, só em memória no runtime. Nunca ler de
+   sessionStorage: 'certus_token' é o token de suporte da Gestão e o
+   Master não persiste token (decisão do Fábio, 22/12). */
+const masterToken = () => window.CertusMasterSession?.getToken?.() || '';
 const esc = v => String(v ?? '—').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = v => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)))
   ? '—' : Number(v).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
@@ -199,7 +203,7 @@ function renderPartnerEvidence(data, partnerId) {
 async function fetchPartnerEvidence(apiGet, partnerId) {
   if (!partnerId) throw Error('Não foi possível identificar o parceiro. Recarregue a ficha e tente de novo.');
   if (typeof apiGet === 'function') return apiGet(partnerEvidencePath(partnerId));
-  const token = sessionStorage.getItem('certus_token') || '';
+  const token = masterToken();
   const r = await fetch(API_BASE + partnerEvidencePath(partnerId), {
     headers:{Accept:'application/json', Authorization:'Bearer ' + token}, cache:'no-store'});
   const d = await r.json().catch(() => ({}));
@@ -1053,7 +1057,7 @@ function bind({apiGet, apiWrite, refresh}) {
       if (selfiePath) {
         const slot = box.querySelector('[data-contract-evidence-selfie]');
         try {
-          const token = sessionStorage.getItem('certus_token') || '';
+          const token = masterToken();
           const r = await fetch(API_BASE + selfiePath, {
             headers:{Accept:'image/*', Authorization:'Bearer ' + token}, cache:'no-store'});
           const type = String(r.headers.get('content-type') || '');
@@ -1073,7 +1077,7 @@ function bind({apiGet, apiWrite, refresh}) {
   root.querySelectorAll('[data-contract-download]').forEach(b => b.onclick = async () => {
     b.disabled = true;
     try {
-      const token = sessionStorage.getItem('certus_token') || '';
+      const token = masterToken();
       const r = await fetch(API_BASE + '/api/master/partners/'
         + encodeURIComponent(b.dataset.contractDownload) + '/contract.pdf',
         {headers:{Accept:'application/pdf', Authorization:'Bearer ' + token}, cache:'no-store'});
@@ -1180,7 +1184,7 @@ async function revokeMasterSession(fetchFn, tokenValue) {
 }
 async function masterLogout({fetchFn, storages, reload, timeoutMs = 5000} = {}) {
   const read = storage => { try { return storage?.getItem('certus_token') || ''; } catch { return ''; } };
-  const tokenValue = (storages || []).map(read).find(Boolean) || '';
+  const tokenValue = masterToken() || (storages || []).map(read).find(Boolean) || '';
   /* Limpeza local primeiro e sempre: mesmo sem rede, nada fica retomável. */
   const removed = clearSessionKeys(storages, isMasterSessionKey);
   let revoked = false;
