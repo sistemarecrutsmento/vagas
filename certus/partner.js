@@ -3,11 +3,19 @@
    valores em CENTAVOS (amount_cents, *_cents); comissão
    predicted|released|held|paid; contrato generated|accepted|signed|superseded
    com certus_signature_status not_requested|pending_manual|sealed|failed|null e aceite em
-   POST /api/partner/contract/accept {accept:true, sha256}; troca de senha
+   POST /api/partner/contract/accept {accept:true, sha256, current_password,
+   selfie_base64, selfie_content_type, device_model} (reauth: senha atual
+   obrigatória no aceite, Fábio 22/12, e selfie obrigatória JPEG/PNG/WebP
+   até 2 MB; senha e selfie nunca são guardadas em storage — a selfie vive
+   só na memória até o envio e a trilha completa fica só no Master); troca de senha
    exige a senha atual e nova com 14+ caracteres e devolve token novo.
    Segurança: arquivo público sem dado real/segredo; esc() em todo dado do
    servidor; token só em sessionStorage (some ao fechar a aba, nunca em URL
-   nem armazenamento permanente); logout por inatividade; hash do aceite guardado em
+   nem armazenamento permanente); Pix/documento chegam mascarados da API
+   (pix_key_masked/document_id_masked) e a tela nunca pede a chave completa;
+   Sair revoga a sessão no servidor (POST /api/partner/auth/logout) e apaga
+   as chaves locais mesmo se a chamada falhar — cópia do token para de valer;
+   logout por inatividade também revoga; hash do aceite guardado em
    variável de fechamento (nunca lido do DOM) e conferido pelo servidor. */
 (() => {
 'use strict';
@@ -88,8 +96,11 @@ const MOVEMENT_LABEL = {
 };
 const movementLabel = a => MOVEMENT_LABEL[a?.action] || 'Movimentação da parceria';
 
-/* Documento e Pix nunca aparecem completos na tela (só os 2/4 últimos). */
+/* Documento e Pix chegam mascarados da API (pix_key_masked /
+   document_id_masked); valor já mascarado (com •) passa direto, sem
+   mascarar de novo. O fallback mascara aqui se a API antiga mandar completo. */
 const maskDocument = v => {
+  if (String(v || '').includes('•')) return String(v);
   const d = String(v || '').replace(/\D/g, '');
   if (!d) return 'não cadastrado';
   const tail = d.slice(-2);
@@ -97,7 +108,11 @@ const maskDocument = v => {
   if (d.length === 14) return '••.•••.•••/••••-' + tail;
   return '•••' + tail;
 };
-const maskPix = v => v ? '•••' + String(v).slice(-4) : 'não cadastrada';
+const maskPix = v => !v ? 'não cadastrada'
+  : String(v).includes('•') ? String(v) : '•••' + String(v).slice(-4);
+const maskedPixOf = p => maskPix(p?.pix_key_masked || p?.pix_masked || p?.pix_key);
+const maskedDocumentOf = p =>
+  maskDocument(p?.document_id_masked || p?.document_masked || p?.document_id);
 
 /* Estado do contrato para a tela: um rótulo claro por combinação
    status + selo da Certus, sem código interno cru. */
@@ -131,21 +146,67 @@ function contractState(c) {
     detail:'Não foi possível confirmar a situação do contrato. Recarregue a página; se continuar, fale com a Certus.'};
 }
 
-/* Aceite só com leitura confirmada, texto carregado e hash válido.
-   O hash vem do objeto recebido da API (fechamento), nunca de campo da tela:
-   adulterar o DOM não muda o que é enviado, e o servidor confere o hash
-   contra a versão atual antes de registrar. */
-function buildAcceptPayload(c, readConfirmed) {
-  if (!c || readConfirmed !== true) return null;
-  if (!contractState(c)?.canAccept) return null;
-  if (!String(c.body_text || '').trim()) return null;
-  if (!/^[a-f0-9]{64}$/i.test(String(c.sha256 || ''))) return null;
-  return {accept:true, sha256:String(c.sha256)};
+/* Aceite só com leitura confirmada, texto carregado, hash válido, a senha
+   atual do parceiro (reauth, Fábio 22/12) E a selfie de quem aceita:
+   sessão aberta esquecida não aceita contrato sozinha. O hash vem do
+   objeto recebido da API (fechamento), nunca de campo da tela: adulterar
+   o DOM não muda o que é enviado, e o servidor confere hash, senha e
+   selfie (bytes/tipo/tamanho) antes de registrar. Senha e selfie só
+   viajam neste POST: nunca são guardadas em storage. */
+const contractReady = c => !!c && !!contractState(c)?.canAccept
+  && !!String(c.body_text || '').trim()
+  && /^[a-f0-9]{64}$/i.test(String(c.sha256 || ''));
+const SELFIE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const SELFIE_MAX_BYTES = 2 * 1024 * 1024; // mesmo limite da API (413 acima disso)
+function selfieFileError(file) {
+  if (!file) return 'Tire a selfie para aceitar o contrato.';
+  if (!SELFIE_MIMES.has(file.type))
+    return 'A selfie precisa ser uma foto (JPG, PNG ou WebP). Tire a foto pela câmera do aparelho e tente de novo.';
+  if (file.size > SELFIE_MAX_BYTES)
+    return 'A foto ficou grande demais (limite de 2 MB). Tire a selfie de novo, sem zoom e com a câmera na qualidade padrão, e tente outra vez.';
+  return '';
 }
-async function acceptContract(write, c, readConfirmed) {
-  const payload = buildAcceptPayload(c, readConfirmed);
-  if (!payload) throw Error('Confirme que leu o contrato completo antes de aceitar.');
+function validSelfie(selfie) {
+  const mime = selfie?.mime || selfie?.content_type || selfie?.contentType || '';
+  const base64 = typeof selfie?.base64 === 'string' ? selfie.base64.replace(/\s+/g, '') : '';
+  if (!SELFIE_MIMES.has(mime) || !base64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return false;
+  const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
+  return Math.floor(base64.length * 3 / 4) - padding <= SELFIE_MAX_BYTES;
+}
+function buildAcceptPayload(c, readConfirmed, currentPassword, selfie, deviceModel) {
+  if (readConfirmed !== true) return null;
+  if (!String(currentPassword || '')) return null;
+  if (!contractReady(c)) return null;
+  if (!validSelfie(selfie)) return null;
+  return {accept:true, sha256:String(c.sha256), current_password:String(currentPassword),
+    selfie_base64:selfie.base64,
+    selfie_content_type:selfie.mime || selfie.content_type || selfie.contentType,
+    device_model:String(deviceModel || '').slice(0, 120)};
+}
+async function acceptContract(write, c, readConfirmed, currentPassword, selfie, deviceModel) {
+  const payload = buildAcceptPayload(c, readConfirmed, currentPassword, selfie, deviceModel);
+  if (!payload) throw Error(readConfirmed !== true
+    ? 'Confirme que leu o contrato completo antes de aceitar.'
+    : !String(currentPassword || '')
+      ? 'Informe sua senha atual para confirmar o aceite do contrato.'
+      : !validSelfie(selfie)
+        ? 'Tire a selfie (foto JPG, PNG ou WebP de até 2 MB) para aceitar o contrato.'
+        : 'Confirme que leu o contrato completo antes de aceitar.');
   return write('/api/partner/contract/accept', 'POST', payload);
+}
+function bytesToBase64(bytes) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+async function partnerDeviceModel() {
+  try {
+    const data = await navigator.userAgentData?.getHighEntropyValues?.(['model', 'platform']);
+    const model = [data?.platform, data?.model].filter(Boolean).join(' ').trim();
+    if (model) return model.slice(0, 120);
+  } catch { /* segue para o fallback */ }
+  return String(typeof navigator !== 'undefined' ? navigator.platform || '' : '').slice(0, 120);
 }
 
 async function api(path, {method = 'GET', body} = {}) {
@@ -174,7 +235,8 @@ async function api(path, {method = 'GET', body} = {}) {
       : raw || 'Não foi possível concluir. Tente novamente.'));
     err.status = r.status; err.code = d.code || '';
     if (r.status === 401 && token && !path.startsWith('/api/partner/auth/')) {
-      logout('Sua sessão expirou. Entre novamente com seu e-mail de parceiro.');
+      /* Sessão já inválida no servidor: só limpa local, sem revogar de novo. */
+      logout('Sua sessão expirou. Entre novamente com seu e-mail de parceiro.', {revoke:false});
     }
     throw err;
   }
@@ -192,11 +254,52 @@ function saveSession(newToken, partner) {
 }
 let currentContract = null;   // objeto da API; o hash do aceite sai daqui, não do DOM
 let contractNotice = '';
-function logout(note = '') {
+
+/* Logout de verdade (decisão do Fábio, 22/12): clicou Sair, a sessão é
+   revogada no servidor e cópia do token para de funcionar na hora.
+   A limpeza local acontece SEMPRE e primeiro, mesmo se a chamada de
+   revogação falhar/sem rede; a revogação vai com keepalive para sobreviver
+   à troca de tela. Rota no padrão das outras de auth do parceiro
+   (/api/partner/auth/login|forgot-password|reset-password|change-password). */
+const LOGOUT_PATH = '/api/partner/auth/logout';
+const isPartnerSessionKey = key =>
+  key === TOKEN_KEY || key === USER_KEY || /^certus[_-].*partner/i.test(String(key || ''));
+function clearSessionKeys(storages, isSessionKey) {
+  const removed = [];
+  for (const storage of storages || []) {
+    if (!storage) continue;
+    try {
+      const keys = [];
+      for (let i = 0; i < storage.length; i++) keys.push(storage.key(i));
+      for (const key of keys) {
+        if (key && isSessionKey(key)) { storage.removeItem(key); removed.push(key); }
+      }
+    } catch { /* armazenamento indisponível: segue para o próximo */ }
+  }
+  return removed;
+}
+async function revokeSession(fetchFn, path, tokenValue) {
+  if (!tokenValue) return false;
+  try {
+    const r = await fetchFn(API + path, {
+      method:'POST',
+      headers:{Accept:'application/json', 'Content-Type':'application/json',
+               Authorization:'Bearer ' + tokenValue},
+      body:'{}', cache:'no-store', credentials:'omit', keepalive:true
+    });
+    return !!r?.ok;
+  } catch { return false; }
+}
+function logout(note = '', {revoke = true} = {}) {
+  const tokenToRevoke = token;
   token = ''; user = null; dash = null; currentContract = null; contractNotice = '';
-  sessionStorage.removeItem(TOKEN_KEY);
-  sessionStorage.removeItem(USER_KEY);
+  clearTimeout(idleTimer);
+  let local = null;
+  try { local = localStorage; } catch { local = null; }
+  clearSessionKeys([sessionStorage, local], isPartnerSessionKey);
   showLogin(note);
+  if (revoke && tokenToRevoke && !DEMO)
+    revokeSession(fetch, LOGOUT_PATH, tokenToRevoke);
 }
 
 /* ---------- Login ---------- */
@@ -526,7 +629,7 @@ async function viewComissoes() {
             c => `Liberada em ${date(c.released_at)} · em conferência`)
         : '')
     + `<article class="card"><h2>Para onde a comissão é paga</h2>
-        <p class="sub">Para a chave Pix cadastrada aqui no portal (aba Conta): <b>${esc(maskPix(p.pix_key))}</b>${p.pix_holder_name ? ' · ' + esc(p.pix_holder_name) : ''}.
+        <p class="sub">Para a chave Pix cadastrada aqui no portal (aba Conta): <b>${esc(maskedPixOf(p))}</b>${p.pix_holder_name ? ' · ' + esc(p.pix_holder_name) : ''}.
         Se trocar de chave, atualize na aba Conta <b>antes</b> do pagamento — a Certus paga na chave que estiver cadastrada ali.</p>
         <button class="btn" type="button" data-goto="conta">Conferir minha chave Pix</button></article>`
     + block('paid', 'Pagas', t.paid_cents, 'Histórico do que já foi pago a você.',
@@ -578,7 +681,7 @@ const CONTRACT_SUMMARY = [
 function contractHtml(c) {
   const state = contractState(c);
   const accepted = c.accepted_at || c.signed_at;
-  const canAccept = state.canAccept && buildAcceptPayload(c, true) !== null;
+  const canAccept = contractReady(c);
   return heading('Contrato da parceria', 'Leia com calma: é aqui que você aceita, sem papel e sem sair do portal.')
     + `<article class="card contract-status">
         <p><span class="pill ${state.key === 'sealed' ? 'dark' : state.key === 'awaiting_acceptance' ? 'rosa' : ''}">${esc(state.label)}</span></p>
@@ -608,7 +711,17 @@ function contractHtml(c) {
         ${canAccept ? `<form id="contract-accept-form">
           <label class="accept-check"><input type="checkbox" id="contract-read">
             <span>Li o contrato completo acima e aceito as condições da parceria.</span></label>
-          <p class="sub">Ao aceitar, ficam registrados seu login, data, hora e a versão exata do texto que você leu.
+          <label class="label">Sua selfie (obrigatória para aceitar)
+            <input type="file" id="contract-selfie" accept="image/jpeg,image/png,image/webp" capture="user" required>
+            <small>Tire uma selfie sua, de frente, com o rosto bem visível (JPG, PNG ou WebP, até 2 MB).
+              Ela faz parte da trilha de prova do aceite, visível só para a Certus, e não fica guardada neste aparelho.</small></label>
+          <div id="contract-selfie-preview"></div>
+          <label class="label">Sua senha atual (para confirmar o aceite)
+            <input type="password" id="contract-password" name="current_password"
+              autocomplete="current-password" required>
+            <small>É a mesma senha que você usa para entrar aqui. Ela confirma que é você aceitando e não fica guardada.</small></label>
+          <p class="sub">Ao aceitar, ficam registrados seu login, data, hora, a versão exata do texto que você leu,
+            o IP, o aparelho, o navegador e a selfie — assinatura eletrônica avançada (Lei nº 14.063/2020).
             Em seguida a Certus sela o contrato com o e-CNPJ dela (SafeID); se o selo entrar na fila manual,
             seu aceite continua valendo e o status aqui mostra “aguardando selo”.</p>
           <button class="btn btn-primary accept-btn" type="submit" id="contract-accept-btn" disabled>Li e aceito o contrato</button>
@@ -654,7 +767,7 @@ async function downloadContract(signed) {
 function pixCard(p) {
   return `<article class="card"><h2>Chave Pix para receber comissão</h2>
         <p class="sub">É para a chave cadastrada <b>aqui no portal</b> que a Certus paga suas comissões.
-          Chave atual: <b>${esc(maskPix(p.pix_key))}</b>${p.pix_holder_name ? ' · ' + esc(p.pix_holder_name) : ''}
+          Chave atual: <b>${esc(maskedPixOf(p))}</b>${p.pix_holder_name ? ' · ' + esc(p.pix_holder_name) : ''}
           (mostramos só o final, por segurança). Para trocar, preencha a chave nova completa
           e confirme com a sua senha atual. Toda troca fica registrada em auditoria.</p>
         <div id="pix-notice" class="notice" role="alert" hidden></div>
@@ -673,7 +786,7 @@ function viewConta() {
   return heading('Minha conta', 'Seus dados de contato e de recebimento.')
     + `<article class="card"><h2>Dados da parceria</h2><div class="list">
         <div class="list-item"><div>Parceiro</div><b>${esc(p.display_name || '—')}</b></div>
-        <div class="list-item"><div>CNPJ/CPF</div><b>${esc(maskDocument(p.document_id))}</b></div>
+        <div class="list-item"><div>CNPJ/CPF</div><b>${esc(maskedDocumentOf(p))}</b></div>
         <div class="list-item"><div>Contato</div><b>${esc(p.contact_name || '—')}</b></div>
         <div class="list-item"><div>E-mail de acesso</div><b>${esc(p.email || user?.email || '—')}</b></div>
         <div class="list-item"><div>Endereço</div><b>${esc(address || '—')}</b></div>
@@ -735,7 +848,53 @@ function bindView() {
   document.querySelector('[data-contract-reload]')?.addEventListener('click', () => { contractNotice = ''; render(); });
   const readBox = $('#contract-read');
   const acceptBtn = $('#contract-accept-btn');
-  if (readBox && acceptBtn) readBox.addEventListener('change', () => { acceptBtn.disabled = !readBox.checked; });
+  const passwordBox = $('#contract-password');
+  const selfieInput = $('#contract-selfie');
+  const selfiePreview = $('#contract-selfie-preview');
+  /* A selfie vive só nesta memória até o envio: nunca vai para
+     localStorage/sessionStorage nem fica na tela depois do aceite. */
+  let contractSelfie = null;
+  let selfiePreviewUrl = '';
+  const clearContractSelfie = () => {
+    contractSelfie = null;
+    if (selfieInput) selfieInput.value = '';
+    if (selfiePreview) selfiePreview.innerHTML = '';
+    if (selfiePreviewUrl) URL.revokeObjectURL(selfiePreviewUrl);
+    selfiePreviewUrl = '';
+  };
+  const syncAcceptBtn = () => {
+    if (acceptBtn) acceptBtn.disabled = !(readBox?.checked && passwordBox?.value && contractSelfie);
+  };
+  readBox?.addEventListener('change', syncAcceptBtn);
+  passwordBox?.addEventListener('input', syncAcceptBtn);
+  selfieInput?.addEventListener('change', async () => {
+    const file = selfieInput.files?.[0];
+    const errBox = $('#contract-error');
+    if (!file) return;
+    const fileError = selfieFileError(file);
+    if (fileError) {
+      clearContractSelfie();
+      if (errBox) { errBox.hidden = false; errBox.textContent = fileError; }
+      syncAcceptBtn();
+      return;
+    }
+    try {
+      contractSelfie = {base64: bytesToBase64(new Uint8Array(await file.arrayBuffer())), mime: file.type};
+      if (selfiePreviewUrl) URL.revokeObjectURL(selfiePreviewUrl);
+      selfiePreviewUrl = URL.createObjectURL(file);
+      if (selfiePreview) selfiePreview.innerHTML =
+        `<img alt="Prévia da sua selfie" src="${esc(selfiePreviewUrl)}" `
+        + 'style="max-width:180px;border-radius:12px;display:block;margin:8px 0">'
+        + '<span class="sub">Confira se é você, de frente e com o rosto visível. '
+        + 'Se não estiver boa, escolha a selfie de novo.</span>';
+      if (errBox) errBox.hidden = true;
+    } catch {
+      clearContractSelfie();
+      if (errBox) { errBox.hidden = false;
+        errBox.textContent = 'Não foi possível ler a foto neste aparelho. Tire a selfie de novo.'; }
+    }
+    syncAcceptBtn();
+  });
   $('#contract-accept-form')?.addEventListener('submit', async e => {
     e.preventDefault();
     const errBox = $('#contract-error');
@@ -744,10 +903,25 @@ function bindView() {
       errBox.textContent = 'Marque a confirmação de leitura para habilitar o aceite.';
       return;
     }
-    if (!confirm('Aceitar o contrato da parceria? Ficam registrados seu login, data, hora e a versão exata do texto lido.')) return;
+    if (!passwordBox?.value) {
+      errBox.hidden = false;
+      errBox.textContent = 'Informe sua senha atual para confirmar o aceite do contrato.';
+      passwordBox?.focus();
+      return;
+    }
+    if (!contractSelfie) {
+      errBox.hidden = false;
+      errBox.textContent = 'Tire a selfie (foto JPG, PNG ou WebP de até 2 MB) para aceitar o contrato.';
+      selfieInput?.focus();
+      return;
+    }
+    if (!confirm('Aceitar o contrato da parceria? Ficam registrados seu login, data, hora, a versão exata do texto lido e a sua selfie.')) return;
     acceptBtn.disabled = true; acceptBtn.textContent = 'Registrando aceite…';
     try {
-      const d = await acceptContract(apiWrite, currentContract, readBox.checked);
+      const d = await acceptContract(apiWrite, currentContract, readBox.checked, passwordBox.value,
+        contractSelfie, await partnerDeviceModel());
+      passwordBox.value = '';
+      clearContractSelfie();
       currentContract = d.contract || currentContract;
       const seal = d.certus_signature_status || currentContract?.certus_signature_status;
       contractNotice = seal === 'sealed'
@@ -758,9 +932,13 @@ function bindView() {
       if (dash?.partner?.status === 'pending_contract') dash.partner.status = 'active';
       render();
     } catch (err) {
+      if (passwordBox) passwordBox.value = ''; // senha não fica na tela após a tentativa
       errBox.hidden = false;
-      errBox.textContent = err.message + ' Se o texto tiver mudado, toque em “Recarregar contrato”, leia a versão atual e aceite de novo.';
-      acceptBtn.disabled = !readBox.checked; acceptBtn.textContent = 'Li e aceito o contrato';
+      errBox.textContent = /senha atual não confere/i.test(err.message)
+        ? 'A senha atual não confere. Confira a senha que você usa para entrar aqui e tente de novo — o contrato ainda não foi aceito.'
+        : err.message + ' Se o texto tiver mudado, toque em “Recarregar contrato”, leia a versão atual e aceite de novo.';
+      acceptBtn.textContent = 'Li e aceito o contrato';
+      syncAcceptBtn();
     }
   });
   document.querySelector('[data-contract-download]')?.addEventListener('click', e =>
@@ -794,8 +972,8 @@ function demoApi(path, method) {
   const p = {display_name:'Consultoria Exemplo RH', contact_name:'Parceiro Exemplo',
     email:'parceiro@exemplo.com.br', city:'Cidade Exemplo', state:'SP', status:'active',
     referral_code:'CERTUS-EXEMPLO', referral_clicks:42, must_change_password:false,
-    pix_key:'parceiro@exemplo.com.br', pix_holder_name:'Parceiro Exemplo',
-    document_id:'11222333000181', street:'Rua Exemplo', street_number:'100',
+    pix_key_masked:'•••m.br', pix_holder_name:'Parceiro Exemplo',
+    document_id_masked:'••.•••.•••/••••-81', street:'Rua Exemplo', street_number:'100',
     district:'Centro', postal_code:'01001000',
     rule:{commission_model:'percent_capped', commission_percent:20, commission_cap_cents:5000,
           commission_fixed_cents:null, discount_percent:40, first_month_free:true, free_system:true},
@@ -839,6 +1017,8 @@ if (DEMO) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {ruleText, money, moneyCents, esc, referralLink, movementLabel, filterReferrals, label,
     contractState, buildAcceptPayload, acceptContract, contractHtml, pixCard, maskDocument, maskPix,
+    selfieFileError, validSelfie, SELFIE_MAX_BYTES,
+    maskedPixOf, maskedDocumentOf, isPartnerSessionKey, clearSessionKeys, revokeSession, LOGOUT_PATH,
     CONTRACT_STATUS, CERTUS_SIGNATURE_STATUS, COMMISSION_STATUS, REFERRAL_STATUS, PARTNER_STATUS};
 }
 })();

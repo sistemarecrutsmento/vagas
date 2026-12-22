@@ -12,9 +12,19 @@
    regra exige o código de dois fatores do Master (campo `code`, igual ao
    lançamento manual de pagamento de assinatura) e fica auditada no servidor:
    marcar comissão como paga, segurar liberação, mudar regra, suspender e
-   reativar parceiro. Contrato de API: PORTAL-RELATORIO.md. */
+   reativar parceiro. Autorizado pelo Fábio em 22/12: código também ao CRIAR
+   parceiro e ao LANÇAR indicação manual (campo `code` no corpo, mesmo
+   padrão). Pix/documento chegam mascarados da API (pix_key_masked /
+   document_id_masked); a Pix completa só é buscada na fila, ao pagar, via
+   POST /api/master/partners/:id/pix/reveal {code, reason?} (2FA, id do
+   parceiro da comissão, auditado no servidor), some da tela
+   em 1 minuto e nunca fica salva. Sair do Master: este arquivo carrega antes
+   do master-runtime.js e intercepta o botão Sair dele para revogar a sessão
+   no servidor e apagar as chaves locais (ver installMasterLogout).
+   Contrato de API: PORTAL-RELATORIO.md. */
 (() => {
 'use strict';
+const API_BASE = 'https://certus-api.onrender.com';
 const esc = v => String(v ?? '—').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = v => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)))
   ? '—' : Number(v).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
@@ -65,7 +75,11 @@ let filter = {q:'', type:'', status:''};
 let lastCreated = null;   // acesso recém-criado/resetado: senha temporária só aparece aqui
 const referralLink = code => code
   ? 'https://vagasio.com.br/certus/cadastro.html?parceiro=' + encodeURIComponent(code) : '';
-const maskPix = v => v ? '•••' + String(v).slice(-4) : 'não cadastrada';
+/* Pix/documento chegam mascarados da API; valor já mascarado (com •)
+   passa direto. Fallback mascara aqui se a API antiga mandar completo. */
+const maskPix = v => !v ? 'não cadastrada'
+  : String(v).includes('•') ? String(v) : '•••' + String(v).slice(-4);
+const maskedPixOf = p => maskPix(p?.pix_key_masked || p?.pix_masked || p?.pix_key);
 const CONTRACT_STATUS = {generated:'Aguardando aceite do parceiro', pending_signature:'Aguardando assinatura',
   accepted:'Aceito pelo parceiro', signed:'Assinado e selado',
   superseded:'Substituído por versão nova', not_generated:'Não gerado', draft:'Minuta em preparação'};
@@ -102,6 +116,97 @@ const canSealSafeId = contract =>
   !!contract && ['pending_manual', 'not_requested'].includes(contract.certus_signature_status)
   && ['accepted', 'signed'].includes(contract.status);
 
+/* Trilha de prova do aceite do parceiro (só Master):
+   GET /api/master/partners/:id/contract/acceptance-evidence
+     -> { partner, contract, evidence|null } com accepted_by_name/email,
+        accepted_at, document_sha256, ip_address, device_model,
+        user_agent e selfie { has_selfie, content_type, url } (sem bytes).
+   GET .../acceptance-evidence/selfie -> imagem só com Bearer do Master.
+   Selfie só vira data URL montada aqui ou caminho /api/ buscado via blob
+   autenticado — nunca URL pública vinda da resposta. */
+const partnerEvidencePath = id =>
+  '/api/master/partners/' + encodeURIComponent(id) + '/contract/acceptance-evidence';
+const partnerEvidenceSelfiePath = id => partnerEvidencePath(id) + '/selfie';
+const safeApiPath = v => (typeof v === 'string' && v.startsWith('/api/')
+  && !v.startsWith('//') && !/[\s"'<>\\]/.test(v) ? v : '');
+function normalizePartnerEvidence(data, partnerId) {
+  const ev = data?.evidence ?? data?.item ?? (data && !('evidence' in data) ? data : null);
+  if (!ev || typeof ev !== 'object') {
+    return {hasEvidence:false, signer:'', email:'', acceptedAt:'', sha256:'',
+      textSha256:'', ip:'', device:'', browser:'', source:'',
+      hasSelfie:false, selfieSrc:'', selfiePath:''};
+  }
+  const selfie = ev.selfie && typeof ev.selfie === 'object' ? ev.selfie : {};
+  const base64 = ev.selfie_base64 || selfie.base64 || '';
+  const mime = ev.selfie_content_type || ev.selfie_mime
+    || selfie.content_type || selfie.mime || 'image/jpeg';
+  let selfieSrc = '';
+  if (base64 && /^image\/(jpeg|png|webp)$/.test(mime) && /^[A-Za-z0-9+/=]+$/.test(base64)) {
+    selfieSrc = `data:${mime};base64,${base64}`;
+  } else if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(ev.selfie_data_url || '')) {
+    selfieSrc = ev.selfie_data_url;
+  } else if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(
+    typeof ev.selfie === 'string' ? ev.selfie : '')) {
+    selfieSrc = ev.selfie;
+  }
+  const hasSelfie = Boolean(selfieSrc || selfie.has_selfie || ev.has_selfie || base64);
+  let selfiePath = selfieSrc ? ''
+    : safeApiPath(selfie.url) || safeApiPath(ev.selfie_url) || safeApiPath(ev.selfie_path);
+  if (!selfieSrc && !selfiePath && hasSelfie && partnerId) {
+    selfiePath = partnerEvidenceSelfiePath(partnerId);
+  }
+  return {
+    hasEvidence:true,
+    signer: ev.accepted_by_name || ev.signer_name || ev.name || '',
+    email: ev.accepted_by_email || ev.signer_email || ev.email || '',
+    acceptedAt: ev.accepted_at || ev.signed_at || ev.created_at || '',
+    sha256: ev.document_sha256 || ev.contract_sha256 || ev.sha256 || '',
+    textSha256: ev.accepted_text_sha256 || ev.text_sha256 || '',
+    ip: ev.ip_address || ev.ip || '',
+    device: ev.device_model || ev.device || '',
+    browser: ev.user_agent || ev.browser || '',
+    source: ev.source || '',
+    hasSelfie, selfieSrc, selfiePath
+  };
+}
+function renderPartnerEvidence(data, partnerId) {
+  const ev = normalizePartnerEvidence(data, partnerId);
+  const rows = [
+    ['Quem aceitou', [ev.signer, ev.email].filter(Boolean).join(' · ')],
+    ['Data e hora', ev.acceptedAt ? dateTime(ev.acceptedAt) : ''],
+    ['Hash do documento aceito (SHA-256)', ev.sha256],
+    ...(ev.textSha256 && ev.textSha256 !== ev.sha256
+      ? [['Hash do texto aceito (SHA-256)', ev.textSha256]] : []),
+    ['IP', ev.ip],
+    ['Aparelho', ev.device],
+    ['Navegador', ev.browser]
+  ].filter(([, value]) => value);
+  if (!ev.hasEvidence || (!rows.length && !ev.selfieSrc && !ev.selfiePath)) {
+    return '<p class="sub">Sem trilha de prova registrada para este parceiro '
+      + '(ele ainda não aceitou o contrato no portal, ou o aceite foi anterior '
+      + 'ao aceite com selfie).</p>';
+  }
+  return '<div style="margin-top:8px"><b>Trilha de prova do aceite (só Master)</b>'
+    + rows.map(([label, value]) =>
+      `<div>${esc(label)}: <span style="overflow-wrap:anywhere">${esc(value)}</span></div>`).join('')
+    + (ev.selfieSrc
+      ? `<img alt="Selfie de quem aceitou" src="${esc(ev.selfieSrc)}" style="max-width:220px;border-radius:12px;display:block;margin-top:8px">`
+      : ev.selfiePath
+        ? '<p data-contract-evidence-selfie>Carregando selfie…</p>'
+        : '<p class="sub">Selfie não registrada neste aceite.</p>')
+    + '</div>';
+}
+async function fetchPartnerEvidence(apiGet, partnerId) {
+  if (!partnerId) throw Error('Não foi possível identificar o parceiro. Recarregue a ficha e tente de novo.');
+  if (typeof apiGet === 'function') return apiGet(partnerEvidencePath(partnerId));
+  const token = sessionStorage.getItem('certus_token') || '';
+  const r = await fetch(API_BASE + partnerEvidencePath(partnerId), {
+    headers:{Accept:'application/json', Authorization:'Bearer ' + token}, cache:'no-store'});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw Error(d.error || 'Não foi possível consultar a trilha de prova do aceite.');
+  return d;
+}
+
 /* CNPJ/CPF: validação de dígito verificador no front para não gerar
    contrato com documento errado; envio só com dígitos. */
 const onlyDigits = v => String(v || '').replace(/\D/g, '');
@@ -122,6 +227,7 @@ function validDocument(v) {
   return false;
 }
 const maskDocument = v => {
+  if (String(v || '').includes('•')) return String(v);
   const d = onlyDigits(v);
   if (!d) return 'não cadastrado';
   if (d.length === 11) return '•••.•••.•••-' + d.slice(-2);
@@ -132,11 +238,46 @@ const maskDocument = v => {
 /* Campos cadastrais do contrato. No cadastro, tudo obrigatório.
    Na ficha, o documento NÃO vem pré-preenchido (só mascarado no texto):
    campo vazio mantém o atual; preencher corrige. */
+const maskedDocumentOf = p =>
+  maskDocument(p?.document_id_masked || p?.document_masked || p?.document_id);
+const hasDocument = p => !!(p?.document_id_masked || p?.document_masked || p?.document_id);
+
+/* Alerta de troca de Pix: acende se a API expuser flag
+   (pix_changed_alert/pix_change_alert/pix_alert/pix_changed_recently) ou
+   evento/data de troca nos últimos 7 dias (pix_changed_at /
+   last_pix_change_at / auditoria partner.pix.changed). Troca antiga vira
+   só uma linha informativa na ficha. */
+function pixChangeAlert(p = {}, audit = [], now = Date.now()) {
+  const flag = [p.pix_changed_alert, p.pix_change_alert, p.pix_alert, p.pix_changed_recently]
+    .some(v => v === true);
+  const event = (audit || []).find(a => a?.action === 'partner.pix.changed');
+  const candidates = [p.pix_changed_at, p.last_pix_change_at, event?.created_at]
+    .filter(Boolean)
+    .sort((a, b) => new Date(b) - new Date(a));
+  const changedAt = candidates[0] || null;
+  const actor = changedAt && changedAt === event?.created_at
+    ? (event?.actor_type || p.pix_changed_by || null)
+    : (p.pix_changed_by || event?.actor_type || null);
+  const at = changedAt ? new Date(changedAt).getTime() : NaN;
+  const recent = Number.isFinite(at) && now - at >= 0 && now - at <= 7 * 24 * 60 * 60 * 1000;
+  if (!flag && !changedAt) return null;
+  return {level: flag || recent ? 'alert' : 'info', changedAt, actor};
+}
+const pixAlertHtml = (p, audit) => {
+  const a = pixChangeAlert(p, audit);
+  if (!a || a.level !== 'alert') return '';
+  return `<p class="partners-alert" role="alert"><b>Atenção: a chave Pix deste parceiro foi trocada`
+    + `${a.changedAt ? ' em ' + esc(dateTime(a.changedAt)) : ' recentemente'}`
+    + `${a.actor ? ' (' + esc(label(ACTOR, a.actor, 'Certus')) + ')' : ''}.</b> `
+    + `Antes de pagar qualquer comissão, confira a chave e o recebedor com o parceiro por um canal conhecido.</p>`;
+};
+
 function addressFields(p = {}, {required = false} = {}) {
   const req = required ? ' required' : '';
+  const masked = hasDocument(p) ? maskedDocumentOf(p) : '';
   return `<label class="label">CNPJ ou CPF<input name="document_id" inputmode="numeric" maxlength="18" autocomplete="off"${req}
-      placeholder="${p.document_id ? esc(maskDocument(p.document_id)) + ' — preencha só para corrigir' : 'Somente números ou formatado'}">
-      <small>${p.document_id ? 'Atual: ' + esc(maskDocument(p.document_id)) + '. Vazio mantém o atual.' : 'Entra no contrato da parceria. Confira os dígitos.'}</small></label>
+      placeholder="${masked ? esc(masked) + ' — preencha só para corrigir' : 'Somente números ou formatado'}">
+      <small>${masked ? 'Atual: ' + esc(masked) + '. Vazio mantém o atual.' : 'Entra no contrato da parceria. Confira os dígitos.'}</small></label>
     <label class="label">Rua / avenida<input name="street" maxlength="200"${req} value="${esc(p.street || '')}"></label>
     <label class="label">Número<input name="street_number" maxlength="20"${req} value="${esc(p.street_number || '')}"></label>
     <label class="label">Bairro<input name="district" maxlength="120"${req} value="${esc(p.district || '')}"></label>
@@ -311,17 +452,21 @@ async function loadDetail(apiGet, id) {
   const contractStatus = contract?.status || p.contract_status || null;
   return `<article class="demo-card" id="partner-detail">
     <h3>Ficha · ${esc(p.display_name)}</h3>
+    ${pixAlertHtml(p, audit)}
     <p class="sub">${esc(label(TYPE, p.partner_type, 'Outro'))} · ${esc([p.city, p.state].filter(Boolean).join('/') || '—')} · ${statusPill(p.status)}</p>
     <div class="mini-list">
       <span>Contato: <b>${esc(p.contact_name || '—')}</b> · ${esc(p.whatsapp || '—')}</span>
       <span>E-mail de acesso ao portal: <b>${esc(p.email || '—')}</b> (é este e-mail que o parceiro usa para entrar)</span>
       <span>Código: <span class="partners-code">${esc(p.referral_code || '—')}</span></span>
       <span>Link: <span class="partners-code">${esc(referralLink(p.referral_code) || '—')}</span></span>
-      <span>CNPJ/CPF: <b>${esc(maskDocument(p.document_id))}</b> (mascarado por segurança)</span>
+      <span>CNPJ/CPF: <b>${esc(maskedDocumentOf(p))}</b> (mascarado por segurança)</span>
       <span>Endereço: <b>${esc([[p.street, p.street_number].filter(Boolean).join(', '), p.district,
         [p.city, p.state].filter(Boolean).join('/'), p.postal_code ? 'CEP ' + p.postal_code : '']
         .filter(Boolean).join(' · ') || 'não cadastrado — complete em “Editar dados” para gerar o contrato')}</b></span>
-      <span>Chave Pix: <b>${esc(maskPix(p.pix_key))}</b>${p.pix_holder_name ? ' · ' + esc(p.pix_holder_name) : ''} (comissão paga na chave cadastrada no portal do parceiro)</span>
+      <span>Chave Pix: <b>${esc(maskedPixOf(p))}</b>${p.pix_holder_name ? ' · ' + esc(p.pix_holder_name) : ''} (mascarada; a completa só aparece na fila de comissões, ao pagar, com o código de dois fatores)</span>
+      ${(() => { const a = pixChangeAlert(p, audit);
+        return a && a.level === 'info' && a.changedAt
+          ? `<span>Última troca de Pix registrada: <b>${esc(dateTime(a.changedAt))}</b>${a.actor ? ' · ' + esc(label(ACTOR, a.actor, 'Certus')) : ''}</span>` : ''; })()}
       <span>Contrato: <b>${esc(contractStatusText(contract, p))}${contract?.version ? ' · versão ' + esc(contract.version) : ''}${contract?.model_version ? ' · modelo ' + esc(contract.model_version) : ''}</b></span>
     </div>
     <p class="partners-rule-note"><b>Regra atual:</b> ${ruleSummary(p.rule)}.
@@ -349,6 +494,7 @@ async function loadDetail(apiGet, id) {
           <label class="label">Ou nome da empresa indicada<input name="company_name" maxlength="200" placeholder="Nome da empresa"></label>
           <label class="label">Cidade da empresa<input name="city" maxlength="120"></label>
         </div>
+        ${totpField('Código de dois fatores para lançar a indicação')}
         <button class="demo-button primary" type="submit">Registrar indicação deste parceiro</button>
       </form>
     </section>
@@ -397,7 +543,9 @@ async function loadDetail(apiGet, id) {
         ${canSealSafeId(contract) ? `<button class="demo-button primary partners-seal" type="button" data-contract-seal="${esc(p.id)}">Selar com SafeID (e-CNPJ)</button>` : ''}
         <button class="demo-button" type="button" data-contract-download="${esc(p.id)}">Baixar PDF do contrato${contract?.has_signed_pdf ? ' assinado/selado' : ''}</button>
         <button class="demo-button" type="button" data-contract-regenerate="${esc(p.id)}">Gerar contrato atualizado</button>
+        <button class="demo-button" type="button" data-contract-evidence="${esc(p.id)}">Ver trilha de prova do aceite</button>
       </div>
+      <div data-contract-evidence-box="${esc(p.id)}"></div>
       <details style="margin-top:12px"><summary><b>Alternativa manual: anexar PDF assinado fora do portal</b></summary>
       <form id="partner-contract-signed-form" data-id="${esc(p.id)}" style="margin-top:12px">
         <label class="label">Anexar PDF assinado<input name="signed_pdf" type="file" accept="application/pdf,.pdf" required>
@@ -466,6 +614,21 @@ async function loadDetail(apiGet, id) {
   </article>`;
 }
 
+/* Pix completa só ao pagar, com 2FA: rota da API é por PARCEIRO
+   (POST /api/master/partners/:id/pix/reveal {code, reason?}, auditada);
+   a fila traz partner_id em cada comissão. Sem chave na resposta, erro claro. */
+async function revealCommissionPix(apiWrite, partnerId, code, reason) {
+  if (!partnerId) throw Error('Não foi possível identificar o parceiro desta comissão. Recarregue a fila e tente de novo.');
+  const d = await apiWrite('/api/master/partners/'
+    + encodeURIComponent(partnerId) + '/pix/reveal', 'POST',
+    reason ? {code, reason} : {code});
+  const pixKey = d?.pix_key || d?.pix?.key || d?.pix?.pix_key || d?.partner?.pix_key || '';
+  const holder = d?.pix_holder_name || d?.pix?.holder_name || d?.pix?.pix_holder_name
+    || d?.partner?.pix_holder_name || '';
+  if (!pixKey) throw Error('O sistema não devolveu a chave Pix completa. Confira a ficha do parceiro e tente de novo.');
+  return {pixKey: String(pixKey), holder: String(holder || '')};
+}
+
 /* ---------- Aba 1: fila de comissões a pagar ---------- */
 async function loadQueue(apiGet) {
   const d = await apiGet('/api/master/partners/commissions/queue');
@@ -479,7 +642,14 @@ async function loadQueue(apiGet) {
         <td class="partners-money" data-label="Valor">${money(c.amount_cents == null ? null : c.amount_cents / 100)}</td>
         <td data-label="Liberada em">${date(c.released_at)}</td>
         <td data-label="Pagar até">${date(c.due_date)}</td>
-        <td data-label="Chave Pix">${esc(maskPix(c.pix_key))}${c.pix_holder_name ? '<br><small>' + esc(c.pix_holder_name) + '</small>' : ''}</td>
+        <td data-label="Chave Pix"><span data-pix-masked="${esc(c.id)}">${esc(maskedPixOf(c))}</span>${c.pix_holder_name ? '<br><small>' + esc(c.pix_holder_name) + '</small>' : ''}
+          ${pixChangeAlert(c) && pixChangeAlert(c).level === 'alert'
+            ? '<br><span class="pill warm">Pix trocada recentemente — confira antes de pagar</span>' : ''}
+          ${c.status === 'released' ? `<span class="partners-pix-actions">
+            <button class="demo-button" type="button" data-pix-reveal="${esc(c.id)}" data-pix-partner="${esc(c.partner_id || '')}">Ver Pix completa (2FA)</button>
+            <span class="partners-pix-revealed" data-pix-revealed="${esc(c.id)}" hidden></span>
+            <button class="demo-button" type="button" data-pix-copy="${esc(c.id)}" hidden>Copiar Pix</button>
+          </span>` : ''}</td>
         <td data-label="Ação">${c.status === 'held'
           ? `<span class="pill warm">Segurada</span>${c.held_reason ? '<br><small>' + esc(c.held_reason) + '</small>' : ''}
              <form data-commission-release="${esc(c.id)}" style="margin-top:8px">
@@ -503,7 +673,9 @@ async function loadQueue(apiGet) {
       <article class="demo-stat"><div><small>Seguradas</small><strong>${held.length}</strong></div></article>
     </div>
     <article class="demo-card"><h3>Fila de comissões a pagar</h3>
-    <p class="sub">Pague por Pix fora do sistema e marque como paga aqui, com o código de dois fatores.
+    <p class="sub">A chave Pix aparece mascarada. Para pagar, toque em “Ver Pix completa (2FA)”,
+      informe o código de dois fatores e pague por Pix fora do sistema; a chave completa some da tela
+      em 1 minuto. Depois marque como paga aqui, também com o código de dois fatores.
       A data registrada é a de hoje. Comissão já paga é travada pelo servidor: não paga duas vezes.
       Prazo combinado: até 5 dias úteis após a liberação. Segurada não entra no total a pagar.</p>
     ${items.length ? `<div class="demo-table-wrap partners-table-wrap"><table class="demo-table partners-table"><thead><tr>
@@ -569,6 +741,7 @@ function loadCreate() {
         Uso gratuito até o <b>Premium (30 colaboradores)</b>, equipamento à parte. Indicação vale <b>90 dias</b>;
         encerramento com aviso de <b>15 dias</b>. Ajuste os números se a regra deste parceiro for outra.</p>
       ${ruleFields()}
+      ${totpField('Código de dois fatores para criar o parceiro')}
       <button class="demo-button primary" type="submit">Cadastrar parceiro</button>
     </form></article>`;
 }
@@ -580,22 +753,26 @@ function loadCreate() {
    Enquanto a API nova não responde (404), empresa já cadastrada usa a rota
    existente POST /api/master/partners/referrals/link {code, company_id, origin:'master'}.
    Depois de registrar, POST /api/master/partners/sync recalcula a comissão
-   prevista/liberada a partir da assinatura da empresa indicada. */
+   prevista/liberada a partir da assinatura da empresa indicada.
+   Lançamento manual exige o código de dois fatores (Fábio, 22/12): `code`
+   vai no corpo das duas rotas, no padrão das outras ações do Master. */
 function buildReferralPayload({companyId, companyName, city}) {
   if (companyId) return {company_id: companyId};
   const name = String(companyName || '').trim();
   if (!name) return null;
   return {company_name: name, ...(String(city || '').trim() ? {city: String(city).trim()} : {})};
 }
-async function registerReferral(apiWrite, partnerId, referralCode, payload) {
+async function registerReferral(apiWrite, partnerId, referralCode, payload, totpCode) {
+  const body = totpCode ? {...payload, code: totpCode} : payload;
   try {
-    return await apiWrite('/api/master/partners/' + encodeURIComponent(partnerId) + '/referrals', 'POST', payload);
+    return await apiWrite('/api/master/partners/' + encodeURIComponent(partnerId) + '/referrals', 'POST', body);
   } catch (err) {
     const notFound = err.status === 404 || /\(404\)|indisponível na API/.test(String(err.message || ''));
     if (!notFound) throw err;
     if (payload.company_id && referralCode) {
       return apiWrite('/api/master/partners/referrals/link', 'POST',
-        {code: referralCode, company_id: payload.company_id, origin: 'master'});
+        {code: referralCode, company_id: payload.company_id, origin: 'master',
+         ...(totpCode ? {totp_code: totpCode} : {})});
     }
     throw Error('Registro de indicação pelo nome ainda não está disponível no sistema. '
       + 'Cadastre a empresa como cliente primeiro e depois registre a indicação escolhendo a empresa cadastrada, '
@@ -610,7 +787,7 @@ async function load({apiGet, tabIndex}) {
   return loadList(apiGet);
 }
 
-function bind({apiWrite, refresh}) {
+function bind({apiGet, apiWrite, refresh}) {
   const root = document;
   root.querySelector('#partners-filter')?.addEventListener('submit', e => {
     e.preventDefault();
@@ -632,6 +809,7 @@ function bind({apiWrite, refresh}) {
     const address = readAddress(f);
     const addressError = validateAddress(address, {required:true});
     if (addressError) { alert(addressError); return; }
+    if (!validCode(f.get('code'))) { alert('Informe o código de dois fatores do autenticador Master para criar o parceiro.'); return; }
     if (!confirm(`Cadastrar ${f.get('name')} como parceiro com acesso pelo e-mail ${f.get('email')}? A senha temporária aparece na tela para você passar a ele.`)) return;
     b.disabled = true;
     try {
@@ -642,7 +820,8 @@ function bind({apiWrite, refresh}) {
         email: String(f.get('email') || '').trim(),
         whatsapp: String(f.get('whatsapp') || '').trim() || null,
         ...address,
-        rule
+        rule,
+        code: String(f.get('code')).trim()
       });
       const created = r.partner || {};
       selectedPartner = String(created.id || '');
@@ -757,6 +936,38 @@ function bind({apiWrite, refresh}) {
     return code;
   };
 
+  root.querySelectorAll('[data-pix-reveal]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.pixReveal;
+    const partnerId = b.dataset.pixPartner;
+    if (!partnerId) { alert('Não foi possível identificar o parceiro desta comissão. Recarregue a fila e tente de novo.'); return; }
+    const code = askTotp(); if (!code) return;
+    b.disabled = true;
+    try {
+      const {pixKey, holder} = await revealCommissionPix(apiWrite, partnerId, code,
+        'Pagar comissão liberada na fila do Master');
+      const out = root.querySelector('[data-pix-revealed="' + CSS.escape(id) + '"]');
+      const copyBtn = root.querySelector('[data-pix-copy="' + CSS.escape(id) + '"]');
+      if (out) {
+        out.textContent = pixKey + (holder ? ' · ' + holder : '');
+        out.dataset.pixKey = pixKey;
+        out.hidden = false;
+        /* Some da tela em 1 minuto: não fica Pix completa esquecida aberta. */
+        setTimeout(() => { out.textContent = ''; delete out.dataset.pixKey; out.hidden = true;
+          if (copyBtn) copyBtn.hidden = true; b.disabled = false; }, 60000);
+      }
+      if (copyBtn) copyBtn.hidden = false;
+      b.textContent = 'Pix completa visível por 1 minuto';
+    } catch (err) { alert(err.message); b.disabled = false; }
+  });
+  root.querySelectorAll('[data-pix-copy]').forEach(b => b.onclick = async () => {
+    const out = root.querySelector('[data-pix-revealed="' + CSS.escape(b.dataset.pixCopy) + '"]');
+    const pixKey = out?.dataset.pixKey || '';
+    if (!pixKey) return;
+    try { await navigator.clipboard.writeText(pixKey); b.textContent = 'Copiado ✓'; }
+    catch { b.textContent = 'Não copiou — toque e segure na chave'; }
+    setTimeout(() => { b.textContent = 'Copiar Pix'; }, 2600);
+  });
+
   root.querySelectorAll('[data-partner-reset]').forEach(b => b.onclick = async () => {
     if (!confirm('Gerar senha temporária nova? A senha atual do parceiro para de valer na hora.')) return;
     b.disabled = true;
@@ -792,10 +1003,11 @@ function bind({apiWrite, refresh}) {
       companyId: String(f.get('company_id') || '').trim(),
       companyName: f.get('company_name'), city: f.get('city')});
     if (!payload) { alert('Escolha a empresa cadastrada ou escreva o nome da empresa indicada.'); return; }
+    if (!validCode(f.get('code'))) { alert('Informe o código de dois fatores do autenticador Master para lançar a indicação.'); return; }
     if (!confirm('Registrar esta indicação para este parceiro? A comissão prevista é calculada pela regra dele a partir da assinatura da empresa e libera após o primeiro pagamento dela.')) return;
     b.disabled = true;
     try {
-      await registerReferral(apiWrite, form.dataset.id, form.dataset.code, payload);
+      await registerReferral(apiWrite, form.dataset.id, form.dataset.code, payload, String(f.get('code')).trim());
       try { await apiWrite('/api/master/partners/sync', 'POST', {}); } catch { /* a fila recalcula ao abrir */ }
       await refresh();
       alert('Indicação registrada. Confira na ficha: a comissão aparece como prevista (empresa em teste/assinatura) e libera após o primeiro pagamento dela, entrando na Fila de comissões.');
@@ -828,11 +1040,41 @@ function bind({apiWrite, refresh}) {
     } catch (err) { alert(err.message); b.disabled = false; }
   });
 
+  root.querySelectorAll('[data-contract-evidence]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.contractEvidence;
+    const box = root.querySelector('[data-contract-evidence-box="' + CSS.escape(id) + '"]');
+    if (!box) return;
+    box.querySelectorAll('img[data-evidence-blob]').forEach(img => URL.revokeObjectURL(img.src));
+    b.disabled = true;
+    try {
+      const data = await fetchPartnerEvidence(apiGet, id);
+      box.innerHTML = renderPartnerEvidence(data, id);
+      const {selfiePath} = normalizePartnerEvidence(data, id);
+      if (selfiePath) {
+        const slot = box.querySelector('[data-contract-evidence-selfie]');
+        try {
+          const token = sessionStorage.getItem('certus_token') || '';
+          const r = await fetch(API_BASE + selfiePath, {
+            headers:{Accept:'image/*', Authorization:'Bearer ' + token}, cache:'no-store'});
+          const type = String(r.headers.get('content-type') || '');
+          if (!r.ok || !/^image\/(jpeg|png|webp)/.test(type)) throw Error('Selfie indisponível.');
+          const url = URL.createObjectURL(await r.blob());
+          if (slot) slot.innerHTML = `<img alt="Selfie de quem aceitou" data-evidence-blob src="${esc(url)}" style="max-width:220px;border-radius:12px;display:block">`;
+          else URL.revokeObjectURL(url);
+        } catch {
+          if (slot) slot.textContent = 'Não foi possível carregar a selfie deste aceite.';
+        }
+      }
+    } catch (err) {
+      box.innerHTML = '<p class="sub">' + esc(err.message) + '</p>';
+    } finally { b.disabled = false; }
+  });
+
   root.querySelectorAll('[data-contract-download]').forEach(b => b.onclick = async () => {
     b.disabled = true;
     try {
       const token = sessionStorage.getItem('certus_token') || '';
-      const r = await fetch('https://certus-api.onrender.com/api/master/partners/'
+      const r = await fetch(API_BASE + '/api/master/partners/'
         + encodeURIComponent(b.dataset.contractDownload) + '/contract.pdf',
         {headers:{Accept:'application/pdf', Authorization:'Bearer ' + token}, cache:'no-store'});
       if (!r.ok) throw Error('Contrato ainda não disponível para baixar. Gere o contrato atualizado e tente de novo.');
@@ -892,12 +1134,107 @@ function bind({apiWrite, refresh}) {
   document.querySelector('#partner-created')?.scrollIntoView?.({behavior:'smooth', block:'center'});
 }
 
+/* ---------- Sair do Master: revogar no servidor + limpar local ----------
+   O botão Sair e a sessão vivem no master-runtime.js (fora deste snapshot);
+   este arquivo carrega ANTES dele no master.html, então registra um ouvinte
+   em fase de captura: clicou Sair, intercepta antes do runtime, revoga a
+   sessão no servidor e apaga TODAS as chaves de sessão Certus do
+   sessionStorage/localStorage (token Master, token de suporte ao entrar em
+   empresa, usuário, refresh) — mesmo se a chamada falhar — e recarrega para
+   a tela de login, matando também o token que só existia em memória.
+   Decisão do Fábio (22/12): clicou Sair, chave copiada para de funcionar.
+   Rota no padrão das outras do Master (/api/master/...): POST
+   /api/master/auth/logout com Bearer da sessão. INCERTEZA: o snapshot não
+   mostra a rota de logout do Master nem o nome de todas as chaves que o
+   runtime grava; o token é lido de 'certus_token' (chave que este arquivo
+   já usa para baixar o contrato) e a limpeza é por padrão de nome. */
+const MASTER_LOGOUT_PATH = '/api/master/auth/logout';
+const isMasterSessionKey = key =>
+  /^certus([_-]|$)/i.test(String(key || ''))
+  && /(token|session|auth|support|master|user|refresh)/i.test(String(key || ''));
+function clearSessionKeys(storages, isSessionKey) {
+  const removed = [];
+  for (const storage of storages || []) {
+    if (!storage) continue;
+    try {
+      const keys = [];
+      for (let i = 0; i < storage.length; i++) keys.push(storage.key(i));
+      for (const key of keys) {
+        if (key && isSessionKey(key)) { storage.removeItem(key); removed.push(key); }
+      }
+    } catch { /* armazenamento indisponível: segue para o próximo */ }
+  }
+  return removed;
+}
+async function revokeMasterSession(fetchFn, tokenValue) {
+  if (!tokenValue) return false;
+  try {
+    const r = await fetchFn(API_BASE + MASTER_LOGOUT_PATH, {
+      method:'POST',
+      headers:{Accept:'application/json', 'Content-Type':'application/json',
+               Authorization:'Bearer ' + tokenValue},
+      body:'{}', cache:'no-store', credentials:'omit', keepalive:true
+    });
+    return !!r?.ok;
+  } catch { return false; }
+}
+async function masterLogout({fetchFn, storages, reload, timeoutMs = 5000} = {}) {
+  const read = storage => { try { return storage?.getItem('certus_token') || ''; } catch { return ''; } };
+  const tokenValue = (storages || []).map(read).find(Boolean) || '';
+  /* Limpeza local primeiro e sempre: mesmo sem rede, nada fica retomável. */
+  const removed = clearSessionKeys(storages, isMasterSessionKey);
+  let revoked = false;
+  if (tokenValue) {
+    revoked = await Promise.race([
+      revokeMasterSession(fetchFn, tokenValue),
+      new Promise(resolve => {
+        const timer = setTimeout(() => resolve(false), timeoutMs);
+        timer.unref?.(); // nos testes não segura o processo; no navegador dispara igual
+      })
+    ]);
+  }
+  if (reload) reload();
+  return {revoked, removed, hadToken: !!tokenValue};
+}
+/* Só o Sair de verdade: "Sair da empresa" (voltar do suporte) NÃO é logout. */
+const isLogoutLabel = text =>
+  /^(sair|sair da conta|encerrar sessão|logout|sign out)$/i
+    .test(String(text || '').replace(/^[^\p{L}]+/u, '').trim());
+let masterLoggingOut = false;
+function installMasterLogout(doc = document) {
+  if (!doc?.addEventListener) return;
+  doc.addEventListener('click', event => {
+    const el = event.target?.closest?.('button, a, [role="button"]');
+    if (!el) return;
+    const labelText = el.getAttribute?.('aria-label') || el.title || el.textContent || '';
+    const marked = /logout/i.test([el.id, el.className, el.dataset?.action].join(' '));
+    if (!marked && !isLogoutLabel(labelText)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    if (masterLoggingOut) return;
+    masterLoggingOut = true;
+    el.disabled = true;
+    el.textContent = 'Saindo…';
+    let local = null;
+    try { local = localStorage; } catch { local = null; }
+    masterLogout({fetchFn: fetch, storages: [sessionStorage, local],
+      reload: () => location.reload()});
+  }, true);
+}
+installMasterLogout();
+
 window.CertusMasterPartners = Object.freeze({load, bind});
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {load, bind, loadDetail, loadCreate, readRule, ruleSummary, money, esc, validCode,
     validateRuleInput, referralLink, maskPix, maskDocument, validDocument, onlyDigits,
     addressFields, readAddress, validateAddress, contractStatusText, canSealSafeId,
     ruleFields, contractLabel, label, buildReferralPayload, registerReferral,
+    maskedPixOf, maskedDocumentOf, pixChangeAlert, revealCommissionPix,
+    normalizePartnerEvidence, renderPartnerEvidence, fetchPartnerEvidence,
+    partnerEvidencePath, partnerEvidenceSelfiePath,
+    isMasterSessionKey, clearSessionKeys, revokeMasterSession, masterLogout,
+    isLogoutLabel, MASTER_LOGOUT_PATH,
     STATUS, REFERRAL_STATUS, COMMISSION_STATUS, CONTRACT_STATUS, CERTUS_SIGNATURE_STATUS, AUDIT_ACTION};
 }
 })();

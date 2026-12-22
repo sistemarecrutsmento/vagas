@@ -42,3 +42,10 @@
 .partners-seal{min-height:46px;font-size:15px}
 .partners-contract summary{cursor:pointer;font-weight:700;color:#7B0636;min-height:32px}
 @media(max-width:760px){.partners-seal{width:100%}}
+
+/* Alerta de troca de Pix e Pix completa revelada com 2FA na fila.
+   Só as seis cores oficiais Certus. */
+.partners-alert{border:2px solid #7B0636;border-left:6px solid #7B0636;background:#F6F5F6;color:#191316;border-radius:10px;padding:12px 14px;line-height:1.55;margin:0 0 14px}
+.partners-pix-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.partners-pix-revealed{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;color:#7B0636;overflow-wrap:anywhere}
+@media(max-width:760px){.partners-pix-actions .demo-button{width:100%;min-height:44px}}

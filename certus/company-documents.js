@@ -1,7 +1,14 @@
 /* CERTUS Gestão — Documentos da empresa: contrato e Atestados REP-P/PTRP.
    A empresa é sempre a da sessão (o servidor ignora qualquer empresa vinda
    do cliente); aqui só exibimos status, download e histórico devolvidos
-   pela API. Nenhum dado de empresa real vive neste arquivo público. */
+   pela API. Nenhum dado de empresa real vive neste arquivo público.
+
+   Contrato (decisão do Fábio, 22/12/2026): o cliente assina/aceita DENTRO
+   da plataforma, com selfie — igual ao parceiro. Não há mais envio de PDF
+   assinado. A trilha de prova (quem, data/hora, texto+hash, IP, aparelho,
+   navegador e selfie) fica guardada no servidor e só aparece no Master;
+   nesta tela o cliente nunca vê a própria selfie depois do aceite.
+   Documentos já assinados pelo fluxo antigo seguem no histórico/download. */
 (() => {
   'use strict';
   const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -9,6 +16,70 @@
   const kinds = new Set(['atestado_rep_p', 'atestado_ptrp', 'contrato']);
   const roles = new Set(['company_admin', 'manager', 'hr']);
   const date = v => (v ? new Date(v).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '');
+  const SELFIE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+  const SELFIE_MAX_BYTES = 2 * 1024 * 1024; // mesmo limite da API (413 acima disso)
+
+  /* Chamada da API implementada:
+     POST /api/company/documents/:id/contract-client-signature
+     corpo: { accept:true, document_sha256, signer_name, selfie_base64,
+              selfie_content_type, device_model }
+     document_sha256 é o hash do documento exibido: o item da lista traz
+     unsigned_sha256 (publicDocumentView); document_sha256, se vier, tem
+     prioridade. Hash divergente = 409, sem selfie = 400 selfie_required,
+     selfie > 2 MB = 413, tipo inválido = 415. A API registra quem aceitou
+     (sessão), data/hora, IP e navegador a partir da requisição.
+     Erro da API volta em { error } e é mostrado como está. */
+  const contractAcceptPath = id =>
+    `/api/company/documents/${encodeURIComponent(id)}/contract-client-signature`;
+
+  function documentSha256(itemOrHash) {
+    const raw = typeof itemOrHash === 'string' ? itemOrHash
+      : (itemOrHash?.document_sha256 || itemOrHash?.unsigned_sha256 || '');
+    const hash = String(raw || '').trim().toLowerCase();
+    return /^[a-f0-9]{64}$/.test(hash) ? hash : '';
+  }
+
+  function selfieDecodedBytes(base64) {
+    const clean = String(base64 || '').replace(/\s+/g, '');
+    if (!clean || !/^[A-Za-z0-9+/]+={0,2}$/.test(clean)) return Infinity;
+    const padding = clean.endsWith('==') ? 2 : clean.endsWith('=') ? 1 : 0;
+    return Math.floor(clean.length * 3 / 4) - padding;
+  }
+
+  function buildAcceptPayload(selfie, deviceModel, itemOrHash, signerName) {
+    const mime = selfie?.mime || selfie?.content_type || selfie?.contentType || '';
+    const hash = documentSha256(itemOrHash);
+    const name = String(signerName || '').trim().slice(0, 200);
+    if (!selfie || !SELFIE_MIMES.has(mime)
+      || typeof selfie.base64 !== 'string' || !selfie.base64
+      || selfieDecodedBytes(selfie.base64) > SELFIE_MAX_BYTES
+      || !hash || name.length < 3) return null;
+    return {
+      accept: true,
+      document_sha256: hash,
+      signer_name: name,
+      selfie_base64: selfie.base64,
+      selfie_content_type: mime,
+      device_model: String(deviceModel || '').slice(0, 120),
+    };
+  }
+
+  async function deviceModel() {
+    try {
+      const data = await navigator.userAgentData?.getHighEntropyValues?.(['model', 'platform']);
+      const model = [data?.platform, data?.model].filter(Boolean).join(' ').trim();
+      if (model) return model.slice(0, 120);
+    } catch { /* segue para o fallback */ }
+    return String(navigator.platform || '').slice(0, 120);
+  }
+
+  function bytesToBase64(bytes) {
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(binary);
+  }
 
   async function fetchAvailable({ apiBase, token, role, fetchImpl = fetch }) {
     if (!roles.has(role) || !token) throw new Error('Área de documentos indisponível para este perfil.');
@@ -24,24 +95,56 @@
     };
   }
 
+  function acceptBlock(item) {
+    const id = esc(item.id);
+    const hash = documentSha256(item);
+    return `<div data-company-contract-accept-box="${id}" data-company-contract-sha256="${esc(hash)}">`
+      + '<h4>Assinar o contrato aqui na plataforma</h4>'
+      + '<p class="muted">1. Baixe e leia o contrato inteiro. '
+      + '2. Confirme a leitura abaixo. 3. Tire uma selfie sua, de frente, '
+      + 'com o rosto bem visível (foto de até 2 MB). 4. Toque em “Assinar e aceitar”.</p>'
+      + '<p class="muted">Este aceite é uma assinatura eletrônica avançada '
+      + '(Lei nº 14.063/2020): junto com a selfie, a Certus registra quem '
+      + 'aceitou, data e hora, o texto aceito, o IP, o aparelho e o '
+      + 'navegador, como trilha de prova do aceite.</p>'
+      + (hash ? '' : '<p class="muted">Não foi possível confirmar a versão do contrato exibida. '
+        + 'Recarregue a tela e tente de novo — sem essa confirmação não dá para assinar.</p>')
+      + `<label>Nome completo de quem está assinando<input type="text" required maxlength="200" `
+      + `autocomplete="name" data-company-contract-signer-name="${id}" `
+      + 'placeholder="Nome de quem assina pela empresa"></label>'
+      + `<label><input type="checkbox" data-company-contract-read="${id}"> `
+      + 'Li o contrato integralmente e concordo com todos os termos.</label>'
+      + `<label class="secondary">Tirar selfie<input type="file" accept="image/*" capture="user" hidden data-company-contract-selfie="${id}"></label>`
+      + `<div data-company-contract-preview="${id}"></div>`
+      + `<button class="primary" type="button" disabled data-company-contract-submit="${id}">Assinar e aceitar</button>`
+      + `<p data-company-contract-message="${id}" role="status"></p></div>`;
+  }
+
   function render({ items }) {
     const current = items.filter(item => item.status !== 'substituido');
     const history = items.filter(item => item.status === 'substituido');
-    const card = item => '<article class="card legal-document-card"><div>'
-      + `<h3>${esc(item.title)}</h3>`
-      + `<p class="muted">Status: <strong>${esc(item.status_label)}</strong>`
-      + `${item.recipient_cnpj ? ` · CNPJ ${esc(item.recipient_cnpj)}` : ''}`
-      + `${item.plan?.name ? ` · Plano ${esc(item.plan.name)}` : ''}`
-      + `${item.generated_at ? ` · Gerado em ${esc(date(item.generated_at))}` : ''}`
-      + `${item.signed_at ? ` · Assinado em ${esc(date(item.signed_at))}` : ''}</p></div>`
-      + (item.downloadable
-        ? `<button class="secondary" type="button" data-company-document-download data-id="${esc(item.id)}" data-kind="${esc(item.kind)}">Baixar PDF</button>`
-        : '<span class="muted">Download liberado após a assinatura.</span>')
-      + `<button class="secondary" type="button" data-company-document-history data-id="${esc(item.id)}">Histórico</button>`
-      + (item.kind === 'contrato' && item.status === 'aguardando_assinatura_cliente'
-        ? `<label class="secondary">Enviar contrato assinado<input type="file" accept="application/pdf" hidden data-company-contract-upload data-id="${esc(item.id)}"></label>`
-        : '')
-      + `<div data-company-document-history-box="${esc(item.id)}"></div></article>`;
+    const card = item => {
+      const awaitingClient = item.kind === 'contrato'
+        && item.status === 'aguardando_assinatura_cliente';
+      return '<article class="card legal-document-card"><div>'
+        + `<h3>${esc(item.title)}</h3>`
+        + `<p class="muted">Status: <strong>${esc(item.status_label)}</strong>`
+        + `${item.recipient_cnpj ? ` · CNPJ ${esc(item.recipient_cnpj)}` : ''}`
+        + `${item.plan?.name ? ` · Plano ${esc(item.plan.name)}` : ''}`
+        + `${item.generated_at ? ` · Gerado em ${esc(date(item.generated_at))}` : ''}`
+        + `${item.signed_at ? ` · Assinado em ${esc(date(item.signed_at))}` : ''}</p></div>`
+        // Contrato aguardando o cliente já pode ser lido/baixado antes do
+        // aceite (a API entrega o PDF gerado); atestado só após assinar.
+        + (item.downloadable || awaitingClient
+          ? `<button class="secondary" type="button" data-company-document-download data-id="${esc(item.id)}" data-kind="${esc(item.kind)}">${awaitingClient ? 'Ver / baixar contrato (PDF)' : 'Baixar PDF'}</button>`
+          : '<span class="muted">Download liberado após a assinatura.</span>')
+        + `<button class="secondary" type="button" data-company-document-history data-id="${esc(item.id)}">Histórico</button>`
+        + (awaitingClient ? acceptBlock(item) : '')
+        + (item.kind === 'contrato' && item.status === 'aguardando_assinatura_certus'
+          ? '<p class="muted">Seu aceite foi registrado. Agora falta a assinatura da Certus para concluir o contrato.</p>'
+          : '')
+        + `<div data-company-document-history-box="${esc(item.id)}"></div></article>`;
+    };
     return '<section class="legal-documents-page company-documents-page">'
       + '<h2>Documentos da empresa</h2>'
       + '<p class="muted">Contrato e Atestados Técnicos REP-P/PTRP da sua empresa matriz (valem para as filiais). '
@@ -75,6 +178,108 @@
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
 
+  function bindAccept(root, { apiBase, token, onReload, fetchImpl }) {
+    root.querySelectorAll('[data-company-contract-accept-box]').forEach(box => {
+      const id = box.dataset.companyContractAcceptBox;
+      if (!uuid.test(id)) return;
+      const readBox = box.querySelector(`[data-company-contract-read="${id}"]`);
+      const signerInput = box.querySelector(`[data-company-contract-signer-name="${id}"]`);
+      const documentHash = documentSha256(box.dataset.companyContractSha256 || '');
+      const selfieInput = box.querySelector(`[data-company-contract-selfie="${id}"]`);
+      const preview = box.querySelector(`[data-company-contract-preview="${id}"]`);
+      const submit = box.querySelector(`[data-company-contract-submit="${id}"]`);
+      const message = box.querySelector(`[data-company-contract-message="${id}"]`);
+      if (!readBox || !signerInput || !selfieInput || !preview || !submit || !message) return;
+      // A selfie vive só nesta memória até o envio: nunca vai para
+      // localStorage/sessionStorage nem fica na tela depois do aceite.
+      let selfie = null;
+      let previewUrl = '';
+      const say = text => { message.textContent = text; };
+      const sync = () => { submit.disabled = !(readBox.checked && selfie && documentHash
+        && signerInput.value.trim().length >= 3); };
+      const clearSelfie = () => {
+        selfie = null;
+        selfieInput.value = '';
+        preview.innerHTML = '';
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = '';
+        sync();
+      };
+      readBox.onchange = sync;
+      signerInput.oninput = sync;
+      selfieInput.onchange = async () => {
+        const file = selfieInput.files?.[0];
+        if (!file) return;
+        if (!SELFIE_MIMES.has(file.type)) {
+          clearSelfie();
+          say('A selfie precisa ser uma foto (JPG, PNG ou WebP). Tire a foto pela câmera do aparelho e tente de novo.');
+          return;
+        }
+        if (file.size > SELFIE_MAX_BYTES) {
+          clearSelfie();
+          say('A foto ficou grande demais (limite de 2 MB). Tire a selfie de novo, '
+            + 'sem zoom e com a câmera na qualidade padrão, e tente outra vez.');
+          return;
+        }
+        try {
+          const base64 = bytesToBase64(new Uint8Array(await file.arrayBuffer()));
+          selfie = { base64, mime: file.type };
+          if (previewUrl) URL.revokeObjectURL(previewUrl);
+          previewUrl = URL.createObjectURL(file);
+          preview.innerHTML = `<img alt="Prévia da sua selfie" src="${esc(previewUrl)}" `
+            + 'style="max-width:180px;border-radius:12px;display:block;margin:8px 0">'
+            + '<span class="muted">Confira se é você, de frente e com o rosto visível. '
+            + 'Se não estiver boa, toque em “Tirar selfie” de novo.</span>';
+          say('');
+          sync();
+        } catch {
+          clearSelfie();
+          say('Não foi possível ler a foto neste aparelho. Tire a selfie de novo.');
+        }
+      };
+      submit.onclick = async () => {
+        const payload = buildAcceptPayload(selfie, await deviceModel(),
+          documentHash, signerInput.value);
+        if (!readBox.checked || !payload) {
+          say(!documentHash
+            ? 'Não foi possível confirmar a versão do contrato exibida. Recarregue a tela, leia o contrato atual e aceite novamente.'
+            : signerInput.value.trim().length < 3
+              ? 'Informe o nome completo de quem está assinando o contrato.'
+              : 'Confirme a leitura do contrato e tire a selfie para assinar.');
+          sync();
+          return;
+        }
+        submit.disabled = true;
+        submit.textContent = 'Registrando assinatura…';
+        try {
+          const response = await fetchImpl(`${apiBase}${contractAcceptPath(id)}`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify(payload),
+            cache: 'no-store',
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(data.error
+              || 'Não foi possível registrar sua assinatura agora. Confira a conexão e tente de novo — nada foi assinado ainda.');
+          }
+          clearSelfie();
+          signerInput.value = '';
+          readBox.checked = false;
+          submit.textContent = 'Assinar e aceitar';
+          say('Contrato assinado e aceito com sucesso. Obrigado! '
+            + 'A Certus conclui a assinatura dela e o contrato final fica disponível para download nesta tela.');
+          setTimeout(() => onReload(), 1500);
+        } catch (error) {
+          // Mantém leitura e selfie para tentar de novo sem refazer tudo.
+          say(error.message);
+          submit.textContent = 'Assinar e aceitar';
+          sync();
+        }
+      };
+    });
+  }
+
   function bind({ root, apiBase, token, onError = () => {}, onReload = () => {}, fetchImpl = fetch }) {
     if (!root) return;
     root.querySelectorAll('[data-company-document-download]').forEach(button => {
@@ -101,29 +306,9 @@
         } catch (error) { onError(error.message); } finally { button.disabled = false; }
       };
     });
-    root.querySelectorAll('[data-company-contract-upload]').forEach(input => {
-      input.onchange = async () => {
-        const file = input.files?.[0];
-        if (!file || !uuid.test(input.dataset.id)) return;
-        try {
-          const bytes = new Uint8Array(await file.arrayBuffer());
-          let binary = '';
-          bytes.forEach(byte => { binary += String.fromCharCode(byte); });
-          const response = await fetchImpl(
-            `${apiBase}/api/company/documents/${encodeURIComponent(input.dataset.id)}/contract-client-signature`,
-            {
-              method: 'POST',
-              headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
-              body: JSON.stringify({ pdf_base64: btoa(binary) }),
-              cache: 'no-store',
-            });
-          const data = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(data.error || 'Não foi possível registrar a assinatura do contrato.');
-          onReload();
-        } catch (error) { onError(error.message); }
-      };
-    });
+    bindAccept(root, { apiBase, token, onReload, fetchImpl });
   }
 
-  window.CertusCompanyDocuments = Object.freeze({ fetchAvailable, render, bind });
+  window.CertusCompanyDocuments = Object.freeze({ fetchAvailable, render, bind, buildAcceptPayload,
+    documentSha256, SELFIE_MAX_BYTES });
 })();
