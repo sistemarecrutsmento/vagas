@@ -199,13 +199,19 @@ test('management maintenance screen remains through 04 December 2026, bypasses s
  assert.match(companyPortalScript,/https:\/\/wa\.me\/5516988300435/);
 });
 
-test('Master UI exposes audited manual monthly subscription and PIX entry without creating a checkout',()=>{
- assert.match(html,/Lançar assinatura e pagamento manual/);
- assert.match(html,/name="first_payment_date" type="date" value="2026-11-10"/);
- assert.match(html,/name="due_day" type="number" min="1" max="28" value="10"/);
- assert.match(html,/payment_method:'pix_manual'/);
+test('Master UI exposes audited manual subscription payment with 2FA, also for existing subscriptions',()=>{
+ assert.match(html,/Lançar pagamento manual de assinatura/);
+ assert.match(html,/já tem assinatura: o período é estendido/);
+ assert.match(html,/name="payment_date" type="date"/);
+ assert.match(html,/name="amount" type="number" min="0\.01" step="0\.01"/);
+ assert.match(html,/name="months"/);
+ assert.match(html,/name="payment_method"/);
+ assert.match(html,/name="code" type="text" inputmode="numeric" pattern="\[0-9\]\{6\}"/);
+ assert.match(html,/code:d\.code/);
+ assert.match(html,/idempotency_key:f\.dataset\.idempotencyKey/);
  assert.match(html,/subscriptions\/manual-payment/);
  assert.match(html,/não há consulta nem confirmação bancária automática/);
+ assert.doesNotMatch(html,/2026-11-10/);
 });
 
 test('Master page script parses with the manual payment form template',()=>{
