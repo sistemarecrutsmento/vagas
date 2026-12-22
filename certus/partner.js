@@ -915,7 +915,7 @@ function bindView() {
       selfieInput?.focus();
       return;
     }
-    if (!confirm('Aceitar o contrato da parceria? Ficam registrados seu login, data, hora, a versão exata do texto lido e a sua selfie.')) return;
+    if (!await CertusDialog.confirm('Aceitar o contrato da parceria? Ficam registrados seu login, data, hora, a versão exata do texto lido e a sua selfie.')) return;
     acceptBtn.disabled = true; acceptBtn.textContent = 'Registrando aceite…';
     try {
       const d = await acceptContract(apiWrite, currentContract, readBox.checked, passwordBox.value,
@@ -952,7 +952,7 @@ function bindView() {
     const pixKey = String(f.get('pix_key') || '').trim();
     const holder = String(f.get('pix_holder_name') || '').trim();
     if (!pixKey) { notice.hidden = false; notice.className = 'notice'; notice.textContent = 'Preencha a nova chave Pix completa para trocar. A chave atual continua valendo se você não trocar.'; return; }
-    if (!confirm(`Salvar a nova chave Pix terminada em ${pixKey.slice(-4)} (${holder}) para receber suas comissões? A Certus passa a pagar nessa chave.`)) return;
+    if (!await CertusDialog.confirm(`Salvar a nova chave Pix terminada em ${pixKey.slice(-4)} (${holder}) para receber suas comissões? A Certus passa a pagar nessa chave.`)) return;
     b.disabled = true;
     try {
       const currentPassword = String(f.get('current_password') || '');

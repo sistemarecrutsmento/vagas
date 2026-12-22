@@ -6,7 +6,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 const root = __dirname;
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
-const styles = ['operacao.css', 'operacao-mobile.css', 'login-premium.css', 'login-support.css', 'management-visual-polish.css', 'management-adjustments-polish.css', 'management-employees-polish.css', 'records-reform.css'];
+const styles = ['operacao.css', 'operacao-mobile.css', 'login-premium.css', 'login-support.css', 'management-visual-polish.css', 'management-adjustments-polish.css', 'management-employees-polish.css', 'records-reform.css', 'ux-p0.css'];
 const markup = `<!doctype html><html lang="pt-BR"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body>
 <div class="layout management-layout"><aside class="side" id="company-sidebar"><div class="side-heading"><div class="brand"><img class="brand-logo" alt="Certus"></div><button class="close-menu" id="close-menu" aria-label="Fechar menu">×</button></div><div class="org"><small>EMPRESA</small><b>Empresa Exemplo Ltda</b></div><nav aria-label="Menu principal">
 <button data-view="dashboard">Visão geral</button><button data-view="employees">Funcionários</button><button data-view="records">Registros de ponto</button><button data-view="requests">Ajustes</button><button data-view="anomalies">Inconsistências diárias</button><button data-view="bank">Banco de horas</button><button data-view="schedules">Jornadas</button><button data-view="calendar">Calendário e eventos</button><button data-view="branches">Filiais</button><button data-view="terminals">Terminais e dispositivos</button><button data-view="reports">Relatórios e exportações</button><button data-view="password">Segurança</button><button data-view="settings">Configurações</button><button data-view="subscription">Assinatura</button></nav><div class="side-bottom"><button class="logout">Sair da conta</button></div></aside><button class="nav-scrim" hidden aria-label="Fechar menu"></button>
@@ -15,6 +15,7 @@ async function makePage(browser, width, height) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
   await page.setContent(markup, { waitUntil: 'domcontentloaded' });
   for (const name of styles) await page.addStyleTag({ content: read(name) });
+  await page.addScriptTag({ content: read('ux-p0.js') });
   return page;
 }
 test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próprios em mobile e desktop', async (t) => {
@@ -31,7 +32,7 @@ test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próp
   }
   const recordsMask = await desktop.locator('[data-view="records"]').evaluate(el => getComputedStyle(el, '::before').maskImage);
   const terminalMask = await desktop.locator('[data-view="terminals"]').evaluate(el => getComputedStyle(el, '::before').maskImage);
-  assert.notEqual(recordsMask, terminalMask, 'records and terminals must not share a fingerprint icon');
+  assert.notEqual(recordsMask, terminalMask, 'records (facial) and terminals (device) must use distinct icons');
   const requestsMask = await desktop.locator('[data-view="requests"]').evaluate(el => getComputedStyle(el, '::before').maskImage);
   const anomalyMask = await desktop.locator('[data-view="anomalies"]').evaluate(el => getComputedStyle(el, '::before').maskImage);
   assert.notEqual(requestsMask, anomalyMask, 'adjustments should use a checked square, not the warning triangle');
@@ -55,16 +56,14 @@ test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próp
   assert.match(index, /management-visual-polish\.css\?v=20261129-pro-header-icons-v1/);
   assert.match(sw, /management-visual-polish\.css\?v=20261129-pro-header-icons-v1/);
   assert.match(sw, /certus-static-v\d+-.+/);
-  const app = read('operacao.js');
-  assert.match(app, /finger:'<path d="M3 19 C3 10\.5 7 4 12 4 C17 4 21 10\.5 21 19"\/><path d="M5\.5 19 C5\.5 12 8\.2 7 12 7 C15\.8 7 18\.5 12 18\.5 19"/);
-  const fingerSvg = read('login-fingerprint.svg');
-  assert.equal((fingerSvg.match(/<path /g) || []).length, 4);
-  assert.doesNotMatch(fingerSvg, /c0\s*2\.|c0\s*3\.|c0\s*4\./i, 'no long lower fingerprint scribbles');
+  const app = read('operacao-schedules-v2.js');
+  assert.match(app, /face:'<path d="M4 8V6a2 2 0 0 1 2-2h2/, 'dashboard/records icon is facial, not fingerprint');
+  assert.doesNotMatch(app, /login-fingerprint|fingerprint-icon/);
+  const faceSvg = read('login-face.svg');
+  assert.match(faceSvg, /aria-label="Reconhecimento facial"/);
   const recordsIcon = await desktop.locator('[data-view="records"]').evaluate(el => { const s = getComputedStyle(el, '::before'); return [s.maskImage, s.webkitMaskImage].map(x => decodeURIComponent(x)).join(' '); });
-  assert.match(recordsIcon, /M3 19 C3 10\.5/);
-  assert.equal((recordsIcon.match(/<path /g) || []).length, 8, 'two browser mask properties each carry the same four ridges');
-  assert.equal((recordsIcon.match(/M3 19 C3 10\.5/g) || []).length, 2, 'standard and WebKit masks both use the top-half fingerprint');
-  assert.doesNotMatch(recordsIcon, /c0%202\./i);
+  assert.match(recordsIcon, /M4 8V6a2 2 0 0 1 2-2h2/, 'records menu icon is a face scan');
+  assert.doesNotMatch(recordsIcon, /M3 19 C3 10\.5/, 'no fingerprint ridges in records icon');
   assert.match(index, /management-adjustments-polish\.css\?v=20261129-pro-adjustments-v1/);
   assert.match(sw, /management-adjustments-polish\.css\?v=20261129-pro-adjustments-v1/);
   assert.match(sw, /certus-static-v\d+-.+/);
@@ -81,7 +80,9 @@ test('Gestão visual: cabeçalho/login, menu sem contorno branco e ícones próp
   await adjustmentPage.setViewportSize({ width: 500, height: 844 });
   assert.equal(await adjustmentPage.locator('.request-summary-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length), 2, 'mobile summary uses two readable columns');
   assert.equal(await adjustmentPage.locator('.filter-row #requests-search').evaluate(el => getComputedStyle(el).gridColumn), '1 / -1', 'search spans the filter width on mobile');
-  assert.equal(await adjustmentPage.locator('.table-wrap').evaluate(el => el.scrollWidth > el.clientWidth), true, 'wide table scrolls inside its own container');
+  assert.equal(await adjustmentPage.locator('.table-wrap').evaluate(el => el.scrollWidth <= el.clientWidth), true, 'mobile table becomes cards, no horizontal scroll');
+  await adjustmentPage.waitForFunction(() => document.querySelector('.table-wrap td')?.dataset.label === 'Coluna 0');
+  assert.equal(await adjustmentPage.locator('.table-wrap td').first().evaluate(el => getComputedStyle(el).display), 'flex');
   assert.equal(await adjustmentPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'mobile page does not expand the viewport');
   await adjustmentPage.close();
   await desktop.close(); await mobile.close();
@@ -108,7 +109,7 @@ test('Funcionários integram acessos/senhas e mantêm o painel responsivo',async
  await p.setViewportSize({width:430,height:900});
  assert.equal(await p.locator('.employee-summary-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);
  assert.equal(await p.locator('.employee-filter-selects').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);
- assert.equal(await p.locator('.employee-directory-table').evaluate(el=>el.scrollWidth>el.clientWidth),true);
+ assert.equal(await p.locator('.employee-directory-table').evaluate(el=>el.scrollWidth<=el.clientWidth),true,'mobile directory table becomes cards');
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'the page itself must not grow wider than the mobile viewport');
  await p.close();
  const narrow=await makePage(browser,375,812);await narrow.locator('#content').evaluate((el,html)=>{el.innerHTML=html;},employeeDirectoryFixture());

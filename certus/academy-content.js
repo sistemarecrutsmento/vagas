@@ -232,7 +232,7 @@ window.CERTUS_ACADEMY_DATA = [
           ],
           [
             "Informe CPF somente quando confirmado",
-            "O CPF real é necessário para fluxos que dependem de REP-A. Digite o documento oficial; não invente números nem use dados de demonstração em uma empresa real."
+            "O CPF real é necessário para os fluxos de registro de ponto REP-P e para o histórico da filial. Digite o documento oficial; não invente números nem use dados de demonstração em uma empresa real."
           ],
           [
             "Escolha os vínculos disponíveis",
@@ -487,7 +487,7 @@ window.CERTUS_ACADEMY_DATA = [
     "imageAlt": "Tela de Filiais e Departamentos",
     "imageCaption": "Captura demonstrativa com dados fictícios: nomes, jornadas, horários, valores e registros não representam uma empresa real. Os dados da sua conta podem ser diferentes.",
     "before": [
-      "Use informações reais da unidade confirmadas pela empresa. Criar uma filial não inicializa automaticamente o REP-A e não substitui sua conferência documental."
+      "Use informações reais da unidade confirmadas pela empresa. Criar uma filial não inicializa automaticamente o REP-P e não substitui sua conferência documental. Depois de criar, inicialize o REP-P da filial para registrar o ponto na modalidade atual."
     ],
     "sections": [
       {
@@ -530,8 +530,8 @@ window.CERTUS_ACADEMY_DATA = [
         "answer": "Ele ajuda a resolver um Plus Code curto na mesma região. O próprio formulário explica que códigos curtos precisam de uma referência completa próxima."
       },
       {
-        "question": "Nova filial já fica pronta para REP-A?",
-        "answer": "Não. A tela informa que a inicialização é separada e não pode ser revertida. Antes desse passo, confira os dados reais e os requisitos do fluxo com a pessoa responsável."
+        "question": "Nova filial já fica pronta para registrar o ponto?",
+        "answer": "Não. Depois de criar a filial, inicialize o REP-P dela (botão Inicializar REP-P). A inicialização é separada e não pode ser revertida; antes desse passo, confira CNPJ da filial, CPF do responsável e local de prestação com a pessoa responsável."
       }
     ],
     "keywords": [
@@ -549,7 +549,7 @@ window.CERTUS_ACADEMY_DATA = [
     ],
     "checks": [
       "CNPJ e endereço vêm de fonte oficial da empresa.",
-      "A inicialização REP-A é separada e irreversível; confira antes de iniciar."
+      "A inicialização REP-P é separada e irreversível; confira CNPJ, responsável e local antes de iniciar."
     ],
     "note": "Use dados confirmados pela empresa. Se o mapa não localizar o endereço, peça ajuda ao responsável antes de salvar.",
     "ifDifferent": [
