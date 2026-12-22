@@ -31,7 +31,10 @@
   const evidenceSelfiePath = id =>
     `/api/master/documents/${encodeURIComponent(id)}/acceptance-evidence/selfie`;
 
-  function token() { return sessionStorage.getItem('certus_token') || ''; }
+  /* Token real da sessão Master, que vive só em memória no runtime.
+     Nunca ler de sessionStorage: 'certus_token' é o token de suporte da
+     Gestão, e o Master não persiste token (decisão do Fábio, 22/12). */
+  function token() { return window.CertusMasterSession?.getToken?.() || ''; }
 
   async function api(path, options = {}) {
     const response = await fetch(`${apiBase}${path}`, {
@@ -68,7 +71,8 @@
       + '</div>'
       + `<div data-doc-evidence-box="${esc(item.id)}"></div></article>`).join('');
     return '<section id="master-document-queue" style="margin:16px">'
-      + '<h2>Documentos — fila de assinatura</h2>'
+      + '<h2>Assinatura da Certus — SafeID (e-CNPJ)</h2>'
+      + '<p><strong>Para autorizar:</strong> digite o código de dois fatores abaixo e toque em <strong>Autorizar SafeID</strong>. Depois confirme no aplicativo SafeID escolhendo o e-CNPJ da Certus.</p>'
       + `<p>Assinatura automática dos atestados (e-CPF A1 no servidor): <strong>${automatic_signing_configured ? 'configurada' : 'não configurada — pendências aguardam configuração'}</strong>.</p>`
       + renderSafeId(safeid)
       + '<label style="display:block;margin:12px 0">Código de dois fatores do Master'
@@ -176,13 +180,20 @@
   }
 
   async function refresh(root) {
-    if (!token()) { root.innerHTML = ''; return; }
+    if (!root) return;
+    if (!token()) {
+      root.innerHTML = '<section id="master-document-queue" style="margin:16px">'
+        + '<h2>Assinatura da Certus — SafeID (e-CNPJ)</h2>'
+        + '<p>Sessão do Master não encontrada nesta aba. Saia e entre de novo no Master para autorizar o SafeID.</p></section>';
+      return;
+    }
     try {
       const data = await api('/api/master/document-signing-queue');
       root.innerHTML = renderQueue(data);
       bind(root);
     } catch (error) {
-      root.innerHTML = `<section style="margin:16px"><h2>Documentos — fila de assinatura</h2><p>${esc(error.message)}</p></section>`;
+      root.innerHTML = `<section id="master-document-queue" style="margin:16px"><h2>Assinatura da Certus — SafeID (e-CNPJ)</h2><p>Não foi possível carregar o estado do SafeID: ${esc(error.message)}</p><button type="button" data-doc-queue-retry>Tentar de novo</button></section>`;
+      root.querySelector('[data-doc-queue-retry]')?.addEventListener('click', () => refresh(root));
     }
   }
 
@@ -319,19 +330,22 @@
     });
   }
 
+  /* A seção mora no topo da tela Contratos e Testes do Master (o runtime
+     cria #master-document-queue-root e chama mountInto ao abrir a tela).
+     Nada é anexado ao fim da página: o Fábio tem que ver o botão sem caçar. */
+  function mountInto(root) { if (root) refresh(root); }
   function mount() {
-    if (document.getElementById('master-document-queue-root')) return;
-    const root = document.createElement('div');
-    root.id = 'master-document-queue-root';
-    document.body.append(root);
-    refresh(root);
-    // A fila aparece depois do login do Master sem recarregar a página.
-    setInterval(() => { if (token() && !root.innerHTML) refresh(root); }, 5000);
+    const root = document.getElementById('master-document-queue-root');
+    if (root && token() && !root.innerHTML) refresh(root);
+    setInterval(() => {
+      const el = document.getElementById('master-document-queue-root');
+      if (el && token() && !el.innerHTML) refresh(el);
+    }, 3000);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
   else mount();
 
-  window.CertusMasterDocumentQueue = Object.freeze({ renderQueue, refresh, normalizeEvidence,
+  window.CertusMasterDocumentQueue = Object.freeze({ renderQueue, refresh, mountInto, token, normalizeEvidence,
     renderEvidence, evidencePath, evidenceSelfiePath });
 })();
