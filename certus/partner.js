@@ -1,21 +1,24 @@
-/* Portal do Parceiro Certus (MVP) — shell separado, login próprio do parceiro.
-   Padrões reaproveitados do Portal Master: API fixa (nunca aceita host por URL),
-   token em sessionStorage, fetch com Bearer + cache no-store, esc() em tudo que
-   vem da API. O parceiro só acompanha: nenhuma tela expõe dado interno do
-   cliente indicado (sem CNPJ, funcionários, ponto ou financeiro do cliente).
-   Contrato de API assumido: ver PORTAL-RELATORIO.md, seção "Endpoints consumidos". */
+/* Portal do Parceiro Certus — shell separado, login próprio do parceiro.
+   Contrato REAL da API (partner-routes.js, conferido 22/12/2026):
+   login -> {token, password_change_required, partner}; valores em CENTAVOS
+   (amount_cents, *_cents); parceiro usa display_name/state/referral_clicks;
+   comissão predicted|released|held|paid; contrato generated|signed;
+   troca de senha exige a senha atual (temporária) e nova com 14+ caracteres
+   e devolve token novo. API fixa, token em sessionStorage, esc() em tudo. */
 (() => {
 'use strict';
-const API = 'https://certus-api.onrender.com'; // origem fixa e confiável, igual ao Master
+const API = 'https://certus-api.onrender.com';
 const TOKEN_KEY = 'certus_partner_token';
 const USER_KEY = 'certus_partner_user';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '—').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = v => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)))
   ? '—' : Number(v).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+const moneyCents = v => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)))
+  ? '—' : money(Number(v) / 100);
 const date = v => {
   if (!v) return '—';
-  const d = new Date(v);
+  const d = new Date(String(v).length === 10 ? v + 'T12:00:00-03:00' : v);
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('pt-BR', {timeZone:'America/Sao_Paulo'});
 };
 const dateTime = v => {
@@ -24,9 +27,12 @@ const dateTime = v => {
   return Number.isNaN(d.getTime()) ? '—'
     : d.toLocaleString('pt-BR', {timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'});
 };
+/* O link que a API gera aponta para certusbyvagasio.com.br/cadastro (404 hoje).
+   O portal monta o link na página publicada neste mesmo domínio, que valida
+   o código na API pública e orienta a empresa indicada. */
+const referralLink = code => code
+  ? 'https://vagasio.com.br/certus/cadastro.html?parceiro=' + encodeURIComponent(code) : '';
 
-/* Demonstração local (somente localhost/arquivo): dados 100% fictícios para
-   conferência visual sem API. Nunca ativa em produção. */
 const DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) || location.protocol === 'file:'
   ? new URLSearchParams(location.search).get('demo') === '1' : false;
 
@@ -34,17 +40,37 @@ let token = sessionStorage.getItem(TOKEN_KEY) || '';
 let user = null;
 try { user = JSON.parse(sessionStorage.getItem(USER_KEY) || 'null'); } catch { user = null; }
 let view = 'inicio';
-let me = null;          // GET /api/partner/me
+let dash = null;
 let viewRequest = 0;
 
 const REFERRAL_STATUS = {
-  received:'Recebida', in_conversation:'Em conversa', trial:'Em teste / implantação',
-  active_client:'Cliente ativo', not_closed:'Não fechou', cancelled:'Cancelou',
-  pending_confirmation:'Aguardando confirmação'
+  awaiting_approval:'Aguardando aprovação', received:'Recebida', in_conversation:'Em conversa',
+  trial:'Em teste / implantação', active_client:'Cliente ativo', not_closed:'Não fechou',
+  cancelled:'Cancelou', conflict:'Conflito de indicação', expired:'Expirou'
 };
-const COMMISSION_STATUS = {forecast:'Prevista', released:'Liberada', paid:'Paga', cancelled:'Cancelada'};
-const CONTRACT_STATUS = {pending_signature:'Aguardando assinatura', signed:'Assinado', not_generated:'Em preparação'};
-const ORIGIN = {link:'Link', code:'Código informado', manual:'Registro manual aprovado'};
+const COMMISSION_STATUS = {predicted:'Prevista', released:'Liberada', held:'Segurada', paid:'Paga', cancelled:'Cancelada'};
+const CONTRACT_STATUS = {generated:'Aguardando assinatura', signed:'Assinado', superseded:'Substituído'};
+const ORIGIN = {link:'Link', code:'Código informado', master:'Registro pela Certus', manual:'Registro manual aprovado'};
+const MOVEMENT_LABEL = {
+  'partner.created':'Parceria criada', 'partner.referral.linked':'Nova empresa indicada',
+  'partner.referral.first_payment':'Cliente indicado fez o primeiro pagamento',
+  'partner.referral.status_changed':'Status de indicação atualizado',
+  'partner.referral.conflict':'Indicação em conflito registrada',
+  'partner.referral.discount_applied':'Desconto do indicado aplicado',
+  'partner.commission.paid':'Comissão marcada como paga',
+  'partner.commission.held':'Comissão segurada para conferência',
+  'partner.commission.released':'Comissão liberada de volta',
+  'partner.pix.changed':'Chave Pix atualizada',
+  'partner.password.changed':'Senha alterada',
+  'partner.password.reset_by_master':'Senha redefinida pela Certus',
+  'partner.password_reset.requested':'Redefinição de senha solicitada',
+  'partner.rule.changed':'Regra de comissão atualizada',
+  'partner.suspended':'Parceria suspensa', 'partner.reactivated':'Parceria reativada',
+  'partner.contract.signed':'Contrato assinado',
+  'partner.contract.regenerated':'Contrato atualizado',
+  'partner.profile.updated':'Dados da parceria atualizados'
+};
+const movementLabel = a => MOVEMENT_LABEL[a?.action] || 'Movimentação da parceria';
 
 async function api(path, {method = 'GET', body} = {}) {
   if (DEMO) return demoApi(path, method, body);
@@ -57,18 +83,31 @@ async function api(path, {method = 'GET', body} = {}) {
       body: body ? JSON.stringify(body) : undefined,
       cache:'no-store', credentials:'omit', redirect:'error'
     });
-  } catch { throw Error('API indisponível ou conexão bloqueada. Nenhum dado foi alterado.'); }
+  } catch { throw Error('Sem conexão com o sistema agora. Confira sua internet e tente de novo. Nenhum dado foi alterado.'); }
   let d = {};
   try { d = await r.json(); } catch { /* corpo vazio */ }
-  if (r.status === 401 && token) { logout('Sua sessão expirou. Entre novamente.'); throw Error('Sessão expirada.'); }
-  if (!r.ok) throw Error(d.error || d.message || 'Não foi possível concluir. Tente novamente.');
+  if (!r.ok) {
+    const err = Error(d.error || d.message || 'Não foi possível concluir. Tente novamente.');
+    err.status = r.status; err.code = d.code || '';
+    if (r.status === 401 && token && !path.startsWith('/api/partner/auth/')) {
+      logout('Sua sessão expirou. Entre novamente com seu e-mail de parceiro.');
+    }
+    throw err;
+  }
   return d;
 }
 const apiGet = path => api(path);
 const apiWrite = (path, method, body) => api(path, {method, body});
 
+function saveSession(newToken, partner) {
+  token = newToken || token;
+  user = partner ? {display_name: partner.display_name, contact_name: partner.contact_name,
+                    email: partner.email, must_change_password: partner.must_change_password === true} : user;
+  sessionStorage.setItem(TOKEN_KEY, token);
+  sessionStorage.setItem(USER_KEY, JSON.stringify(user));
+}
 function logout(note = '') {
-  token = ''; user = null; me = null;
+  token = ''; user = null; dash = null;
   sessionStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(USER_KEY);
   showLogin(note);
@@ -82,14 +121,23 @@ function showLogin(note = '') {
     <h1>Portal do Parceiro</h1>
     <p>Acompanhe suas indicações e comissões.</p>
     <div id="login-error" class="notice" role="alert" aria-live="assertive" ${note ? '' : 'hidden'}>${esc(note)}</div>
-    <label class="label">E-mail<input name="email" type="email" autocomplete="username" required></label>
-    <label class="label">Senha<input name="password" type="password" autocomplete="current-password" required></label>
+    <label class="label">E-mail de acesso
+      <input name="email" type="email" autocomplete="username" required placeholder="voce@empresa.com.br">
+      <small>Use o mesmo e-mail que a Certus cadastrou para a sua parceria — não é o e-mail da empresa indicada nem o acesso de colaborador.</small></label>
+    <label class="label">Senha<input name="password" type="password" autocomplete="current-password" required>
+      <small>No primeiro acesso, é a senha temporária que a Certus te passou.</small></label>
     <button class="btn btn-primary" type="submit" id="login-submit">Entrar</button>
     <p class="center"><button class="link-btn" type="button" id="forgot">Esqueci minha senha</button></p>
     <div id="forgot-box" hidden>
       <label class="label">E-mail de acesso<input id="forgot-email" type="email" autocomplete="email"></label>
-      <button class="btn" type="button" id="forgot-send">Enviar link para redefinir</button>
-      <p class="sub" style="margin-top:10px">Se o e-mail estiver cadastrado como parceiro, você recebe o link para criar uma nova senha.</p>
+      <button class="btn" type="button" id="forgot-send">Enviar código para redefinir</button>
+      <p class="sub" style="margin-top:10px">Se o e-mail estiver cadastrado como parceiro, você recebe um código
+        (vale por 1 hora) para criar uma nova senha abaixo. Não recebeu? Peça à Certus para redefinir
+        sua senha e te passar uma temporária nova.</p>
+      <label class="label">Código recebido<input id="reset-token" type="text" autocomplete="one-time-code"></label>
+      <label class="label">Nova senha (14 caracteres ou mais)<input id="reset-password" type="password" autocomplete="new-password" minlength="14"></label>
+      <label class="label">Repita a nova senha<input id="reset-confirm" type="password" autocomplete="new-password"></label>
+      <button class="btn btn-primary" type="button" id="reset-send">Salvar nova senha e entrar</button>
     </div>
   </form></main>`;
   $('#login-form').addEventListener('submit', login);
@@ -98,18 +146,33 @@ function showLogin(note = '') {
     box.hidden = !box.hidden;
     if (!box.hidden) $('#forgot-email').value = $('#login-form').elements.email.value || '';
   };
+  const notice = $('#login-error');
+  const showNotice = (msg, ok = false) => {
+    notice.hidden = false; notice.className = 'notice' + (ok ? ' ok' : ''); notice.textContent = msg;
+  };
   $('#forgot-send').onclick = async e => {
-    const email = $('#forgot-email').value.trim();
-    const notice = $('#login-error');
-    if (!email) { notice.hidden = false; notice.textContent = 'Informe seu e-mail de acesso.'; return; }
+    const email = $('#forgot-email').value.trim().toLowerCase();
+    if (!email) { showNotice('Informe seu e-mail de acesso de parceiro.'); return; }
     e.currentTarget.disabled = true;
     try {
       await apiWrite('/api/partner/auth/forgot-password', 'POST', {email});
-      notice.hidden = false; notice.className = 'notice ok';
-      notice.textContent = 'Se o e-mail estiver cadastrado, o link de redefinição foi enviado.';
-    } catch (err) {
-      notice.hidden = false; notice.className = 'notice'; notice.textContent = err.message;
-    } finally { e.currentTarget.disabled = false; }
+      showNotice('Se esse e-mail estiver cadastrado como parceiro, o código foi enviado para ele. Confira também o spam.', true);
+    } catch (err) { showNotice(err.message); }
+    finally { e.currentTarget.disabled = false; }
+  };
+  $('#reset-send').onclick = async e => {
+    const code = $('#reset-token').value.trim();
+    const next = $('#reset-password').value;
+    if (!code) { showNotice('Informe o código recebido por e-mail.'); return; }
+    if (next.length < 14) { showNotice('A nova senha precisa ter pelo menos 14 caracteres.'); return; }
+    if (next !== $('#reset-confirm').value) { showNotice('As senhas digitadas não coincidem.'); return; }
+    e.currentTarget.disabled = true;
+    try {
+      const d = await apiWrite('/api/partner/auth/reset-password', 'POST', {token: code, new_password: next});
+      if (!d.token) throw Error('Não foi possível redefinir. Peça um código novo.');
+      saveSession(d.token, d.partner);
+      await enter();
+    } catch (err) { showNotice(err.message); e.currentTarget.disabled = false; }
   };
 }
 
@@ -117,18 +180,24 @@ async function login(e) {
   e.preventDefault();
   const f = new FormData(e.currentTarget);
   const b = $('#login-submit'), notice = $('#login-error');
+  const email = String(f.get('email') || '').trim().toLowerCase();
+  const password = String(f.get('password') || '');
+  if (!email || !password) {
+    notice.hidden = false; notice.textContent = 'Informe seu e-mail de acesso e sua senha.';
+    return;
+  }
   b.disabled = true; b.textContent = 'Validando…'; notice.hidden = true;
   try {
-    const d = await apiWrite('/api/partner/auth/login', 'POST',
-      {email: String(f.get('email') || '').trim(), password: String(f.get('password') || '')});
-    if (!d.access_token || d.user?.role !== 'partner') throw Error('Este acesso não é de parceiro.');
-    token = d.access_token; user = d.user;
-    sessionStorage.setItem(TOKEN_KEY, token);
-    sessionStorage.setItem(USER_KEY, JSON.stringify(user));
-    if (d.user.must_change_password) { showChangePassword(true); return; }
+    const d = await apiWrite('/api/partner/auth/login', 'POST', {email, password});
+    if (!d.token || !d.partner) throw Error('Não foi possível entrar. Tente novamente.');
+    saveSession(d.token, d.partner);
+    if (d.password_change_required || d.partner.must_change_password) { showChangePassword(true); return; }
     await enter();
   } catch (err) {
-    notice.hidden = false; notice.textContent = err.message;
+    notice.hidden = false;
+    notice.textContent = err.status === 401
+      ? 'E-mail ou senha não conferem. Confira se o e-mail é exatamente o cadastrado pela Certus para a sua parceria (outro e-mail não entra) e se a senha é a temporária recebida, sem espaços.'
+      : err.message;
     b.disabled = false; b.textContent = 'Entrar';
   }
 }
@@ -137,25 +206,43 @@ function showChangePassword(firstAccess = false) {
   $('#app').innerHTML = `<main class="login"><form class="login-card" id="pw-form" novalidate>
     <img class="logo" src="./certus-logo-color.png" alt="Certus by VagasIO">
     <h1>${firstAccess ? 'Crie sua senha' : 'Trocar senha'}</h1>
-    <p>${firstAccess ? 'Primeiro acesso: troque a senha temporária por uma só sua.' : 'Informe a senha atual e a nova.'}</p>
+    <p>${firstAccess
+      ? 'Primeiro acesso: confirme a senha temporária que a Certus te passou e crie uma senha só sua.'
+      : 'Informe a senha atual e a nova.'}</p>
     <div id="pw-error" class="notice" role="alert" hidden></div>
-    ${firstAccess ? '' : '<label class="label">Senha atual<input name="current_password" type="password" autocomplete="current-password" required></label>'}
-    <label class="label">Nova senha<input name="new_password" type="password" autocomplete="new-password" minlength="10" required></label>
+    <label class="label">${firstAccess ? 'Senha temporária recebida' : 'Senha atual'}
+      <input name="current_password" type="password" autocomplete="current-password" required></label>
+    <label class="label">Nova senha (14 caracteres ou mais)
+      <input name="new_password" type="password" autocomplete="new-password" minlength="14" required>
+      <small>Dica: uma frase longa que só você sabe, ex.: três palavras juntas com um número.</small></label>
     <label class="label">Repita a nova senha<input name="confirm" type="password" autocomplete="new-password" required></label>
-    <button class="btn btn-primary" type="submit">Salvar nova senha</button>
+    <button class="btn btn-primary" type="submit" id="pw-submit">Salvar nova senha</button>
+    ${firstAccess ? '' : '<p class="center"><button class="link-btn" type="button" id="pw-back">Voltar sem trocar</button></p>'}
   </form></main>`;
+  const back = $('#pw-back');
+  if (back) back.onclick = () => render();
   $('#pw-form').addEventListener('submit', async e => {
     e.preventDefault();
-    const f = new FormData(e.currentTarget), notice = $('#pw-error');
+    const f = new FormData(e.currentTarget), notice = $('#pw-error'), b = $('#pw-submit');
+    const current = String(f.get('current_password') || '');
     const next = String(f.get('new_password') || '');
     try {
-      if (next.length < 10) throw Error('A nova senha precisa ter pelo menos 10 caracteres.');
+      if (!current) throw Error(firstAccess ? 'Informe a senha temporária recebida.' : 'Informe sua senha atual.');
+      if (next.length < 14) throw Error('A nova senha precisa ter pelo menos 14 caracteres.');
+      if (next === current) throw Error('A nova senha precisa ser diferente da atual.');
       if (next !== String(f.get('confirm') || '')) throw Error('As senhas digitadas não coincidem.');
-      await apiWrite('/api/partner/auth/change-password', 'POST',
-        {current_password: String(f.get('current_password') || ''), new_password: next});
-      if (user) { user.must_change_password = false; sessionStorage.setItem(USER_KEY, JSON.stringify(user)); }
+      b.disabled = true; b.textContent = 'Salvando…';
+      const d = await apiWrite('/api/partner/auth/change-password', 'POST',
+        {current_password: current, new_password: next});
+      saveSession(d.token, d.partner || {...user, must_change_password: false});
       await enter();
-    } catch (err) { notice.hidden = false; notice.textContent = err.message; }
+    } catch (err) {
+      notice.hidden = false;
+      notice.textContent = err.status === 401
+        ? 'A senha atual (temporária) não confere. Confira exatamente como a Certus te passou, sem espaços.'
+        : err.message;
+      b.disabled = false; b.textContent = 'Salvar nova senha';
+    }
   });
 }
 
@@ -164,18 +251,25 @@ const NAV = [
   ['inicio','⌂','Início'], ['indicacoes','▣','Indicações'], ['comissoes','$','Comissões'],
   ['link','⚑','Meu link'], ['contrato','§','Contrato'], ['conta','◉','Conta']
 ];
+const partner = () => dash?.partner || {};
 
 async function enter() {
-  me = await apiGet('/api/partner/me');
+  try {
+    dash = await apiGet('/api/partner/dashboard');
+  } catch (err) {
+    if (err.code === 'password_change_required') { showChangePassword(true); return; }
+    throw err;
+  }
+  if (dash.partner) saveSession(token, dash.partner);
   render();
 }
 
 function shell(content) {
-  const p = me?.partner || {};
+  const p = partner();
   return `<div class="shell">
     <aside class="side" aria-label="Navegação do Portal do Parceiro">
       <div class="brand"><img src="./certus-logo-white.png" alt="Certus by VagasIO">
-        <strong>Portal do Parceiro</strong><small>${esc(p.name || user?.name || '')}</small></div>
+        <strong>Portal do Parceiro</strong><small>${esc(p.display_name || user?.display_name || '')}</small></div>
       <nav class="nav">${NAV.map(([id, ico, label]) =>
         `<button class="nav-item ${view === id ? 'active' : ''}" data-view="${id}" ${view === id ? 'aria-current="page"' : ''}>
            <span class="nav-ico" aria-hidden="true">${ico}</span>${label}</button>`).join('')}
@@ -183,8 +277,9 @@ function shell(content) {
       <div class="side-bottom"><button class="nav-item" id="logout" type="button">⇥&nbsp; Sair</button></div>
     </aside>
     <main class="main">
-      <div class="top"><div class="who"><b>${esc(p.contact_name || user?.name || 'Parceiro')}</b>${esc(p.name || '')}</div>
-      ${p.status === 'suspended' ? '<span class="pill rosa">Parceria suspensa</span>' : ''}</div>
+      <div class="top"><div class="who"><b>${esc(p.contact_name || user?.contact_name || 'Parceiro')}</b>${esc(p.display_name || '')}</div>
+      ${p.status === 'suspended' ? '<span class="pill rosa">Parceria suspensa — link pausado</span>'
+        : p.status === 'pending_contract' ? '<span class="pill rosa">Contrato pendente de assinatura</span>' : ''}</div>
       <section id="content">${content}</section>
     </main></div>`;
 }
@@ -210,7 +305,8 @@ async function render() {
     $('#content').innerHTML = html;
     bindView();
   } catch (err) {
-    if (requestId !== viewRequest) return;
+    if (requestId !== viewRequest || !$('#content')) return;
+    if (err.code === 'password_change_required') { showChangePassword(true); return; }
     $('#content').innerHTML = `<article class="card" role="alert"><h2>Não foi possível carregar</h2>
       <p class="sub">${esc(err.message)}</p>
       <button class="btn btn-primary" type="button" id="retry">Tentar novamente</button></article>`;
@@ -222,33 +318,32 @@ const heading = (title, sub) => `<h1>${esc(title)}</h1><p class="sub">${esc(sub)
 const stat = (label, value, note = '') =>
   `<article class="stat"><small>${esc(label)}</small><strong>${esc(value)}</strong>${note ? `<span>${esc(note)}</span>` : ''}</article>`;
 
-/* ---------- Início ---------- */
 function viewInicio() {
-  const s = me?.summary || {};
-  const recent = me?.recent_activity || [];
+  const t = dash?.totals || {};
+  const recent = dash?.movements || [];
   return heading('Início', 'Suas indicações e comissões, num olhar.')
     + `<div class="stats">
-        ${stat('Empresas indicadas', s.referrals_total ?? 0)}
-        ${stat('Clientes ativos', s.active_clients ?? 0, 'vindos das suas indicações')}
-        ${stat('Comissão a receber', money(s.commission_receivable), 'prevista + liberada')}
-        ${stat('Comissão já paga', money(s.commission_paid), 'total histórico')}
+        ${stat('Empresas indicadas', t.referrals ?? 0)}
+        ${stat('Clientes ativos', t.active_clients ?? 0, 'vindos das suas indicações')}
+        ${stat('Comissão a receber', moneyCents(t.receivable_cents), 'prevista + liberada')}
+        ${stat('Comissão já paga', moneyCents(t.paid_cents), 'total histórico')}
       </div>`
     + linkCard(true)
     + `<article class="card"><h2>Últimas movimentações</h2>
         ${recent.length ? `<div class="list">${recent.map(a =>
-          `<div class="list-item"><div>${esc(a.label)}<small>${dateTime(a.created_at)}</small></div></div>`).join('')}</div>`
+          `<div class="list-item"><div>${esc(movementLabel(a))}<small>${dateTime(a.created_at)}</small></div></div>`).join('')}</div>`
         : '<div class="empty"><b>Nada por aqui ainda</b>Quando uma empresa entrar pelo seu link, aparece aqui.</div>'}
       </article>`;
 }
 
-/* ---------- Indicações ---------- */
 let referralFilter = {q:'', status:''};
+const filterReferrals = (items, {q, status}) => items.filter(r =>
+  (!status || r.status === status)
+  && (!q || String(r.company_name || '').toLowerCase().includes(q.toLowerCase())));
+
 async function viewIndicacoes() {
-  const qs = new URLSearchParams();
-  if (referralFilter.q) qs.set('q', referralFilter.q);
-  if (referralFilter.status) qs.set('status', referralFilter.status);
-  const d = await apiGet('/api/partner/referrals' + (qs.toString() ? '?' + qs : ''));
-  const items = d.items || [];
+  const d = await apiGet('/api/partner/referrals');
+  const items = filterReferrals(d.items || [], referralFilter);
   return heading('Minhas indicações', 'Cada empresa que entrou por você e em que pé está.')
     + `<form class="toolbar" id="ref-filter">
         <input type="search" name="q" placeholder="Buscar empresa…" value="${esc(referralFilter.q)}" aria-label="Buscar empresa">
@@ -265,137 +360,165 @@ async function viewIndicacoes() {
           <td class="wrap"><b>${esc(r.company_name)}</b>${r.city ? `<br><small>${esc(r.city)}</small>` : ''}</td>
           <td>${date(r.created_at)}</td>
           <td>${esc(ORIGIN[r.origin] || r.origin || '—')}</td>
-          <td><span class="pill ${r.status === 'active_client' ? 'dark' : r.status === 'not_closed' || r.status === 'cancelled' ? 'gray' : ''}">${esc(REFERRAL_STATUS[r.status] || r.status)}</span></td>
+          <td><span class="pill ${r.status === 'active_client' ? 'dark' : ['not_closed','cancelled','conflict','expired'].includes(r.status) ? 'gray' : ''}">${esc(REFERRAL_STATUS[r.status] || r.status)}</span></td>
           <td>${esc(r.plan_name || '—')}</td>
-          <td>${r.commission_amount != null ? `<span class="amount">${money(r.commission_amount)}</span><br><small>${esc(COMMISSION_STATUS[r.commission_status] || '')}</small>` : '—'}</td>
-          <td>${(r.timeline || []).length ? `<button class="btn" type="button" data-timeline="${esc(r.id)}">Detalhe</button>` : ''}</td>
+          <td>${r.commission_cents != null ? `<span class="amount">${moneyCents(r.commission_cents)}</span><br><small>${esc(COMMISSION_STATUS[r.commission_status] || '')}</small>` : '—'}</td>
+          <td><button class="btn" type="button" data-timeline="${esc(r.id)}">Detalhe</button></td>
         </tr><tr data-timeline-row="${esc(r.id)}" hidden><td colspan="7" class="wrap">
-          <div class="timeline">${(r.timeline || []).map(t =>
-            `<div class="done"><span class="dot"></span><div>${esc(t.label)}<small>${dateTime(t.at)}</small></div></div>`).join('')}</div>
+          <div class="timeline">
+            <div class="done"><span class="dot"></span><div>Indicação registrada (${esc(ORIGIN[r.origin] || r.origin || '—')})<small>${dateTime(r.created_at)}</small></div></div>
+            ${r.discount_percent != null ? `<div class="done"><span class="dot"></span><div>Benefício do indicado: primeiro mês gratuito + ${esc(Number(r.discount_percent))}% de desconto</div></div>` : ''}
+            ${r.first_paid_at ? `<div class="done"><span class="dot"></span><div>Primeiro pagamento do cliente — comissão liberada<small>${date(r.first_paid_at)}</small></div></div>`
+              : `<div><span class="dot"></span><div>Aguardando o primeiro pagamento do cliente para liberar a comissão</div></div>`}
+          </div>
         </td></tr>`).join('')}</tbody></table></div>`
       : `<article class="card"><div class="empty"><b>Nenhuma indicação ${referralFilter.q || referralFilter.status ? 'com esse filtro' : 'ainda'}</b>
-          Compartilhe seu link: a empresa que se cadastrar por ele entra amarrada a você.</div>
+          Compartilhe seu link: a empresa que entrar por ele fica registrada como sua.</div>
           <p class="center"><button class="btn btn-primary" type="button" data-goto="link">Ver meu link</button></p></article>`);
 }
 
-/* ---------- Comissões ---------- */
-function ruleText(rule) {
+function ruleText(rule, summary) {
+  if (summary) return summary;
   if (!rule) return '';
-  if (rule.rule_text) return rule.rule_text; // texto gerado pelo servidor a partir da regra configurada
-  if (rule.model === 'free_system_only' || !rule.percent) {
-    return 'Sua contrapartida é o sistema Certus gratuito para uso da sua operação enquanto a parceria estiver ativa.';
+  if (rule.commission_model === 'none') {
+    return rule.free_system
+      ? 'Sua contrapartida é o sistema Certus gratuito para uso da sua operação enquanto a parceria estiver ativa.'
+      : 'Sua parceria não prevê comissão em dinheiro.';
   }
-  const pct = Number(rule.percent).toLocaleString('pt-BR');
-  const cap = rule.cap_amount ? `, limitada a ${money(rule.cap_amount)} por empresa` : '';
-  const days = rule.payout_business_days ?? 5;
-  return `Você recebe comissão única de ${pct}% sobre a primeira mensalidade paga por cada empresa indicada que fechar${cap}. `
-    + `Ela é liberada após esse pagamento — que vem depois do primeiro mês gratuito do cliente — e paga em até ${days} dias úteis.`;
+  const amount = rule.commission_model === 'fixed'
+    ? `comissão única de ${moneyCents(rule.commission_fixed_cents)} por empresa indicada que fechar e pagar`
+    : `comissão única de ${Number(rule.commission_percent)}% sobre a primeira mensalidade paga por cada empresa indicada que fechar`
+      + (rule.commission_cap_cents != null ? `, limitada a ${moneyCents(rule.commission_cap_cents)} por empresa` : '');
+  return `Você recebe ${amount}. Ela é liberada após esse pagamento — que vem depois do primeiro mês gratuito do cliente — e paga em até 5 dias úteis.`
+    + (rule.free_system ? ' Você também usa o sistema Certus gratuitamente na sua operação enquanto a parceria estiver ativa.' : '');
 }
 
 async function viewComissoes() {
   const d = await apiGet('/api/partner/commissions');
   const items = d.items || [];
-  const s = d.summary || {};
-  const block = (status, title, note, when) => {
+  const t = d.totals || {};
+  const p = partner();
+  const block = (status, title, totalCents, note, when) => {
     const rows = items.filter(c => c.status === status);
-    return `<article class="card"><h2>${title} · ${money(s[status])}</h2><p class="sub">${note}</p>
+    return `<article class="card"><h2>${title} · ${moneyCents(totalCents)}</h2><p class="sub">${note}</p>
       ${rows.length ? `<div class="list">${rows.map(c =>
         `<div class="list-item"><div><b>${esc(c.company_name)}</b><small>${when(c)}</small></div>
-         <span class="amount">${money(c.amount)}</span></div>`).join('')}</div>`
+         <span class="amount">${moneyCents(c.amount_cents)}</span></div>`).join('')}</div>`
       : '<p class="sub">Nenhuma comissão aqui.</p>'}</article>`;
   };
   return heading('Comissões', 'Prevista, liberada e paga — separadas, sem mistura.')
-    + `<article class="card rule"><h2>Sua regra</h2><p>${esc(ruleText(d.rule))}</p>
-        ${d.rule?.referral_discount_percent ? `<p class="sub" style="margin-top:10px">Quem entra por você tem o primeiro mês gratuito e ${esc(d.rule.referral_discount_percent)}% de desconto na mensalidade enquanto durar a parceria e enquanto for seu cliente.</p>` : ''}
-        ${d.rule?.free_system ? '<p class="sub">Você também usa o sistema Certus gratuito na sua operação enquanto a parceria estiver ativa.</p>' : ''}
+    + `<article class="card rule"><h2>Sua regra</h2><p>${esc(ruleText(p.rule, d.rule_summary || p.rule_summary))}</p>
+        ${p.rule?.discount_percent ? `<p class="sub" style="margin-top:10px">Quem entra por você tem ${p.rule.first_month_free ? 'o primeiro mês gratuito e ' : ''}${esc(Number(p.rule.discount_percent))}% de desconto na mensalidade enquanto durar a parceria e enquanto for seu cliente.</p>` : ''}
       </article>`
-    + block('forecast', 'Previstas', 'O cliente fechou; a comissão libera após o pagamento da primeira mensalidade dele.',
-        c => `Previsão de liberação: ${date(c.forecast_release_at)} · pagamento em até ${d.rule?.payout_business_days ?? 5} dias úteis após esse pagamento`)
-    + block('released', 'Liberadas / a receber', 'Já pode ser paga. Aguardando o pagamento da Certus.',
-        c => `Liberada em ${date(c.released_at)}`)
-    + block('paid', 'Pagas', 'Histórico do que já foi pago a você.',
+    + block('predicted', 'Previstas', t.predicted_cents,
+        'O cliente está em teste ou aguardando o primeiro pagamento. A comissão libera após o pagamento da primeira mensalidade dele.',
+        c => `Prevista desde ${date(c.predicted_at)} · paga em até 5 dias úteis após o primeiro pagamento do cliente`)
+    + block('released', 'Liberadas / a receber', t.released_cents,
+        'Já pode ser paga. Aguardando o pagamento da Certus por Pix.',
+        c => `Liberada em ${date(c.released_at)}${c.due_date ? ' · pagar até ' + date(c.due_date) : ''}`)
+    + (items.some(c => c.status === 'held')
+        ? block('held', 'Seguradas para conferência',
+            items.filter(c => c.status === 'held').reduce((s, c) => s + Number(c.amount_cents || 0), 0),
+            'A Certus segurou temporariamente para conferir. Não é cancelamento.',
+            c => `Liberada em ${date(c.released_at)} · em conferência`)
+        : '')
+    + block('paid', 'Pagas', t.paid_cents, 'Histórico do que já foi pago a você.',
         c => `Paga em ${date(c.paid_at)}${c.payment_reference ? ' · ' + esc(c.payment_reference) : ''}`);
 }
 
-/* ---------- Meu link ---------- */
 function linkCard(compact = false) {
-  const p = me?.partner || {};
-  const link = p.referral_link || '';
+  const p = partner();
+  const link = referralLink(p.referral_code);
+  const shareText = 'Conheça a Certus, o sistema de ponto e jornada para a sua empresa. '
+    + 'Entrando pelo meu link você ganha o primeiro mês gratuito e desconto na mensalidade: ' + link;
   return `<article class="card"><h2>Meu link de indicação</h2>
-    <p class="sub">A empresa que se cadastrar por este link já entra amarrada a você.</p>
+    <p class="sub">${p.status === 'suspended'
+      ? 'Sua parceria está suspensa: o link está pausado e não gera indicação nova até a reativação.'
+      : 'Envie este link para a empresa: ela confirma seu código e o benefício, e a indicação fica registrada como sua.'}</p>
     <div class="link-box">
       <input id="ref-link" readonly value="${esc(link)}" aria-label="Seu link de indicação">
       <button class="btn btn-primary" type="button" data-copy-link>Copiar link</button>
       <a class="btn" target="_blank" rel="noopener noreferrer"
-         href="https://wa.me/?text=${encodeURIComponent('Conheça a Certus, o sistema de ponto e jornada para a sua empresa. Cadastre-se pelo meu link e ganhe o primeiro mês gratuito: ' + link)}">Compartilhar no WhatsApp</a>
+         href="https://wa.me/?text=${encodeURIComponent(shareText)}">Compartilhar no WhatsApp</a>
+      <button class="btn" type="button" data-share-link hidden>Compartilhar…</button>
     </div>
-    ${compact ? '' : `<p class="sub" style="margin-top:16px">Seu código, para passar por telefone ou a empresa informar no cadastro:</p>
+    ${compact ? '' : `<p class="sub" style="margin-top:16px">Seu código, para passar por telefone ou a empresa informar ao falar com a Certus:</p>
       <p class="code-big">${esc(p.referral_code || '—')}</p>
       <div class="actions"><button class="btn" type="button" data-copy-code="${esc(p.referral_code || '')}">Copiar código</button></div>
-      ${p.link_clicks != null || p.link_signups != null
-        ? `<div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-             ${stat('Acessos ao link', p.link_clicks ?? 0)}${stat('Cadastros pelo link', p.link_signups ?? 0)}</div>` : ''}`}
+      <div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        ${stat('Acessos ao link', p.referral_clicks ?? 0)}
+        ${stat('Indicações registradas', dash?.totals?.referrals ?? 0)}</div>`}
   </article>`;
 }
 const viewLink = () => heading('Meu link e código', 'Divulgue: é assim que a indicação fica registrada como sua.') + linkCard();
 
-/* ---------- Contrato ---------- */
 async function viewContrato() {
-  const d = await apiGet('/api/partner/contract');
-  const c = d.contract || d;
+  let c = null;
+  try {
+    const d = await apiGet('/api/partner/contract');
+    c = d.contract || null;
+  } catch (err) {
+    if (err.status !== 404) throw err;
+  }
+  if (!c) {
+    return heading('Contrato da parceria', 'Sua regra e condições, para consultar quando quiser.')
+      + `<article class="card"><div class="empty"><b>Contrato ainda não gerado</b>
+         Assim que a Certus gerar, ele aparece aqui para você ler e baixar.</div></article>`;
+  }
   return heading('Contrato da parceria', 'Sua regra e condições, para consultar quando quiser.')
     + `<article class="card">
         <p><span class="pill ${c.status === 'signed' ? 'dark' : 'rosa'}">${esc(CONTRACT_STATUS[c.status] || c.status || '—')}</span></p>
         <div class="list">
-          <div class="list-item"><div>Versão</div><b>${esc(c.version || '—')}</b></div>
+          <div class="list-item"><div>Versão</div><b>${esc(c.version ?? '—')}</b></div>
           <div class="list-item"><div>Assinado em</div><b>${c.signed_at ? date(c.signed_at) : '—'}</b></div>
         </div>
         <p class="sub" style="margin-top:12px">${c.status === 'signed'
           ? 'Contrato assinado. Baixe uma cópia quando precisar.'
-          : 'Assim que o contrato estiver assinado, a cópia fica disponível aqui para baixar.'}</p>
+          : 'Leia o contrato abaixo. A assinatura é combinada com a Certus; depois de assinado, a cópia fica aqui.'}</p>
         <div class="actions">
-          <button class="btn" type="button" data-contract-view ${c.status === 'not_generated' ? 'disabled' : ''}>Visualizar</button>
-          <button class="btn btn-primary" type="button" data-contract-download ${c.status === 'not_generated' ? 'disabled' : ''}>Baixar PDF</button>
+          <button class="btn" type="button" data-contract-view>Visualizar texto</button>
+          <button class="btn btn-primary" type="button" data-contract-download data-signed="${c.status === 'signed' && c.has_signed_pdf ? '1' : ''}">Baixar PDF</button>
         </div>
         <div id="contract-error" class="notice" role="alert" hidden></div>
+        <pre id="contract-body" class="contract-body" hidden>${esc(c.body_text || 'Texto não disponível nesta versão. Baixe o PDF.')}</pre>
       </article>`;
 }
 
-async function openContract(download) {
+async function downloadContract(signed) {
   const errBox = $('#contract-error');
   try {
     if (DEMO) throw Error('Demonstração local: o PDF real vem da API.');
-    const r = await fetch(API + '/api/partner/contract.pdf', {
+    const r = await fetch(API + '/api/partner/contract.pdf' + (signed ? '?signed=1' : ''), {
       headers:{Accept:'application/pdf', Authorization:'Bearer ' + token},
       cache:'no-store', credentials:'omit', redirect:'error'
     });
     if (!r.ok) throw Error('Contrato ainda não disponível para baixar.');
     const url = URL.createObjectURL(await r.blob());
-    if (download) {
-      const a = document.createElement('a');
-      a.href = url; a.download = 'contrato-parceria-certus.pdf'; a.click();
-    } else window.open(url, '_blank', 'noopener');
+    const a = document.createElement('a');
+    a.href = url; a.download = 'contrato-parceria-certus.pdf';
+    document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   } catch (err) { errBox.hidden = false; errBox.textContent = err.message; }
 }
 
-/* ---------- Conta ---------- */
 function viewConta() {
-  const p = me?.partner || {};
+  const p = partner();
   return heading('Minha conta', 'Seus dados de contato e de recebimento.')
     + `<article class="card"><h2>Dados da parceria</h2><div class="list">
-        <div class="list-item"><div>Parceiro</div><b>${esc(p.name || '—')}</b></div>
+        <div class="list-item"><div>Parceiro</div><b>${esc(p.display_name || '—')}</b></div>
         <div class="list-item"><div>Contato</div><b>${esc(p.contact_name || '—')}</b></div>
         <div class="list-item"><div>E-mail de acesso</div><b>${esc(p.email || user?.email || '—')}</b></div>
-        <div class="list-item"><div>Cidade/UF</div><b>${esc([p.city, p.uf].filter(Boolean).join('/') || '—')}</b></div>
-      </div></article>`
+        <div class="list-item"><div>Cidade/UF</div><b>${esc([p.city, p.state].filter(Boolean).join('/') || '—')}</b></div>
+        <div class="list-item"><div>Código de indicação</div><b>${esc(p.referral_code || '—')}</b></div>
+      </div>
+      <p class="sub" style="margin-top:10px">Para corrigir nome, contato ou e-mail de acesso, fale com a Certus.</p></article>`
     + `<article class="card"><h2>Chave Pix para receber comissão</h2>
-        <p class="sub">Toda troca fica registrada e a Certus é avisada, por segurança.</p>
+        <p class="sub">Confira com calma: é para esta chave que a Certus paga suas comissões.
+          Toda troca fica registrada em auditoria.</p>
         <div id="pix-notice" class="notice" role="alert" hidden></div>
         <form id="pix-form"><div class="form-grid">
-          <label class="label">Chave Pix<input name="pix_key" value="${esc(p.pix_key || '')}" required></label>
-          <label class="label">Nome do recebedor<input name="pix_holder_name" value="${esc(p.pix_holder_name || '')}" required></label>
-          <label class="label full">Confirme com sua senha<input name="current_password" type="password" autocomplete="current-password" required></label>
+          <label class="label">Chave Pix<input name="pix_key" value="${esc(p.pix_key || '')}" maxlength="140" required></label>
+          <label class="label">Nome do recebedor<input name="pix_holder_name" value="${esc(p.pix_holder_name || '')}" maxlength="160" required></label>
         </div><button class="btn btn-primary" type="submit">Salvar chave Pix</button></form></article>`
     + `<article class="card"><h2>Senha e suporte</h2>
         <div class="actions">
@@ -406,23 +529,36 @@ function viewConta() {
       </article>`;
 }
 
-/* ---------- Ligações por tela ---------- */
 async function copyText(text, button) {
   const original = button.textContent;
-  try { await navigator.clipboard.writeText(text); button.textContent = 'Copiado ✓'; }
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; }
   catch {
-    const input = $('#ref-link');
-    if (input) { input.select(); document.execCommand?.('copy'); button.textContent = 'Copiado ✓'; }
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.append(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    ta.remove();
   }
-  setTimeout(() => { button.textContent = original; }, 2200);
+  button.textContent = ok ? 'Copiado ✓' : 'Não copiou — toque e segure no texto';
+  setTimeout(() => { button.textContent = original; }, 2600);
 }
 
 function bindView() {
   document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => { view = b.dataset.goto; render(); });
   document.querySelectorAll('[data-copy-link]').forEach(b =>
-    b.onclick = () => copyText(me?.partner?.referral_link || '', b));
+    b.onclick = () => copyText(referralLink(partner().referral_code), b));
   document.querySelectorAll('[data-copy-code]').forEach(b =>
     b.onclick = () => copyText(b.dataset.copyCode || '', b));
+  document.querySelectorAll('[data-share-link]').forEach(b => {
+    if (!navigator.share) return;
+    b.hidden = false;
+    b.onclick = () => navigator.share({
+      title: 'Certus by VagasIO',
+      text: 'Conheça a Certus. Entrando pelo meu link você ganha o primeiro mês gratuito:',
+      url: referralLink(partner().referral_code)
+    }).catch(() => {});
+  });
   document.querySelectorAll('[data-timeline]').forEach(b => b.onclick = () => {
     const row = document.querySelector(`[data-timeline-row="${CSS.escape(b.dataset.timeline)}"]`);
     if (row) row.hidden = !row.hidden;
@@ -434,67 +570,74 @@ function bindView() {
     referralFilter = {q: String(f.get('q') || '').trim(), status: String(f.get('status') || '')};
     render();
   });
-  document.querySelector('[data-contract-view]')?.addEventListener('click', () => openContract(false));
-  document.querySelector('[data-contract-download]')?.addEventListener('click', () => openContract(true));
+  document.querySelector('[data-contract-view]')?.addEventListener('click', e => {
+    const body = $('#contract-body');
+    body.hidden = !body.hidden;
+    e.currentTarget.textContent = body.hidden ? 'Visualizar texto' : 'Ocultar texto';
+  });
+  document.querySelector('[data-contract-download]')?.addEventListener('click', e =>
+    downloadContract(e.currentTarget.dataset.signed === '1'));
   $('#change-pw')?.addEventListener('click', () => showChangePassword(false));
   $('#logout-2')?.addEventListener('click', () => logout());
   const pix = $('#pix-form');
   if (pix) pix.addEventListener('submit', async e => {
     e.preventDefault();
     const f = new FormData(pix), notice = $('#pix-notice'), b = e.submitter;
+    const pixKey = String(f.get('pix_key') || '').trim();
+    const holder = String(f.get('pix_holder_name') || '').trim();
+    if (!confirm(`Salvar a chave Pix "${pixKey}" (${holder}) para receber suas comissões?`)) return;
     b.disabled = true;
     try {
-      await apiWrite('/api/partner/account/pix', 'PATCH', {
-        pix_key: String(f.get('pix_key') || '').trim(),
-        pix_holder_name: String(f.get('pix_holder_name') || '').trim(),
-        current_password: String(f.get('current_password') || '')
-      });
+      const d = await apiWrite('/api/partner/account/pix', 'PATCH',
+        {pix_key: pixKey, pix_holder_name: holder});
+      if (d.partner && dash) dash.partner = d.partner;
       notice.hidden = false; notice.className = 'notice ok';
-      notice.textContent = 'Chave Pix salva. A Certus foi avisada da troca.';
-      me = await apiGet('/api/partner/me');
+      notice.textContent = 'Chave Pix salva e registrada.';
     } catch (err) {
       notice.hidden = false; notice.className = 'notice'; notice.textContent = err.message;
     } finally { b.disabled = false; }
   });
 }
 
-/* ---------- Demonstração local (fictício) ---------- */
 function demoApi(path, method) {
-  const partner = {name:'Consultoria Exemplo RH', contact_name:'Parceiro Exemplo', email:'parceiro@exemplo.com.br',
-    city:'Cidade Exemplo', uf:'SP', status:'active', referral_code:'CERTUS-EXEMPLO',
-    referral_link:'https://vagasio.com.br/certus/?parceiro=CERTUS-EXEMPLO', link_clicks:42, link_signups:7,
-    pix_key:'parceiro@exemplo.com.br', pix_holder_name:'Parceiro Exemplo'};
-  if (path.endsWith('/auth/login')) return {access_token:'demo', user:{name:'Parceiro Exemplo', email:partner.email, role:'partner'}};
-  if (path === '/api/partner/me') return {partner,
-    summary:{referrals_total:7, active_clients:3, commission_receivable:90, commission_paid:120},
-    recent_activity:[{label:'Empresa Exemplo A virou cliente ativo', created_at:'2026-12-20T13:00:00-03:00'},
-                     {label:'Comissão de R$ 50,00 liberada', created_at:'2026-12-18T10:00:00-03:00'}]};
+  const p = {display_name:'Consultoria Exemplo RH', contact_name:'Parceiro Exemplo',
+    email:'parceiro@exemplo.com.br', city:'Cidade Exemplo', state:'SP', status:'active',
+    referral_code:'CERTUS-EXEMPLO', referral_clicks:42, must_change_password:false,
+    pix_key:'parceiro@exemplo.com.br', pix_holder_name:'Parceiro Exemplo',
+    rule:{commission_model:'percent_capped', commission_percent:20, commission_cap_cents:5000,
+          commission_fixed_cents:null, discount_percent:40, first_month_free:true, free_system:true},
+    rule_summary:'Você recebe comissão única de 20% sobre a primeira mensalidade paga por cada empresa indicada que fechar, limitada a R$ 50,00 por empresa. Ela é liberada após esse pagamento — que vem depois do primeiro mês gratuito do cliente — e paga em até 5 dias úteis.'};
+  if (path.endsWith('/auth/login')) return {token:'demo', password_change_required:false, partner:p};
+  if (path === '/api/partner/dashboard') return {partner:p,
+    totals:{referrals:7, active_clients:3, receivable_cents:9000, paid_cents:12000},
+    movements:[{action:'partner.referral.first_payment', created_at:'2026-12-20T13:00:00-03:00'},
+               {action:'partner.commission.paid', created_at:'2026-12-18T10:00:00-03:00'}]};
   if (path.startsWith('/api/partner/referrals')) return {items:[
-    {id:'1', company_name:'Empresa Exemplo A', city:'Cidade Exemplo/SP', created_at:'2026-11-02T10:00:00-03:00', origin:'link', status:'active_client', plan_name:'Premium', commission_amount:50, commission_status:'paid',
-     timeline:[{label:'Indicada', at:'2026-11-02T10:00:00-03:00'},{label:'Fechou', at:'2026-11-10T10:00:00-03:00'},{label:'Primeiro pagamento', at:'2026-12-10T10:00:00-03:00'},{label:'Comissão paga', at:'2026-12-15T10:00:00-03:00'}]},
-    {id:'2', company_name:'Empresa Exemplo B', city:'Outra Cidade/SP', created_at:'2026-12-01T10:00:00-03:00', origin:'code', status:'trial', plan_name:null, commission_amount:39.6, commission_status:'forecast', timeline:[{label:'Indicada', at:'2026-12-01T10:00:00-03:00'}]},
-    {id:'3', company_name:'Empresa Exemplo C', city:'Cidade Exemplo/SP', created_at:'2026-12-15T10:00:00-03:00', origin:'link', status:'in_conversation', plan_name:null, commission_amount:null, commission_status:null, timeline:[]}]};
+    {id:'1', company_name:'Empresa Exemplo A', city:'Cidade Exemplo', created_at:'2026-11-02T10:00:00-03:00', origin:'link', status:'active_client', plan_name:'Premium', discount_percent:40, first_paid_at:'2026-12-10T10:00:00-03:00', commission_cents:5000, commission_status:'paid'},
+    {id:'2', company_name:'Empresa Exemplo B', city:'Outra Cidade', created_at:'2026-12-01T10:00:00-03:00', origin:'code', status:'trial', plan_name:null, discount_percent:40, commission_cents:3960, commission_status:'predicted'},
+    {id:'3', company_name:'Empresa Exemplo C', city:'Cidade Exemplo', created_at:'2026-12-15T10:00:00-03:00', origin:'master', status:'in_conversation', plan_name:null, discount_percent:40, commission_cents:null, commission_status:null}]};
   if (path === '/api/partner/commissions') return {
-    rule:{model:'percent_with_cap', percent:20, cap_amount:50, payout_business_days:5, free_system:true, referral_discount_percent:40},
-    summary:{forecast:39.6, released:50, paid:120},
-    items:[{id:'c1', company_name:'Empresa Exemplo B', status:'forecast', amount:39.6, forecast_release_at:'2027-01-10T10:00:00-03:00'},
-           {id:'c2', company_name:'Empresa Exemplo D', status:'released', amount:50, released_at:'2026-12-18T10:00:00-03:00'},
-           {id:'c3', company_name:'Empresa Exemplo A', status:'paid', amount:50, paid_at:'2026-12-15T10:00:00-03:00', payment_reference:'Pix •••1234'}]};
-  if (path === '/api/partner/contract') return {contract:{status:'signed', version:'v1', signed_at:'2026-11-01T10:00:00-03:00'}};
-  if (method !== 'GET') return {ok:true};
+    rule_summary:p.rule_summary,
+    totals:{predicted_cents:3960, released_cents:5000, paid_cents:12000},
+    items:[{id:'c1', company_name:'Empresa Exemplo B', status:'predicted', amount_cents:3960, predicted_at:'2026-12-05T10:00:00-03:00'},
+           {id:'c2', company_name:'Empresa Exemplo D', status:'released', amount_cents:5000, released_at:'2026-12-18T10:00:00-03:00', due_date:'2026-12-28'},
+           {id:'c3', company_name:'Empresa Exemplo A', status:'paid', amount_cents:5000, paid_at:'2026-12-15T10:00:00-03:00', payment_reference:'Pix •••1234'}]};
+  if (path === '/api/partner/contract') return {contract:{status:'signed', version:1,
+    signed_at:'2026-11-01T10:00:00-03:00', body_text:'CONTRATO DE PARCERIA (demonstração fictícia)'}};
+  if (method !== 'GET') return {ok:true, token:'demo', partner:p};
   return {};
 }
 
-/* ---------- Início ---------- */
 if (DEMO) {
-  token = 'demo'; user = {name:'Parceiro Exemplo', role:'partner'};
+  token = 'demo'; user = {display_name:'Parceiro Exemplo'};
   enter().catch(err => showLogin(err.message));
-} else if (token && user?.role === 'partner') {
-  enter().catch(() => showLogin('Sua sessão expirou. Entre novamente.'));
+} else if (token) {
+  enter().catch(err => { if (token) showLogin(err.message); });
 } else {
   showLogin();
 }
 
-/* Exportado só para teste local (Node), sem efeito no navegador. */
-if (typeof module !== 'undefined' && module.exports) module.exports = {ruleText, money, esc};
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {ruleText, money, moneyCents, esc, referralLink, movementLabel, filterReferrals};
+}
 })();

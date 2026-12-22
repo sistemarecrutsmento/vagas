@@ -33,6 +33,14 @@ const MODEL = {percent_capped:'Percentual com teto (comissão única)', fixed:'V
 
 let selectedPartner = '';
 let filter = {q:'', type:'', status:''};
+let lastCreated = null;   // acesso recém-criado/resetado: senha temporária só aparece aqui
+const referralLink = code => code
+  ? 'https://vagasio.com.br/certus/cadastro.html?parceiro=' + encodeURIComponent(code) : '';
+const maskPix = v => v ? '•••' + String(v).slice(-4) : 'não cadastrada';
+const CONTRACT_STATUS = {generated:'Aguardando assinatura', signed:'Assinado', superseded:'Substituído'};
+const MANUAL_REFERRAL = {received:['in_conversation','not_closed'],
+  in_conversation:['not_closed'], trial:['not_closed','cancelled'],
+  active_client:['cancelled'], awaiting_approval:['not_closed']};
 
 const pill = (text, kind = '') => `<span class="pill ${kind}">${esc(text)}</span>`;
 const statusPill = s => pill(STATUS[s] || s, s === 'active' ? '' : s === 'suspended' ? 'red' : 'warm');
@@ -41,12 +49,16 @@ const totpField = label => `<label class="label">${esc(label || 'Código de dois
   <input name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>`;
 const validCode = v => /^\d{6}$/.test(String(v || '').trim());
 
-function ruleFields(rule = {}) {
+function ruleFields(rule = null) {
+  const isNew = !rule;
+  rule = rule || {};
   const r = {model:rule.commission_model || 'percent_capped',
              percent:rule.commission_percent ?? 20,
-             cap_amount:rule.commission_cap_cents == null ? '' : rule.commission_cap_cents / 100,
+             /* Cadastro novo nasce COM teto de R$ 50 preenchido (antes vinha vazio
+                = sem teto). Na edição, teto vazio continua significando sem teto. */
+             cap_amount:rule.commission_cap_cents == null ? (isNew ? 50 : '') : rule.commission_cap_cents / 100,
              fixed_amount:rule.commission_fixed_cents == null ? '' : rule.commission_fixed_cents / 100,
-             payout_business_days:5, referral_discount_percent:rule.discount_percent ?? 40,
+             referral_discount_percent:rule.discount_percent ?? 40,
              free_system:rule.free_system ?? true};
   return `<div class="partners-form-grid">
     <label class="label full">Modelo de contrapartida<select name="model">
@@ -54,10 +66,11 @@ function ruleFields(rule = {}) {
     </select></label>
     <label class="label">Comissão única (%)<input name="percent" type="number" min="0" max="100" step="0.01" value="${esc(r.percent)}">
       <small>Sobre a primeira mensalidade paga pelo cliente indicado.</small></label>
-    <label class="label">Teto por empresa (R$)<input name="cap_amount" type="number" min="0" step="0.01" value="${esc(r.cap_amount)}"></label>
+    <label class="label">Teto por empresa (R$)<input name="cap_amount" type="number" min="0" step="0.01" value="${esc(r.cap_amount)}">
+      <small>Deixe vazio só se for sem teto de propósito.</small></label>
     <label class="label">Valor fixo por empresa (R$, se modelo fixo)<input name="fixed_amount" type="number" min="0" step="0.01" value="${esc(r.fixed_amount)}"></label>
-    <label class="label">Pagar em até (dias úteis)<input name="payout_business_days" type="number" min="1" max="30" step="1" value="${esc(r.payout_business_days)}">
-      <small>Após o pagamento da primeira mensalidade do cliente.</small></label>
+    <label class="label">Prazo de pagamento<input value="Até 5 dias úteis (fixo)" disabled>
+      <small>Após o pagamento da primeira mensalidade do cliente. O sistema usa sempre 5 dias úteis.</small></label>
     <label class="label">Desconto do indicado (%)<input name="referral_discount_percent" type="number" min="0" max="100" step="1" value="${esc(r.referral_discount_percent)}">
       <small>Primeiro mês gratuito + desconto enquanto durar a parceria e enquanto o cliente for cliente do parceiro.</small></label>
     <label class="partners-check"><input type="checkbox" name="free_system" ${r.free_system ? 'checked' : ''}>
@@ -79,6 +92,16 @@ function readRule(f) {
   };
 }
 
+function validateRuleInput(rule) {
+  if (rule.commission_model === 'percent_capped' && !(rule.commission_percent > 0))
+    return 'Informe o percentual da comissão (maior que zero) ou troque o modelo.';
+  if (rule.commission_model === 'fixed' && !(rule.commission_fixed_cents > 0))
+    return 'Informe o valor fixo da comissão ou troque o modelo.';
+  if (rule.commission_cap_cents !== null && rule.commission_cap_cents < 0)
+    return 'Teto inválido.';
+  return '';
+}
+
 const ruleSummary = rule => {
   if (!rule) return '—';
   if (rule.commission_model === 'none') return 'Sistema gratuito, sem comissão em dinheiro';
@@ -93,7 +116,12 @@ async function loadList(apiGet) {
   if (filter.type) qs.set('type', filter.type);
   if (filter.status) qs.set('status', filter.status);
   const d = await apiGet('/api/master/partners' + (qs.toString() ? '?' + qs : ''));
-  const items = d.items || [];
+  /* A API não filtra: filtro aplicado aqui, senão buscar não fazia nada. */
+  const items = (d.items || []).filter(p =>
+    (!filter.type || p.partner_type === filter.type)
+    && (!filter.status || p.status === filter.status)
+    && (!filter.q || [p.display_name, p.contact_name, p.email, p.referral_code, p.city]
+        .some(v => String(v || '').toLowerCase().includes(filter.q.toLowerCase()))));
   let html = `<form class="partners-toolbar" id="partners-filter">
       <input type="search" name="q" placeholder="Buscar parceiro…" value="${esc(filter.q)}" aria-label="Buscar parceiro">
       <select name="type" aria-label="Tipo"><option value="">Todos os tipos</option>
@@ -128,7 +156,12 @@ async function loadDetail(apiGet, id) {
   const p = d.partner || {};
   const referrals = d.referrals || [];
   const commissions = d.commissions || [];
-  const audit = d.audit || [];
+  const contract = d.contract || null;
+  let audit = [];
+  try {
+    const a = await apiGet('/api/master/partners/' + encodeURIComponent(id) + '/audit');
+    audit = a.items || [];
+  } catch { /* auditoria é complementar: ficha abre mesmo sem ela */ }
   const suspended = p.status === 'suspended';
   return `<article class="demo-card" id="partner-detail">
     <h3>Ficha · ${esc(p.display_name)}</h3>
@@ -136,9 +169,10 @@ async function loadDetail(apiGet, id) {
     <div class="mini-list">
       <span>Contato: <b>${esc(p.contact_name || '—')}</b> · ${esc(p.email || '—')} · ${esc(p.whatsapp || '—')}</span>
       <span>Código: <span class="partners-code">${esc(p.referral_code || '—')}</span></span>
-      <span>Link: <span class="partners-code">${esc(p.referral_link || '—')}</span></span>
-      <span>Chave Pix: <b>${esc(p.pix_key_masked || p.pix_key || 'não cadastrada')}</b>${p.pix_holder_name ? ' · ' + esc(p.pix_holder_name) : ''}</span>
-      <span>Contrato: <b>${esc(p.contract_status || '—')}</b>${p.contract_signed_at ? ' · assinado em ' + date(p.contract_signed_at) : ''}</span>
+      <span>Link: <span class="partners-code">${esc(referralLink(p.referral_code) || '—')}</span></span>
+      <span>Chave Pix: <b>${esc(maskPix(p.pix_key))}</b>${p.pix_holder_name ? ' · ' + esc(p.pix_holder_name) : ''}</span>
+      <span>Contrato: <b>${esc(contract ? (CONTRACT_STATUS[contract.status] || contract.status) + ' · versão ' + contract.version : 'não gerado')}</b>${contract?.signed_at ? ' · assinado em ' + date(contract.signed_at) : ''}</span>
+      <span>E-mail de acesso ao portal: <b>${esc(p.email || '—')}</b> (é este e-mail que o parceiro usa para entrar)</span>
     </div>
     <p class="partners-rule-note"><b>Regra atual:</b> ${ruleSummary(p.rule)}.
       Desconto do indicado: primeiro mês gratuito + ${esc(p.rule?.discount_percent ?? 40)}% enquanto durar a parceria
@@ -146,7 +180,7 @@ async function loadDetail(apiGet, id) {
 
     <details><summary><b>Alterar regra de comissão</b> (exige 2FA, fica auditado, não é retroativo)</summary>
       <form id="partner-rule-form" data-id="${esc(p.id)}">${ruleFields(p.rule)}
-        <label class="label">Justificativa<input name="audit_note" minlength="8" maxlength="500" required></label>
+        <p class="sub">Fica registrado em auditoria com a regra anterior e a nova.</p>
         ${totpField()}
         <button class="demo-button primary" type="submit">Salvar nova regra</button>
       </form></details>
@@ -156,10 +190,17 @@ async function loadDetail(apiGet, id) {
         <p class="sub">${suspended
           ? 'O link e o código voltam a gerar indicações novas.'
           : 'O link e o código param de gerar indicação nova na hora. O histórico e as comissões já geradas continuam visíveis.'}</p>
-        <label class="label">Justificativa<input name="reason" minlength="8" maxlength="500" required></label>
+        ${suspended ? '' : '<label class="label">Justificativa<input name="reason" minlength="8" maxlength="500" required></label>'}
         ${totpField()}
         <button class="demo-button primary" type="submit">${suspended ? 'Reativar' : 'Suspender'}</button>
       </form></details>
+
+    <details style="margin-top:12px"><summary><b>Redefinir senha do parceiro</b> (gera senha temporária nova)</summary>
+      <p class="sub">Use se o parceiro perdeu a senha temporária. A senha antiga para de valer na hora
+        e ele troca a nova no primeiro acesso. A temporária aparece uma única vez, aqui na tela.</p>
+      <button class="demo-button" type="button" data-partner-reset="${esc(p.id)}">Gerar senha temporária nova</button>
+    </details>
+    ${lastCreated && lastCreated.id === String(p.id) ? createdCard(lastCreated) : ''}
 
     <h3 style="margin-top:20px">Indicações (${referrals.length})</h3>
     ${referrals.length ? `<div class="demo-table-wrap"><table class="demo-table"><thead><tr>
@@ -169,14 +210,15 @@ async function loadDetail(apiGet, id) {
         <td>${date(r.created_at)}</td>
         <td>${pill(REFERRAL_STATUS[r.status] || r.status, r.status === 'active_client' ? '' : 'gray')}</td>
         <td>${esc(r.plan_name || '—')}</td>
-        <td>${r.commission_cents != null ? `<span class="partners-money">${money(r.commission_cents == null ? null : r.commission_cents / 100)}</span>` : '—'}</td>
-        <td><form class="partners-actions" data-referral-status="${esc(r.id)}">
+        <td>${r.commission_cents != null ? `<span class="partners-money">${money(r.commission_cents / 100)}</span><br><small>${esc(COMMISSION_STATUS[r.commission_status] || '')}</small>` : '—'}</td>
+        <td>${(MANUAL_REFERRAL[r.status] || []).length ? `<form class="partners-actions" data-referral-status="${esc(r.id)}">
           <select name="status" aria-label="Novo status">
-            ${['in_conversation','not_closed','received'].map(v =>
-              `<option value="${v}" ${r.status === v ? 'selected' : ''}>${REFERRAL_STATUS[v]}</option>`).join('')}
+            ${(MANUAL_REFERRAL[r.status] || []).map(v =>
+              `<option value="${v}">${REFERRAL_STATUS[v]}</option>`).join('')}
           </select>
           <input name="reason" placeholder="Motivo (se não fechou)" maxlength="300">
-          <button class="demo-button" type="submit">Salvar</button></form></td>
+          <button class="demo-button" type="submit">Salvar</button></form>`
+          : '<small>Status definido pelo sistema</small>'}</td>
       </tr>`).join('')}</tbody></table></div>`
       : '<p class="sub">Nenhuma indicação ainda.</p>'}
 
@@ -193,7 +235,7 @@ async function loadDetail(apiGet, id) {
 
     ${audit.length ? `<details style="margin-top:16px"><summary><b>Histórico / auditoria</b></summary>
       <div class="mini-list" style="margin-top:10px">${audit.map(a =>
-        `<span>${dateTime(a.created_at)} · <b>${esc(a.action)}</b>${a.actor_name ? ' · ' + esc(a.actor_name) : ''}${a.note ? ' · ' + esc(a.note) : ''}</span>`).join('')}</div></details>` : ''}
+        `<span>${dateTime(a.created_at)} · <b>${esc(a.action)}</b>${a.actor_type ? ' · ' + esc(a.actor_type) : ''}${a.details?.reason ? ' · ' + esc(a.details.reason) : ''}</span>`).join('')}</div></details>` : ''}
   </article>`;
 }
 
@@ -201,39 +243,72 @@ async function loadDetail(apiGet, id) {
 async function loadQueue(apiGet) {
   const d = await apiGet('/api/master/partners/commissions/queue');
   const items = d.items || [];
-  const total = (d.total_cents ?? items.reduce((sum, c) => sum + Number(c.amount_cents || 0), 0)) / 100;
-  return `<div class="demo-stats">
-      <article class="demo-stat"><div><small>Total a pagar</small><strong>${money(total)}</strong></div></article>
-      <article class="demo-stat"><div><small>Comissões liberadas</small><strong>${items.length}</strong></div></article>
-    </div>
-    <article class="demo-card"><h3>Fila de comissões a pagar</h3>
-    <p class="sub">Pague por Pix fora do sistema e marque como paga aqui, com o código de dois fatores.
-      Comissão já paga é travada pelo servidor: não paga duas vezes. Prazo combinado: até 5 dias úteis após a liberação.</p>
-    ${items.length ? `<div class="demo-table-wrap"><table class="demo-table"><thead><tr>
-        <th>Parceiro</th><th>Empresa indicada</th><th>Valor</th><th>Liberada em</th><th>Pagar até</th><th>Chave Pix</th><th>Marcar paga</th>
-      </tr></thead><tbody>${items.map(c => `<tr>
-        <td class="table-long"><b>${esc(c.partner_name)}</b></td>
+  const released = items.filter(c => c.status === 'released');
+  const held = items.filter(c => c.status === 'held');
+  const total = (d.total_cents ?? released.reduce((sum, c) => sum + Number(c.amount_cents || 0), 0)) / 100;
+  const row = c => `<tr>
+        <td class="table-long"><b>${esc(c.partner_name)}</b>${c.contract_status && c.contract_status !== 'signed' ? '<br><small>Contrato não assinado</small>' : ''}</td>
         <td class="table-long">${esc(c.company_name)}</td>
         <td class="partners-money">${money(c.amount_cents == null ? null : c.amount_cents / 100)}</td>
         <td>${date(c.released_at)}</td>
         <td>${date(c.due_date)}</td>
-        <td>${esc(c.pix_key_masked || c.pix_key || 'não cadastrada')}</td>
-        <td><form data-commission-pay="${esc(c.id)}" data-amount="${esc((c.amount_cents ?? 0) / 100)}" data-partner="${esc(c.partner_name)}">
-          <label class="label">Data do Pix<input name="paid_at" type="date" required></label>
-          <label class="label">Referência do Pix<input name="payment_reference" maxlength="240" placeholder="Código da transação"></label>
+        <td>${esc(maskPix(c.pix_key))}${c.pix_holder_name ? '<br><small>' + esc(c.pix_holder_name) + '</small>' : ''}</td>
+        <td>${c.status === 'held'
+          ? `<span class="pill warm">Segurada</span>${c.held_reason ? '<br><small>' + esc(c.held_reason) + '</small>' : ''}
+             <br><button class="demo-button" type="button" data-commission-release="${esc(c.id)}">Liberar de volta</button>`
+          : `<form data-commission-pay="${esc(c.id)}" data-amount="${esc((c.amount_cents ?? 0) / 100)}" data-partner="${esc(c.partner_name)}">
+          <label class="label">Referência do Pix<input name="payment_reference" maxlength="200" placeholder="Código da transação"></label>
           ${totpField()}
           <button class="demo-button primary" type="submit">Marcar como paga</button>
           <button class="demo-button" type="button" data-commission-hold="${esc(c.id)}">Segurar liberação</button>
-        </form></td></tr>`).join('')}</tbody></table></div>`
+        </form>`}</td></tr>`;
+  return `<div class="demo-stats">
+      <article class="demo-stat"><div><small>Total a pagar (liberadas)</small><strong>${money(total)}</strong></div></article>
+      <article class="demo-stat"><div><small>Liberadas</small><strong>${released.length}</strong></div></article>
+      <article class="demo-stat"><div><small>Seguradas</small><strong>${held.length}</strong></div></article>
+    </div>
+    <article class="demo-card"><h3>Fila de comissões a pagar</h3>
+    <p class="sub">Pague por Pix fora do sistema e marque como paga aqui, com o código de dois fatores.
+      A data registrada é a de hoje. Comissão já paga é travada pelo servidor: não paga duas vezes.
+      Prazo combinado: até 5 dias úteis após a liberação. Segurada não entra no total a pagar.</p>
+    ${items.length ? `<div class="demo-table-wrap"><table class="demo-table"><thead><tr>
+        <th>Parceiro</th><th>Empresa indicada</th><th>Valor</th><th>Liberada em</th><th>Pagar até</th><th>Chave Pix</th><th>Ação</th>
+      </tr></thead><tbody>${items.map(row).join('')}</tbody></table></div>`
       : '<p class="sub">Nenhuma comissão liberada aguardando pagamento.</p>'}
     </article>`;
+}
+
+function createdCard(c) {
+  const link = referralLink(c.referral_code);
+  const msg = `Seu acesso ao Portal do Parceiro Certus:\nhttps://vagasio.com.br/certus/partner.html`
+    + `\nE-mail: ${c.email}\nSenha temporária: ${c.temporary_password}`
+    + `\nNo primeiro acesso você cria sua senha. Seu link de indicação: ${link} (código ${c.referral_code})`;
+  return `<article class="demo-card" style="border:2px solid #7B0636">
+    <h3>Acesso criado — copie e passe ao parceiro agora</h3>
+    <p class="sub">A senha temporária <b>só aparece aqui</b>. Se fechar sem copiar, use
+      “Redefinir senha” na ficha do parceiro para gerar outra.</p>
+    <div class="mini-list">
+      <span>Portal: <span class="partners-code">https://vagasio.com.br/certus/partner.html</span></span>
+      <span>E-mail de acesso: <b>${esc(c.email)}</b></span>
+      <span>Senha temporária: <span class="partners-code">${esc(c.temporary_password)}</span></span>
+      <span>Código: <span class="partners-code">${esc(c.referral_code)}</span></span>
+      <span>Link: <span class="partners-code">${esc(link)}</span></span>
+    </div>
+    <div class="partners-actions" style="margin-top:12px">
+      <button class="demo-button primary" type="button" data-copy-text="${esc(msg)}">Copiar mensagem completa</button>
+      <button class="demo-button" type="button" data-copy-text="${esc(c.temporary_password)}">Copiar só a senha</button>
+      <a class="demo-button" target="_blank" rel="noopener noreferrer"
+         href="https://wa.me/?text=${encodeURIComponent(msg)}">Enviar no WhatsApp</a>
+    </div></article>`;
 }
 
 /* ---------- Aba 2: novo parceiro ---------- */
 function loadCreate() {
   return `<article class="demo-card"><h3>Novo parceiro</h3>
-    <p class="sub">Ao salvar, o sistema gera o código e o link de indicação e envia o convite para o e-mail criar a senha.
+    <p class="sub">Ao salvar, o sistema gera código, link e <b>senha temporária</b> — ela aparece aqui na tela,
+      uma única vez, para você passar ao parceiro junto com o e-mail de acesso.
       Ninguém se cadastra sozinho como parceiro.</p>
+    ${lastCreated ? createdCard(lastCreated) : ''}
     <form id="partner-create-form">
       <div class="partners-form-grid">
         <label class="label">Nome do parceiro (empresa/entidade)<input name="name" maxlength="200" required></label>
@@ -242,12 +317,11 @@ function loadCreate() {
           ${Object.entries(TYPE).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
         <label class="label">Status inicial<select name="status">
           <option value="pending_contract">Pendente de contrato</option>
-          <option value="active">Ativo</option>
-          <option value="suspended">Suspenso</option></select></label>
+          <option value="active">Ativo</option></select></label>
         <label class="label">E-mail de acesso (login do portal)<input name="email" type="email" maxlength="200" required></label>
         <label class="label">WhatsApp de contato<input name="whatsapp" maxlength="30"></label>
         <label class="label">Cidade<input name="city" maxlength="120"></label>
-        <label class="label">UF<input name="uf" maxlength="2" style="text-transform:uppercase"></label>
+        <label class="label">UF<input name="uf" maxlength="2" pattern="[A-Za-z]{2}" style="text-transform:uppercase"></label>
       </div>
       <h3 style="margin-top:16px">Regra de comissão</h3>
       <p class="partners-rule-note">Padrão decidido: comissão <b>única</b> de <b>20%</b> sobre a <b>primeira mensalidade paga</b>,
@@ -282,7 +356,10 @@ function bind({apiWrite, refresh}) {
   root.querySelector('#partner-create-form')?.addEventListener('submit', async e => {
     e.preventDefault();
     const form = e.currentTarget, f = new FormData(form), b = e.submitter;
-    if (!confirm(`Cadastrar ${f.get('name')} como parceiro e enviar o convite para ${f.get('email')}?`)) return;
+    const rule = readRule(f);
+    const ruleError = validateRuleInput(rule);
+    if (ruleError) { alert(ruleError); return; }
+    if (!confirm(`Cadastrar ${f.get('name')} como parceiro com acesso pelo e-mail ${f.get('email')}? A senha temporária aparece na tela para você passar a ele.`)) return;
     b.disabled = true;
     try {
       const r = await apiWrite('/api/master/partners', 'POST', {
@@ -293,11 +370,12 @@ function bind({apiWrite, refresh}) {
         whatsapp: String(f.get('whatsapp') || '').trim() || null,
         city: String(f.get('city') || '').trim() || null,
         state: String(f.get('uf') || '').trim().toUpperCase() || null,
-        rule: readRule(f)
+        rule
       });
       const created = r.partner || {};
       selectedPartner = String(created.id || '');
-      alert(`Parceiro cadastrado.\nCódigo: ${created.referral_code || '—'}\nLink: ${created.referral_link || '—'}\nSenha temporária: ${r.temporary_password || '—'}\nPasse a senha ao parceiro; ele troca no primeiro acesso.`);
+      lastCreated = {id: selectedPartner, email: created.email || String(f.get('email') || '').trim().toLowerCase(),
+        temporary_password: r.temporary_password || '—', referral_code: created.referral_code || '—'};
       await refresh();
     } catch (err) { alert(err.message); b.disabled = false; }
   });
@@ -306,11 +384,14 @@ function bind({apiWrite, refresh}) {
     e.preventDefault();
     const form = e.currentTarget, f = new FormData(form), b = e.submitter;
     if (!validCode(f.get('code'))) { alert('Informe o código de dois fatores do autenticador Master.'); return; }
+    const rule = readRule(f);
+    const ruleError = validateRuleInput(rule);
+    if (ruleError) { alert(ruleError); return; }
     if (!confirm('Salvar a nova regra? Vale só para indicações novas; comissões já geradas mantêm a regra da época. Gera aditivo de contrato.')) return;
     b.disabled = true;
     try {
       await apiWrite('/api/master/partners/' + encodeURIComponent(form.dataset.id) + '/rule', 'PATCH',
-        {rule: readRule(f), audit_note: String(f.get('audit_note') || '').trim(), code: String(f.get('code')).trim()});
+        {rule, code: String(f.get('code')).trim()});
       await refresh();
     } catch (err) { alert(err.message); b.disabled = false; }
   });
@@ -349,7 +430,7 @@ function bind({apiWrite, refresh}) {
       e.preventDefault();
       const f = new FormData(form), b = e.submitter;
       if (!validCode(f.get('code'))) { alert('Informe o código de dois fatores do autenticador Master.'); return; }
-      if (!confirm(`Marcar como paga a comissão de ${money(form.dataset.amount)} para ${form.dataset.partner}, paga em ${f.get('paid_at')}? Fica auditado e não pode ser paga de novo.`)) return;
+      if (!confirm(`Marcar como paga HOJE a comissão de ${money(form.dataset.amount)} para ${form.dataset.partner}? Confirme só depois de fazer o Pix. Fica auditado e não pode ser paga de novo.`)) return;
       b.disabled = true;
       if (!form.dataset.idempotencyKey) {
         form.dataset.idempotencyKey = 'partner-commission-' + Date.now().toString(36)
@@ -358,7 +439,6 @@ function bind({apiWrite, refresh}) {
       try {
         await apiWrite('/api/master/partners/commissions/' + encodeURIComponent(form.dataset.commissionPay) + '/pay', 'POST', {
           code: String(f.get('code')).trim(),
-          paid_at: f.get('paid_at'),
           payment_reference: String(f.get('payment_reference') || '').trim() || null,
           idempotency_key: form.dataset.idempotencyKey
         });
@@ -368,21 +448,47 @@ function bind({apiWrite, refresh}) {
     }));
 
   root.querySelectorAll('[data-commission-hold]').forEach(b => b.onclick = async () => {
-    const reason = prompt('Justificativa para segurar esta liberação (fica registrada):');
+    const reason = prompt('Justificativa para segurar esta liberação (fica registrada, mínimo 8 caracteres):');
     if (!reason || reason.trim().length < 8) return;
-    const code = prompt('Código de dois fatores do autenticador Master:');
-    if (!validCode(code)) { alert('Código de dois fatores inválido.'); return; }
     b.disabled = true;
     try {
       await apiWrite('/api/master/partners/commissions/' + encodeURIComponent(b.dataset.commissionHold) + '/hold', 'POST',
-        {reason: reason.trim(), code: code.trim()});
+        {reason: reason.trim()});
       await refresh();
     } catch (err) { alert(err.message); b.disabled = false; }
+  });
+
+  root.querySelectorAll('[data-commission-release]').forEach(b => b.onclick = async () => {
+    if (!confirm('Liberar esta comissão de volta para a fila de pagamento?')) return;
+    b.disabled = true;
+    try {
+      await apiWrite('/api/master/partners/commissions/' + encodeURIComponent(b.dataset.commissionRelease) + '/release', 'POST', {});
+      await refresh();
+    } catch (err) { alert(err.message); b.disabled = false; }
+  });
+
+  root.querySelectorAll('[data-partner-reset]').forEach(b => b.onclick = async () => {
+    if (!confirm('Gerar senha temporária nova? A senha atual do parceiro para de valer na hora.')) return;
+    b.disabled = true;
+    try {
+      const r = await apiWrite('/api/master/partners/' + encodeURIComponent(b.dataset.partnerReset) + '/reset-password', 'POST', {});
+      const created = r.partner || {};
+      lastCreated = {id: String(created.id || b.dataset.partnerReset), email: created.email || '',
+        temporary_password: r.temporary_password || '—', referral_code: created.referral_code || '—'};
+      await refresh();
+    } catch (err) { alert(err.message); b.disabled = false; }
+  });
+
+  root.querySelectorAll('[data-copy-text]').forEach(b => b.onclick = async () => {
+    const original = b.textContent;
+    try { await navigator.clipboard.writeText(b.dataset.copyText); b.textContent = 'Copiado ✓'; }
+    catch { b.textContent = 'Não copiou — copie manualmente'; }
+    setTimeout(() => { b.textContent = original; }, 2600);
   });
 }
 
 window.CertusMasterPartners = Object.freeze({load, bind});
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = {load, bind, readRule, ruleSummary, money, esc, validCode};
+  module.exports = {load, bind, readRule, ruleSummary, money, esc, validCode, validateRuleInput, referralLink, maskPix, ruleFields};
 }
 })();

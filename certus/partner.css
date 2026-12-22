@@ -119,3 +119,6 @@ details.card summary{cursor:pointer;font-weight:750;color:var(--vinho);min-heigh
 }
 @media(max-width:400px){.stats{gap:8px}.stat{padding:12px}.stat strong{font-size:20px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.label small{font-weight:500;color:var(--muted);line-height:1.45}
+.contract-body{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--gelo);border:1px solid var(--linha);border-radius:9px;padding:14px;margin-top:14px;max-height:60dvh;overflow:auto}
