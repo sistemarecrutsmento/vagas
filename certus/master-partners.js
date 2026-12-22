@@ -23,13 +23,13 @@ const dateTime = v => {
     : d.toLocaleString('pt-BR', {timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'});
 };
 
-const TYPE = {association:'Associação / CDL', hr_consultant:'Consultor de RH', accountant:'Contador', other:'Outro'};
+const TYPE = {association:'Associação / CDL', rh_consultant:'Consultor de RH', accountant:'Contador', other:'Outro'};
 const STATUS = {active:'Ativo', pending_contract:'Pendente de contrato', suspended:'Suspenso'};
 const REFERRAL_STATUS = {received:'Recebida', in_conversation:'Em conversa', trial:'Em teste / implantação',
   active_client:'Cliente ativo', not_closed:'Não fechou', cancelled:'Cancelou', pending_confirmation:'Aguardando confirmação'};
-const COMMISSION_STATUS = {forecast:'Prevista', released:'Liberada', paid:'Paga', cancelled:'Cancelada', held:'Segurada'};
-const MODEL = {percent_with_cap:'Percentual com teto (comissão única)', fixed:'Valor fixo por empresa',
-  free_system_only:'Sem comissão em dinheiro (sistema gratuito)', percent_plus_free_system:'Percentual + sistema gratuito'};
+const COMMISSION_STATUS = {predicted:'Prevista', forecast:'Prevista', released:'Liberada', paid:'Paga', cancelled:'Cancelada', held:'Segurada'};
+const MODEL = {percent_capped:'Percentual com teto (comissão única)', fixed:'Valor fixo por empresa',
+  none:'Sem comissão em dinheiro (sistema gratuito)'};
 
 let selectedPartner = '';
 let filter = {q:'', type:'', status:''};
@@ -42,8 +42,12 @@ const totpField = label => `<label class="label">${esc(label || 'Código de dois
 const validCode = v => /^\d{6}$/.test(String(v || '').trim());
 
 function ruleFields(rule = {}) {
-  const r = {model:'percent_with_cap', percent:20, cap_amount:50, fixed_amount:'',
-             payout_business_days:5, referral_discount_percent:40, free_system:true, ...rule};
+  const r = {model:rule.commission_model || 'percent_capped',
+             percent:rule.commission_percent ?? 20,
+             cap_amount:rule.commission_cap_cents == null ? '' : rule.commission_cap_cents / 100,
+             fixed_amount:rule.commission_fixed_cents == null ? '' : rule.commission_fixed_cents / 100,
+             payout_business_days:5, referral_discount_percent:rule.discount_percent ?? 40,
+             free_system:rule.free_system ?? true};
   return `<div class="partners-form-grid">
     <label class="label full">Modelo de contrapartida<select name="model">
       ${Object.entries(MODEL).map(([v, l]) => `<option value="${v}" ${r.model === v ? 'selected' : ''}>${l}</option>`).join('')}
@@ -63,24 +67,23 @@ function ruleFields(rule = {}) {
 
 function readRule(f) {
   const num = name => { const v = f.get(name); return v === '' || v === null ? null : Number(v); };
+  const cents = name => { const v = num(name); return v === null ? null : Math.round(v * 100); };
   return {
-    model: f.get('model'),
-    percent: num('percent'),
-    cap_amount: num('cap_amount'),
-    fixed_amount: num('fixed_amount'),
-    basis: 'first_paid_monthly_fee',
-    recurrence: 'one_time',
-    payout_business_days: num('payout_business_days') ?? 5,
-    referral_discount_percent: num('referral_discount_percent') ?? 40,
+    commission_model: f.get('model'),
+    commission_percent: num('percent') ?? 0,
+    commission_cap_cents: cents('cap_amount'),
+    commission_fixed_cents: cents('fixed_amount'),
+    discount_percent: num('referral_discount_percent') ?? 40,
+    first_month_free: true,
     free_system: f.has('free_system')
   };
 }
 
 const ruleSummary = rule => {
   if (!rule) return '—';
-  if (rule.model === 'free_system_only') return 'Sistema gratuito, sem comissão em dinheiro';
-  if (rule.model === 'fixed') return `${money(rule.fixed_amount)} por empresa que fechar e pagar`;
-  return `${esc(rule.percent)}% da primeira mensalidade paga, teto ${money(rule.cap_amount)}, única, até ${esc(rule.payout_business_days ?? 5)} dias úteis`;
+  if (rule.commission_model === 'none') return 'Sistema gratuito, sem comissão em dinheiro';
+  if (rule.commission_model === 'fixed') return `${money((rule.commission_fixed_cents ?? 0) / 100)} por empresa que fechar e pagar`;
+  return `${esc(rule.commission_percent)}% da primeira mensalidade paga, teto ${money(rule.commission_cap_cents == null ? null : rule.commission_cap_cents / 100)}, única, até 5 dias úteis`;
 };
 
 /* ---------- Aba 0: lista + ficha ---------- */
@@ -103,15 +106,15 @@ async function loadList(apiGet) {
       <th>Parceiro</th><th>Tipo</th><th>Cidade/UF</th><th>Status</th><th>Indicações</th><th>Clientes ativos</th>
       <th>Comissão a pagar</th><th>Já paga</th><th></th></tr></thead><tbody>
     ${items.map(p => `<tr>
-      <td class="table-long"><b>${esc(p.name)}</b>${p.contact_name ? `<br><small>${esc(p.contact_name)}</small>` : ''}
+      <td class="table-long"><b>${esc(p.display_name)}</b>${p.contact_name ? `<br><small>${esc(p.contact_name)}</small>` : ''}
         ${p.referral_code ? `<br><span class="partners-code">${esc(p.referral_code)}</span>` : ''}</td>
-      <td>${esc(TYPE[p.type] || p.type)}</td>
-      <td>${esc([p.city, p.uf].filter(Boolean).join('/') || '—')}</td>
+      <td>${esc(TYPE[p.partner_type] || p.partner_type)}</td>
+      <td>${esc([p.city, p.state].filter(Boolean).join('/') || '—')}</td>
       <td>${statusPill(p.status)}</td>
       <td>${esc(p.referrals ?? 0)}</td>
       <td>${esc(p.active_clients ?? 0)}</td>
-      <td class="partners-money">${money(p.commission_payable)}</td>
-      <td>${money(p.commission_paid)}</td>
+      <td class="partners-money">${money((p.payable_cents ?? 0) / 100)}</td>
+      <td>${money((p.paid_cents ?? 0) / 100)}</td>
       <td><button class="demo-button" type="button" data-partner-open="${esc(p.id)}">${selectedPartner === String(p.id) ? 'Fechar ficha' : 'Abrir ficha'}</button></td>
     </tr>`).join('')}</tbody></table></div></article>`
     : `<article class="demo-card"><h3>Nenhum parceiro ${filter.q || filter.type || filter.status ? 'com esse filtro' : 'cadastrado ainda'}</h3>
@@ -128,8 +131,8 @@ async function loadDetail(apiGet, id) {
   const audit = d.audit || [];
   const suspended = p.status === 'suspended';
   return `<article class="demo-card" id="partner-detail">
-    <h3>Ficha · ${esc(p.name)}</h3>
-    <p class="sub">${esc(TYPE[p.type] || p.type)} · ${esc([p.city, p.uf].filter(Boolean).join('/') || '—')} · ${statusPill(p.status)}</p>
+    <h3>Ficha · ${esc(p.display_name)}</h3>
+    <p class="sub">${esc(TYPE[p.partner_type] || p.partner_type)} · ${esc([p.city, p.state].filter(Boolean).join('/') || '—')} · ${statusPill(p.status)}</p>
     <div class="mini-list">
       <span>Contato: <b>${esc(p.contact_name || '—')}</b> · ${esc(p.email || '—')} · ${esc(p.whatsapp || '—')}</span>
       <span>Código: <span class="partners-code">${esc(p.referral_code || '—')}</span></span>
@@ -138,7 +141,7 @@ async function loadDetail(apiGet, id) {
       <span>Contrato: <b>${esc(p.contract_status || '—')}</b>${p.contract_signed_at ? ' · assinado em ' + date(p.contract_signed_at) : ''}</span>
     </div>
     <p class="partners-rule-note"><b>Regra atual:</b> ${ruleSummary(p.rule)}.
-      Desconto do indicado: primeiro mês gratuito + ${esc(p.rule?.referral_discount_percent ?? 40)}% enquanto durar a parceria
+      Desconto do indicado: primeiro mês gratuito + ${esc(p.rule?.discount_percent ?? 40)}% enquanto durar a parceria
       e enquanto o cliente for cliente do parceiro.${p.rule?.free_system ? ' Sistema gratuito para a operação do parceiro.' : ''}</p>
 
     <details><summary><b>Alterar regra de comissão</b> (exige 2FA, fica auditado, não é retroativo)</summary>
@@ -166,7 +169,7 @@ async function loadDetail(apiGet, id) {
         <td>${date(r.created_at)}</td>
         <td>${pill(REFERRAL_STATUS[r.status] || r.status, r.status === 'active_client' ? '' : 'gray')}</td>
         <td>${esc(r.plan_name || '—')}</td>
-        <td>${r.commission_amount != null ? `<span class="partners-money">${money(r.commission_amount)}</span>` : '—'}</td>
+        <td>${r.commission_cents != null ? `<span class="partners-money">${money(r.commission_cents == null ? null : r.commission_cents / 100)}</span>` : '—'}</td>
         <td><form class="partners-actions" data-referral-status="${esc(r.id)}">
           <select name="status" aria-label="Novo status">
             ${['in_conversation','not_closed','received'].map(v =>
@@ -182,7 +185,7 @@ async function loadDetail(apiGet, id) {
         <th>Empresa</th><th>Valor</th><th>Status</th><th>Liberada em</th><th>Paga em</th><th>Referência</th></tr></thead><tbody>
       ${commissions.map(c => `<tr>
         <td class="table-long"><b>${esc(c.company_name)}</b></td>
-        <td class="partners-money">${money(c.amount)}</td>
+        <td class="partners-money">${money(c.amount_cents == null ? null : c.amount_cents / 100)}</td>
         <td>${commissionPill(c.status)}</td>
         <td>${date(c.released_at)}</td><td>${date(c.paid_at)}</td>
         <td>${esc(c.payment_reference || '—')}</td></tr>`).join('')}</tbody></table></div>`
@@ -198,7 +201,7 @@ async function loadDetail(apiGet, id) {
 async function loadQueue(apiGet) {
   const d = await apiGet('/api/master/partners/commissions/queue');
   const items = d.items || [];
-  const total = d.total_payable ?? items.reduce((sum, c) => sum + Number(c.amount || 0), 0);
+  const total = (d.total_cents ?? items.reduce((sum, c) => sum + Number(c.amount_cents || 0), 0)) / 100;
   return `<div class="demo-stats">
       <article class="demo-stat"><div><small>Total a pagar</small><strong>${money(total)}</strong></div></article>
       <article class="demo-stat"><div><small>Comissões liberadas</small><strong>${items.length}</strong></div></article>
@@ -211,11 +214,11 @@ async function loadQueue(apiGet) {
       </tr></thead><tbody>${items.map(c => `<tr>
         <td class="table-long"><b>${esc(c.partner_name)}</b></td>
         <td class="table-long">${esc(c.company_name)}</td>
-        <td class="partners-money">${money(c.amount)}</td>
+        <td class="partners-money">${money(c.amount_cents == null ? null : c.amount_cents / 100)}</td>
         <td>${date(c.released_at)}</td>
-        <td>${date(c.due_at)}</td>
+        <td>${date(c.due_date)}</td>
         <td>${esc(c.pix_key_masked || c.pix_key || 'não cadastrada')}</td>
-        <td><form data-commission-pay="${esc(c.id)}" data-amount="${esc(c.amount)}" data-partner="${esc(c.partner_name)}">
+        <td><form data-commission-pay="${esc(c.id)}" data-amount="${esc((c.amount_cents ?? 0) / 100)}" data-partner="${esc(c.partner_name)}">
           <label class="label">Data do Pix<input name="paid_at" type="date" required></label>
           <label class="label">Referência do Pix<input name="payment_reference" maxlength="240" placeholder="Código da transação"></label>
           ${totpField()}
@@ -283,17 +286,18 @@ function bind({apiWrite, refresh}) {
     b.disabled = true;
     try {
       const r = await apiWrite('/api/master/partners', 'POST', {
-        name: String(f.get('name') || '').trim(),
+        display_name: String(f.get('name') || '').trim(),
         contact_name: String(f.get('contact_name') || '').trim(),
-        type: f.get('type'), status: f.get('status'),
+        partner_type: f.get('type'), status: f.get('status'),
         email: String(f.get('email') || '').trim(),
         whatsapp: String(f.get('whatsapp') || '').trim() || null,
         city: String(f.get('city') || '').trim() || null,
-        uf: String(f.get('uf') || '').trim().toUpperCase() || null,
+        state: String(f.get('uf') || '').trim().toUpperCase() || null,
         rule: readRule(f)
       });
-      selectedPartner = String(r.id || '');
-      alert(`Parceiro cadastrado.\nCódigo: ${r.referral_code || '—'}\nLink: ${r.referral_link || '—'}\nConvite ${r.invite_sent ? 'enviado' : 'não confirmado'} para o e-mail de acesso.`);
+      const created = r.partner || {};
+      selectedPartner = String(created.id || '');
+      alert(`Parceiro cadastrado.\nCódigo: ${created.referral_code || '—'}\nLink: ${created.referral_link || '—'}\nSenha temporária: ${r.temporary_password || '—'}\nPasse a senha ao parceiro; ele troca no primeiro acesso.`);
       await refresh();
     } catch (err) { alert(err.message); b.disabled = false; }
   });
@@ -333,8 +337,8 @@ function bind({apiWrite, refresh}) {
       const f = new FormData(form), b = e.submitter;
       b.disabled = true;
       try {
-        await apiWrite('/api/master/partners/' + encodeURIComponent(selectedPartner)
-          + '/referrals/' + encodeURIComponent(form.dataset.referralStatus), 'PATCH',
+        await apiWrite('/api/master/partners/referrals/'
+          + encodeURIComponent(form.dataset.referralStatus) + '/status', 'POST',
           {status: f.get('status'), reason: String(f.get('reason') || '').trim() || null});
         await refresh();
       } catch (err) { alert(err.message); b.disabled = false; }
