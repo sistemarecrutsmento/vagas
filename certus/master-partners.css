@@ -35,3 +35,10 @@
   .partners-action .demo-button{width:100%;min-height:46px}
   .partners-toolbar input[type=search],.partners-toolbar select,.partners-toolbar .demo-button{flex:1 1 100%;min-height:46px}
 }
+
+/* Contrato de parceria: status de aceite/selo e botão SafeID visível.
+   Só as seis cores oficiais Certus. */
+.partners-contract{border-left:5px solid #7B0636}
+.partners-seal{min-height:46px;font-size:15px}
+.partners-contract summary{cursor:pointer;font-weight:700;color:#7B0636;min-height:32px}
+@media(max-width:760px){.partners-seal{width:100%}}

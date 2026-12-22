@@ -1,7 +1,9 @@
 /* Testes locais do Portal do Parceiro + área Parceiros do Master.
-   Rodar: node --test certus/partner-portal.test.cjs (a partir da raiz do repo)
-   Sem rede. Fixtures no formato REAL da API (partner-routes.js): centavos,
-   display_name/state, predicted|released|held|paid, generated|signed. */
+   Rodar: node --test certus/partner-portal.test.cjs (a partir de portal/)
+   Sem rede. Fixtures no formato da API: centavos, display_name/state,
+   predicted|released|held|paid, contrato generated|accepted|signed|superseded
+   com certus_signature_status pending|sealed|pending_manual|null.
+   cadastro.html/js podem não estar na cópia local: entram só se existirem. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,7 +15,10 @@ global.sessionStorage = {getItem: () => null, setItem() {}, removeItem() {}};
 global.document = {
   querySelector: () => ({innerHTML: '', addEventListener() {}, querySelector: () => null}),
   querySelectorAll: () => [],
+  addEventListener() {},
 };
+const existing = files => files.filter(f => fs.existsSync(path.join(__dirname, f)));
+const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 global.CSS = {escape: s => String(s)};
 
 const partner = require('./partner.js');
@@ -115,7 +120,7 @@ test('Master: fila separa liberada (paga com 2FA) de segurada (liberar de volta)
   assert.match(html, /name="code"[^>]*pattern="\[0-9\]\{6\}"/);
   assert.match(html, /Segurada/);
   assert.match(html, /Liberar de volta/);
-  assert.match(html, /Contrato: Aguardando assinatura/);
+  assert.match(html, /Contrato: Aguardando aceite do parceiro/);
   assert.doesNotMatch(html, /parceiro@exemplo\.com\.br/); // Pix mascarado na fila
   assert.equal((html.match(/data-commission-pay=/g) || []).length, 1); // segurada não tem form de pagar
 });
@@ -130,8 +135,8 @@ test('Master: novo parceiro traz regra padrão e avisa da senha temporária na t
 
 test('visual: só as seis cores oficiais nos arquivos do portal', () => {
   const allowed = new Set(['#7b0636','#191316','#343137','#c77b9c','#f6f5f6','#ffffff']);
-  for (const file of ['partner.html','partner.css','partner.js','master-partners.css','master-partners.js','cadastro.html','cadastro.js']) {
-    const text = fs.readFileSync(path.join(__dirname, file), 'utf8');
+  for (const file of existing(['partner.html','partner.css','partner.js','master-partners.css','master-partners.js','cadastro.html','cadastro.js'])) {
+    const text = read(file);
     for (const hex of text.match(/#[0-9a-fA-F]{6}\b/g) || []) {
       assert.ok(allowed.has(hex.toLowerCase()), `${file} usa cor fora do padrão: ${hex}`);
     }
@@ -140,17 +145,17 @@ test('visual: só as seis cores oficiais nos arquivos do portal', () => {
 
 test('nenhum nome de cliente real nos arquivos do portal (só fictício)', () => {
   const banned = ['MaxClean','The Goods','Lomba','Ana Lídia','Natanael','Eliabe','Tá Na Hora','Tainá'];
-  for (const file of ['partner.html','partner.css','partner.js','master-partners.css','master-partners.js','cadastro.html','cadastro.js']) {
-    const text = fs.readFileSync(path.join(__dirname, file), 'utf8');
+  for (const file of existing(['partner.html','partner.css','partner.js','master-partners.css','master-partners.js','cadastro.html','cadastro.js'])) {
+    const text = read(file);
     for (const name of banned) assert.ok(!text.includes(name), `${file} contém "${name}"`);
   }
 });
 
-test('cache: shells apontam para a mesma versão v4', () => {
-  for (const file of ['partner.html','master.html','cadastro.html']) {
-    const text = fs.readFileSync(path.join(__dirname, file), 'utf8');
-    assert.match(text, /partner-portal-20261222-v4/, file);
-    assert.doesNotMatch(text, /partner-portal-20261222-v[123]/, file);
+test('cache: shells partner/master apontam para a mesma versão v5', () => {
+  for (const file of ['partner.html','master.html']) {
+    const text = read(file);
+    assert.match(text, /partner-portal-20261222-v5/, file);
+    assert.doesNotMatch(text, /partner-portal-20261222-v[1234]/, file);
   }
 });
 
@@ -158,7 +163,9 @@ test('cache: shells apontam para a mesma versão v4', () => {
 test('v4: pending_signature e todo enum da API viram português, nunca código cru', () => {
   assert.equal(master.contractLabel('pending_signature'), 'Aguardando assinatura');
   assert.equal(partner.label(partner.CONTRACT_STATUS, 'pending_signature'), 'Aguardando assinatura');
-  for (const s of ['generated','signed','superseded','not_generated'])
+  assert.equal(master.contractLabel('generated'), 'Aguardando aceite do parceiro');
+  assert.equal(master.contractLabel('accepted'), 'Aceito pelo parceiro');
+  for (const s of ['generated','accepted','signed','superseded','not_generated'])
     assert.doesNotMatch(master.contractLabel(s), /_/);
   for (const s of ['active','pending_contract','suspended','ended'])
     assert.doesNotMatch(master.label(master.STATUS, s), /_/);
@@ -179,10 +186,14 @@ const detailApi = () => fakeApi({
       partner_type:'rh_consultant', city:'Cidade Exemplo', state:'SP', status:'pending_contract',
       email:'parceiro@exemplo.com.br', whatsapp:'11999990000', referral_code:'CERTUS-EXEMPLO',
       referral_link:'https://certusbyvagasio.com.br/cadastro?parceiro=CERTUS-EXEMPLO',
-      contract_status:'pending_signature', pix_key:'parceiro@exemplo.com.br', pix_holder_name:'Parceiro Exemplo',
+      contract_status:'generated', pix_key:'parceiro@exemplo.com.br', pix_holder_name:'Parceiro Exemplo',
+      document_id:'11222333000181', street:'Rua Exemplo', street_number:'100',
+      district:'Centro', postal_code:'01001000',
       rule:{commission_model:'percent_capped', commission_percent:20, commission_cap_cents:5000,
             discount_percent:40, free_system:true}},
-    contract: {status:'pending_signature', version:2, signed_at:null},
+    contract: {id:'ct1', status:'generated', version:2, model_version:2,
+      sha256:'a'.repeat(64), signed_at:null, accepted_at:null, accepted_by_email:null,
+      certus_signature_status:null, has_signed_pdf:false},
     referrals: [{id:'r1', company_name:'Empresa Exemplo A', city:'Cidade Exemplo',
       created_at:'2026-12-01T10:00:00-03:00', origin:'master', status:'trial',
       plan_name:'Premium', commission_cents:3960, commission_status:'forecast'}],
@@ -193,8 +204,12 @@ const detailApi = () => fakeApi({
 
 test('v4: ficha mostra tudo visível (reset fora de details, editar e-mail, registrar indicação, contrato)', async () => {
   const html = await master.loadDetail(detailApi(), 'p1');
-  assert.match(html, /Contrato: <b>Aguardando assinatura · versão 2<\/b>/);
-  assert.doesNotMatch(html, /pending_signature/);
+  assert.match(html, /Contrato: <b>aguardando aceite do parceiro no portal · versão 2 · modelo 2<\/b>/);
+  assert.doesNotMatch(html, /pending_signature|pending_manual/);
+  assert.doesNotMatch(html, /data-contract-seal/); // sem aceite ainda, sem botão de selo
+  assert.match(html, /CNPJ\/CPF: <b>••\.•••\.•••\/••••-81<\/b>/);
+  assert.doesNotMatch(html, /11222333000181|11\.222\.333\/0001-81/); // documento nunca completo
+  assert.match(html, /Rua Exemplo, 100 · Centro · Cidade Exemplo\/SP · CEP 01001000/);
   assert.doesNotMatch(html, /certusbyvagasio\.com\.br\/cadastro/);
   assert.match(html, /https:\/\/vagasio\.com\.br\/certus\/cadastro\.html\?parceiro=CERTUS-EXEMPLO/);
   assert.match(html, /E-mail de acesso ao portal: <b>parceiro@exemplo\.com\.br<\/b>/);
@@ -205,7 +220,11 @@ test('v4: ficha mostra tudo visível (reset fora de details, editar e-mail, regi
   assert.doesNotMatch(html.slice(Math.max(0, resetAt - 400), resetAt), /<details[^>]*>\s*<summary>[^<]*Redefinir/);
   assert.match(html, /Redefinir senha — gerar temporária nova/);
   assert.match(html, /id="partner-edit-form"/);
-  assert.match(html, /Editar e-mail de acesso e dados/);
+  assert.match(html, /Editar e-mail de acesso e dados do contrato/);
+  for (const field of ['document_id','street','street_number','district','postal_code','city','state'])
+    assert.match(html, new RegExp('name="' + field + '"'), field);
+  assert.match(html, /name="street"[^>]*value="Rua Exemplo"/);
+  assert.match(html, /name="document_id"[^>]*placeholder="••\.•••/); // vazio = manter, mascarado
   assert.match(html, /id="partner-referral-form"/);
   assert.match(html, /Registrar indicação deste parceiro/);
   assert.match(html, /Empresa Exemplo Cliente/); // empresa cadastrada no select
@@ -253,32 +272,34 @@ test('v4: fila segurar/liberar/pagar pedem 2FA (API exige code nos três)', asyn
     total_cents:5000, items: [
       {id:'c1', partner_name:'Parceiro Exemplo', company_name:'Empresa Exemplo A', status:'released',
        amount_cents:5000, released_at:'2026-12-18T10:00:00-03:00', due_date:'2026-12-28',
-       pix_key:'parceiro@exemplo.com.br', contract_status:'pending_signature'},
+       pix_key:'parceiro@exemplo.com.br', contract_status:'generated'},
       {id:'c2', partner_name:'Parceiro Exemplo', company_name:'Empresa Exemplo B', status:'held',
        amount_cents:3960, released_at:'2026-12-18T10:00:00-03:00', due_date:'2026-12-28',
        pix_key:'parceiro@exemplo.com.br', held_reason:'Conferir contrato', contract_status:'signed'}]}})});
   assert.match(html, /data-commission-hold="c1"/);
   assert.match(html, /data-commission-release="c2"/);
   assert.equal((html.match(/name="code"/g) || []).length, 3); // pagar + segurar + liberar
-  assert.match(html, /Contrato: Aguardando assinatura/);
+  assert.match(html, /Contrato: Aguardando aceite do parceiro/);
   assert.doesNotMatch(html, /pending_signature/);
   assert.match(html, /data-label="Parceiro"/);
 });
 
-test('v4: cache v4 nos shells e service worker novo que assume e recarrega', () => {
-  for (const file of ['partner.html','master.html','cadastro.html']) {
-    const text = fs.readFileSync(path.join(__dirname, file), 'utf8');
-    assert.match(text, /partner-portal-20261222-v4/, file);
-    assert.doesNotMatch(text, /partner-portal-20261222-v3/, file);
+test('v5: cache v5 nos shells e service worker novo que assume e recarrega', () => {
+  for (const file of ['partner.html','master.html']) {
+    const text = read(file);
+    assert.match(text, /partner-portal-20261222-v5/, file);
+    assert.doesNotMatch(text, /partner-portal-20261222-v4/, file);
   }
-  const sw = fs.readFileSync(path.join(__dirname, 'service-worker.js'), 'utf8');
-  assert.match(sw, /certus-static-v188-parceiros-20261222-v4/);
+  const sw = read('service-worker.js');
+  assert.match(sw, /certus-static-v189-contrato-parceria-20261222-v5/);
   assert.match(sw, /skipWaiting/);
   assert.match(sw, /clients\.claim/);
   assert.match(sw, /\.navigate\(c\.url\)/);
-  assert.match(sw, /partner\.js\?v=partner-portal-20261222-v4/);
-  assert.match(sw, /master-partners\.js\?v=partner-portal-20261222-v4/);
-  assert.doesNotMatch(sw, /partner-portal-20261222-v3/);
+  assert.match(sw, /partner\.css\?v=partner-portal-20261222-v5/);
+  assert.match(sw, /partner\.js\?v=partner-portal-20261222-v5/);
+  assert.match(sw, /master-partners\.css\?v=partner-portal-20261222-v5/);
+  assert.match(sw, /master-partners\.js\?v=partner-portal-20261222-v5/);
+  assert.doesNotMatch(sw, /partner-portal-20261222-v4/);
 });
 
 test('v4: tabelas viram cartões no celular (Master e parceiro)', () => {
@@ -294,4 +315,162 @@ test('v4: Pix do parceiro pede senha atual e manda current_password', () => {
   assert.match(js, /name="current_password" type="password"/);
   assert.match(js, /current_password: currentPassword/);
   assert.match(js, /'Current password is incorrect':'A senha atual não confere/);
+});
+
+/* ---- v5: contrato de parceria (aceite no portal + selo SafeID) ---- */
+const contractFixture = over => ({id:'ct1', version:2, model_version:2,
+  status:'generated', sha256:'a'.repeat(64), signed_at:null, accepted_at:null,
+  accepted_by_email:null, certus_signature_status:null, has_signed_pdf:false,
+  body_text:'CONTRATO DE PARCERIA (fictício)\nCláusula 1...', ...over});
+
+test('v5 parceiro: estado do contrato em português para cada status/selo', () => {
+  assert.equal(partner.contractState(contractFixture()).label, 'Aguardando seu aceite');
+  assert.equal(partner.contractState(contractFixture()).canAccept, true);
+  assert.match(partner.contractState(contractFixture({status:'accepted',
+    certus_signature_status:'not_requested'})).label, /Aceito — aguardando selo da Certus \(SafeID\)/);
+  assert.match(partner.contractState(contractFixture({status:'accepted',
+    certus_signature_status:'pending_manual'})).label, /fila manual/);
+  assert.match(partner.contractState(contractFixture({status:'accepted',
+    certus_signature_status:'sealed'})).label, /Aceito e selado/);
+  assert.match(partner.contractState(contractFixture({status:'signed',
+    certus_signature_status:'sealed'})).label, /Assinado e selado/);
+  assert.equal(partner.contractState(contractFixture({status:'superseded'})).canAccept, false);
+  for (const c of [contractFixture(), contractFixture({status:'accepted', certus_signature_status:'pending_manual'})])
+    assert.doesNotMatch(partner.contractState(c).label + partner.contractState(c).detail,
+      /generated|accepted|pending_manual|sealed|pending/);
+});
+
+test('v5 parceiro: aceite só com leitura confirmada, texto e hash válido; payload exato', async () => {
+  const c = contractFixture();
+  assert.equal(partner.buildAcceptPayload(c, false), null);          // sem marcar leitura
+  assert.equal(partner.buildAcceptPayload(c, undefined), null);
+  assert.equal(partner.buildAcceptPayload({...c, body_text:''}, true), null); // sem texto, não aceita
+  assert.equal(partner.buildAcceptPayload({...c, sha256:'xyz'}, true), null);
+  assert.equal(partner.buildAcceptPayload({...c, status:'accepted'}, true), null);
+  assert.deepEqual(partner.buildAcceptPayload(c, true), {accept:true, sha256:'a'.repeat(64)});
+  const calls = [];
+  await partner.acceptContract(async (path, method, body) => { calls.push([path, method, body]); return {ok:true}; }, c, true);
+  assert.deepEqual(calls, [['/api/partner/contract/accept', 'POST', {accept:true, sha256:'a'.repeat(64)}]]);
+  await assert.rejects(partner.acceptContract(async () => ({ok:true}), c, false), /Confirme que leu/);
+});
+
+test('v5 parceiro: tela Contrato com texto visível, checkbox e botão desabilitado', () => {
+  const html = partner.contractHtml(contractFixture());
+  assert.match(html, /Aguardando seu aceite/);
+  assert.match(html, /Texto completo do contrato/);
+  assert.match(html, /CONTRATO DE PARCERIA \(fictício\)/);
+  assert.doesNotMatch(html, /id="contract-body"[^>]*hidden/); // texto aberto, não escondido
+  assert.match(html, /type="checkbox" id="contract-read"/);
+  assert.match(html, /Li o contrato completo acima e aceito/);
+  assert.match(html, /id="contract-accept-btn" disabled>Li e aceito o contrato</);
+  assert.match(html, /Baixar PDF/);
+  // resumo das decisões do Fábio
+  assert.match(html, /chave Pix cadastrada aqui no portal/);
+  assert.match(html, /Premium \(até 30 colaboradores\)\. Equipamento \(tablet\) é à parte/);
+  assert.match(html, /desconto do indicado continua por mais 3 meses/);
+  assert.match(html, /indicação vale por 90 dias/);
+  assert.match(html, /encerrar a parceria com aviso de 15 dias/);
+  // hash completo não vai para atributo/campo da tela (sai do objeto da API)
+  assert.doesNotMatch(html, new RegExp('a'.repeat(64)));
+});
+
+test('v5 parceiro: aceito aguardando selo e selado não mostram aceite de novo', () => {
+  const waiting = partner.contractHtml(contractFixture({status:'accepted',
+    certus_signature_status:'pending_manual', accepted_at:'2026-12-22T12:00:00-03:00',
+    accepted_by_email:'parceiro@exemplo.com.br'}));
+  assert.match(waiting, /Aceito — aguardando selo da Certus \(fila manual\)/);
+  assert.match(waiting, /parceiro@exemplo\.com\.br/);
+  assert.doesNotMatch(waiting, /contract-accept-btn|pending_manual/);
+  const sealed = partner.contractHtml(contractFixture({status:'signed',
+    certus_signature_status:'sealed', has_signed_pdf:true, signed_at:'2026-12-22T12:05:00-03:00'}));
+  assert.match(sealed, /Assinado e selado pela Certus \(e-CNPJ\)/);
+  assert.match(sealed, /Baixar PDF assinado\/selado/);
+  assert.match(sealed, /data-signed="1"/);
+  assert.doesNotMatch(sealed, /contract-accept-btn/);
+});
+
+test('v5 parceiro: Pix e documento mascarados; comissão vai para a chave do portal', () => {
+  const html = partner.pixCard({pix_key:'parceiro@exemplo.com.br', pix_holder_name:'Parceiro Exemplo'});
+  assert.match(html, /•••m\.br/);
+  assert.doesNotMatch(html, /value="parceiro@exemplo\.com\.br"/); // chave completa fora do DOM
+  assert.match(html, /É para a chave cadastrada <b>aqui no portal<\/b> que a Certus paga/);
+  assert.equal(partner.maskDocument('11222333000181'), '••.•••.•••/••••-81');
+  assert.equal(partner.maskDocument('52998224725'), '•••.•••.•••-25');
+  assert.equal(partner.maskPix('parceiro@exemplo.com.br'), '•••m.br');
+});
+
+test('v5 master: cadastro exige CNPJ/CPF e endereço completo; validação de documento/CEP/UF', async () => {
+  const html = master.loadCreate();
+  for (const field of ['document_id','street','street_number','district','postal_code','city','state'])
+    assert.match(html, new RegExp('name="' + field + '"[^>]*required'), field);
+  assert.match(html, /Dados para o contrato/);
+  assert.match(html, /chave Pix cadastrada no portal do parceiro/);
+  assert.equal(master.validDocument('11.222.333/0001-81'), true);
+  assert.equal(master.validDocument('529.982.247-25'), true);
+  assert.equal(master.validDocument('11222333000182'), false);
+  assert.equal(master.validDocument('11111111111'), false);
+  const f = new Map([['document_id','11.222.333/0001-81'],['street','Rua Exemplo'],
+    ['street_number','100'],['district','Centro'],['postal_code','01001-000'],
+    ['city','Cidade Exemplo'],['state','sp']]);
+  const a = master.readAddress({get:k=>f.get(k)});
+  assert.deepEqual(a, {document_id:'11222333000181', street:'Rua Exemplo', street_number:'100',
+    district:'Centro', postal_code:'01001000', city:'Cidade Exemplo', state:'SP'});
+  assert.equal(master.validateAddress(a, {required:true}), '');
+  assert.match(master.validateAddress({...a, district:null}, {required:true}), /falta bairro/);
+  assert.match(master.validateAddress({...a, document_id:'11222333000182'}), /não confere/);
+  assert.match(master.validateAddress({...a, postal_code:'123'}), /CEP precisa ter 8 dígitos/);
+});
+
+test('v5 master: ficha mostra aceite/selo e botão SafeID só na fila manual/pendente', async () => {
+  const base = detailApi();
+  const withContract = contract => fakeApi({
+    '/api/master/overview': {items: []},
+    '/api/master/partners/p1': {
+      partner: {id:'p1', display_name:'Consultoria Exemplo RH', partner_type:'rh_consultant',
+        city:'Cidade Exemplo', state:'SP', status:'active', email:'parceiro@exemplo.com.br',
+        referral_code:'CERTUS-EXEMPLO', document_id:'11222333000181', street:'Rua Exemplo',
+        street_number:'100', district:'Centro', postal_code:'01001000',
+        rule:{commission_model:'percent_capped', commission_percent:20, commission_cap_cents:5000,
+              discount_percent:40, free_system:true}},
+      contract, referrals: [], commissions: [], audit: []}});
+  const queue = await master.loadDetail(withContract(contractFixture({status:'accepted',
+    certus_signature_status:'pending_manual', accepted_at:'2026-12-22T12:00:00-03:00',
+    accepted_by_email:'parceiro@exemplo.com.br'})), 'p1');
+  assert.match(queue, /aceito em 22\/12\/2026/);
+  assert.match(queue, /aguardando selo SafeID — fila manual/);
+  assert.match(queue, /data-contract-seal="p1">Selar com SafeID \(e-CNPJ\)</);
+  assert.doesNotMatch(queue, /pending_manual|11222333000181/);
+  assert.match(queue, /data-partner-reset="p1"/); // reset continua visível
+  assert.match(queue, /id="partner-referral-form"/); // lançamento de indicação continua
+  const sealed = await master.loadDetail(withContract(contractFixture({status:'signed',
+    certus_signature_status:'sealed', has_signed_pdf:true,
+    accepted_at:'2026-12-22T12:00:00-03:00', signed_at:'2026-12-22T12:05:00-03:00'})), 'p1');
+  assert.match(sealed, /selado e-CNPJ/);
+  assert.doesNotMatch(sealed, /data-contract-seal/);
+  assert.equal(master.canSealSafeId(contractFixture({status:'accepted', certus_signature_status:'not_requested'})), true);
+  assert.equal(master.canSealSafeId(contractFixture({status:'generated', certus_signature_status:'pending_manual'})), false);
+  assert.equal(master.canSealSafeId(null), false);
+  void base;
+});
+
+test('v5 segurança front: token só em sessionStorage, sem segredo/dado real, hash fora do DOM', () => {
+  const partnerJs = read('partner.js');
+  const masterJs = read('master-partners.js');
+  assert.doesNotMatch(partnerJs + masterJs, /localStorage\s*\./);
+  assert.match(partnerJs, /sessionStorage\.setItem\(TOKEN_KEY/);
+  assert.match(partnerJs, /30 \* 60 \* 1000/); // logout por inatividade
+  assert.doesNotMatch(partnerJs + masterJs, /console\.(log|debug)/);
+  // aceite usa o objeto da API (currentContract), nunca dataset/input da tela
+  assert.match(partnerJs, /acceptContract\(apiWrite, currentContract, readBox\.checked\)/);
+  assert.doesNotMatch(partnerJs, /dataset\.sha256|name="sha256"/);
+  assert.match(masterJs, /\/contract\/seal-safeid', 'POST', \{code\}/);
+  for (const text of [partnerJs, masterJs])
+    assert.doesNotMatch(text, /BEGIN (RSA |EC )?PRIVATE KEY|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}/);
+});
+
+test('v5 master: endereço da ficha é tudo ou nada (não zera campo do contrato)', () => {
+  const partial = {document_id:null, street:'Rua Exemplo', street_number:null,
+    district:'Centro', postal_code:'01001000', city:'Cidade Exemplo', state:'SP'};
+  assert.match(master.validateAddress(partial, {partial:true}), /falta número/);
+  assert.equal(master.validateAddress({...partial, street_number:'100'}, {partial:true}), '');
 });

@@ -1,4 +1,11 @@
-/* Área Parceiros do Portal Master (MVP).
+/* Área Parceiros do Portal Master.
+   Contrato de parceria: cadastro com document_id (CNPJ/CPF) e endereço
+   completo (street, street_number, district, postal_code, city, state);
+   aceite dentro do Portal do Parceiro; selo e-CNPJ via
+   POST /api/master/partners/:id/contract/seal-safeid quando
+   certus_signature_status é pending_manual. Documento aparece
+   mascarado na ficha (completo só é digitado, nunca pré-preenchido).
+   Arquivo público: nenhum dado real, segredo ou nome de cliente aqui.
    Mesmo padrão do módulo de documentos jurídicos: arquivo separado que expõe
    window.CertusMasterPartners e recebe apiGet/apiWrite do master-runtime.js
    (API fixa, Bearer da sessão Master). Toda ação que move dinheiro ou muda
@@ -39,7 +46,11 @@ const AUDIT_ACTION = {
   'partner.reactivated':'Parceria reativada', 'partner.password.reset_by_master':'Senha redefinida pela Certus',
   'partner.password.changed':'Senha alterada pelo parceiro', 'partner.password.reset':'Senha redefinida pelo parceiro',
   'partner.password_reset.requested':'Redefinição de senha solicitada', 'partner.pix.changed':'Chave Pix atualizada',
-  'partner.contract.regenerated':'Contrato gerado/atualizado', 'partner.contract.signed':'Contrato assinado',
+  'partner.contract.regenerated':'Contrato gerado/atualizado', 'partner.contract.signed':'Contrato assinado e selado',
+  'partner.contract.accepted':'Contrato aceito pelo parceiro no portal',
+  'partner.contract.sealed':'Contrato selado pela Certus (e-CNPJ/SafeID)',
+  'partner.contract.seal_queued':'Selo SafeID aguardando fila manual',
+  'partner.contract.seal_failed':'Selo SafeID não aplicado (fila manual)',
   'partner.referral.linked':'Empresa indicada registrada', 'partner.referral.status_changed':'Status de indicação atualizado',
   'partner.referral.conflict':'Indicação em conflito registrada',
   'partner.referral.discount_applied':'Desconto do indicado aplicado',
@@ -55,9 +66,112 @@ let lastCreated = null;   // acesso recém-criado/resetado: senha temporária s�
 const referralLink = code => code
   ? 'https://vagasio.com.br/certus/cadastro.html?parceiro=' + encodeURIComponent(code) : '';
 const maskPix = v => v ? '•••' + String(v).slice(-4) : 'não cadastrada';
-const CONTRACT_STATUS = {generated:'Aguardando assinatura', pending_signature:'Aguardando assinatura',
-  signed:'Assinado', superseded:'Substituído por versão nova', not_generated:'Não gerado', draft:'Minuta em preparação'};
+const CONTRACT_STATUS = {generated:'Aguardando aceite do parceiro', pending_signature:'Aguardando assinatura',
+  accepted:'Aceito pelo parceiro', signed:'Assinado e selado',
+  superseded:'Substituído por versão nova', not_generated:'Não gerado', draft:'Minuta em preparação'};
+const CERTUS_SIGNATURE_STATUS = {not_requested:'aguardando selo SafeID', sealed:'selado e-CNPJ',
+  pending_manual:'aguardando selo SafeID — fila manual'};
 const contractLabel = v => label(CONTRACT_STATUS, v, 'Situação do contrato a confirmar');
+
+/* Status do contrato na ficha, do ponto de vista do Master:
+   aguardando aceite / aceito em data / selado e-CNPJ / fila manual. */
+function contractStatusText(contract, partnerRow = {}) {
+  const c = contract || {};
+  const status = c.status || partnerRow.contract_status || null;
+  const seal = c.certus_signature_status || partnerRow.certus_signature_status || null;
+  const acceptedAt = c.accepted_at || partnerRow.contract_accepted_at || null;
+  const signedAt = c.signed_at || partnerRow.contract_signed_at || null;
+  if (!status) return 'não gerado';
+  if (status === 'generated') return 'aguardando aceite do parceiro no portal';
+  if (status === 'pending_signature') return 'aguardando assinatura';
+  if (status === 'superseded') return 'substituído por versão nova';
+  if (seal === 'sealed' || status === 'signed' && seal !== 'pending_manual' && seal !== 'not_requested')
+    return 'selado e-CNPJ' + (signedAt ? ' em ' + date(signedAt) : '')
+      + (acceptedAt ? ' · aceito pelo parceiro em ' + dateTime(acceptedAt) : '');
+  if (seal === 'pending_manual')
+    return 'aceito' + (acceptedAt ? ' em ' + dateTime(acceptedAt) : '')
+      + ' · aguardando selo SafeID — fila manual';
+  if (seal === 'not_requested')
+    return 'aceito' + (acceptedAt ? ' em ' + dateTime(acceptedAt) : '')
+      + ' · aguardando selo SafeID';
+  if (status === 'accepted')
+    return 'aceito' + (acceptedAt ? ' em ' + dateTime(acceptedAt) : '') + ' · selo a confirmar';
+  return contractLabel(status).toLowerCase();
+}
+const canSealSafeId = contract =>
+  !!contract && ['pending_manual', 'not_requested'].includes(contract.certus_signature_status)
+  && ['accepted', 'signed'].includes(contract.status);
+
+/* CNPJ/CPF: validação de dígito verificador no front para não gerar
+   contrato com documento errado; envio só com dígitos. */
+const onlyDigits = v => String(v || '').replace(/\D/g, '');
+function validDocument(v) {
+  const d = onlyDigits(v);
+  if (/^(\d)\1+$/.test(d)) return false;
+  if (d.length === 11) {
+    const dig = n => { let sum = 0; for (let i = 0; i < n; i++) sum += Number(d[i]) * (n + 1 - i);
+      const r = (sum * 10) % 11; return r === 10 ? 0 : r; };
+    return dig(9) === Number(d[9]) && dig(10) === Number(d[10]);
+  }
+  if (d.length === 14) {
+    const dig = weights => { const sum = weights.reduce((a, w, i) => a + Number(d[i]) * w, 0);
+      const r = sum % 11; return r < 2 ? 0 : 11 - r; };
+    return dig([5,4,3,2,9,8,7,6,5,4,3,2]) === Number(d[12])
+      && dig([6,5,4,3,2,9,8,7,6,5,4,3,2]) === Number(d[13]);
+  }
+  return false;
+}
+const maskDocument = v => {
+  const d = onlyDigits(v);
+  if (!d) return 'não cadastrado';
+  if (d.length === 11) return '•••.•••.•••-' + d.slice(-2);
+  if (d.length === 14) return '••.•••.•••/••••-' + d.slice(-2);
+  return '•••' + d.slice(-2);
+};
+
+/* Campos cadastrais do contrato. No cadastro, tudo obrigatório.
+   Na ficha, o documento NÃO vem pré-preenchido (só mascarado no texto):
+   campo vazio mantém o atual; preencher corrige. */
+function addressFields(p = {}, {required = false} = {}) {
+  const req = required ? ' required' : '';
+  return `<label class="label">CNPJ ou CPF<input name="document_id" inputmode="numeric" maxlength="18" autocomplete="off"${req}
+      placeholder="${p.document_id ? esc(maskDocument(p.document_id)) + ' — preencha só para corrigir' : 'Somente números ou formatado'}">
+      <small>${p.document_id ? 'Atual: ' + esc(maskDocument(p.document_id)) + '. Vazio mantém o atual.' : 'Entra no contrato da parceria. Confira os dígitos.'}</small></label>
+    <label class="label">Rua / avenida<input name="street" maxlength="200"${req} value="${esc(p.street || '')}"></label>
+    <label class="label">Número<input name="street_number" maxlength="20"${req} value="${esc(p.street_number || '')}"></label>
+    <label class="label">Bairro<input name="district" maxlength="120"${req} value="${esc(p.district || '')}"></label>
+    <label class="label">CEP<input name="postal_code" inputmode="numeric" maxlength="9"${req} value="${esc(p.postal_code || '')}" placeholder="00000-000"></label>
+    <label class="label">Cidade<input name="city" maxlength="120"${req} value="${esc(p.city || '')}"></label>
+    <label class="label">UF<input name="state" maxlength="2" pattern="[A-Za-z]{2}" style="text-transform:uppercase"${req} value="${esc(p.state || '')}"></label>`;
+}
+function readAddress(f) {
+  const get = name => String(f.get(name) || '').trim();
+  return {
+    document_id: onlyDigits(get('document_id')) || null,
+    street: get('street') || null,
+    street_number: get('street_number') || null,
+    district: get('district') || null,
+    postal_code: onlyDigits(get('postal_code')) || null,
+    city: get('city') || null,
+    state: get('state').toUpperCase() || null
+  };
+}
+function validateAddress(a, {required = false, partial = false} = {}) {
+  /* partial (ficha): endereço é tudo ou nada — apagar um campo sem querer
+     não pode zerar o endereço do contrato no salvamento. */
+  const addressKeys = ['street','street_number','district','postal_code','city','state'];
+  const someAddress = addressKeys.some(k => a[k]);
+  const missing = [['document_id','CNPJ/CPF'],['street','rua'],['street_number','número'],
+    ['district','bairro'],['postal_code','CEP'],['city','cidade'],['state','UF']]
+    .filter(([k]) => (required || (partial && someAddress && k !== 'document_id')) && !a[k])
+    .map(([, l]) => l);
+  if (missing.length) return 'Complete os dados do contrato: falta ' + missing.join(', ') + '.';
+  if (a.document_id && !validDocument(a.document_id))
+    return 'CNPJ/CPF não confere (dígito verificador). Confira o documento do parceiro antes de salvar — ele entra no contrato.';
+  if (a.postal_code && a.postal_code.length !== 8) return 'CEP precisa ter 8 dígitos.';
+  if (a.state && !/^[A-Z]{2}$/.test(a.state)) return 'UF precisa ter 2 letras.';
+  return '';
+}
 const MANUAL_REFERRAL = {received:['in_conversation','not_closed'],
   in_conversation:['not_closed'], trial:['not_closed','cancelled'],
   active_client:['cancelled'], awaiting_approval:['not_closed']};
@@ -92,9 +206,9 @@ function ruleFields(rule = null) {
     <label class="label">Prazo de pagamento<input value="Até 5 dias úteis (fixo)" disabled>
       <small>Após o pagamento da primeira mensalidade do cliente. O sistema usa sempre 5 dias úteis.</small></label>
     <label class="label">Desconto do indicado (%)<input name="referral_discount_percent" type="number" min="0" max="100" step="1" value="${esc(r.referral_discount_percent)}">
-      <small>Primeiro mês gratuito + desconto enquanto durar a parceria e enquanto o cliente for cliente do parceiro.</small></label>
+      <small>Primeiro mês gratuito + desconto enquanto durar a parceria e enquanto o cliente for cliente do parceiro; encerrada a parceria, o desconto continua por mais 3 meses.</small></label>
     <label class="partners-check"><input type="checkbox" name="free_system" ${r.free_system ? 'checked' : ''}>
-      Sistema Certus gratuito para a operação do parceiro</label>
+      Sistema Certus gratuito até o plano Premium (até 30 colaboradores); equipamento à parte</label>
   </div>`;
 }
 
@@ -203,12 +317,17 @@ async function loadDetail(apiGet, id) {
       <span>E-mail de acesso ao portal: <b>${esc(p.email || '—')}</b> (é este e-mail que o parceiro usa para entrar)</span>
       <span>Código: <span class="partners-code">${esc(p.referral_code || '—')}</span></span>
       <span>Link: <span class="partners-code">${esc(referralLink(p.referral_code) || '—')}</span></span>
-      <span>Chave Pix: <b>${esc(maskPix(p.pix_key))}</b>${p.pix_holder_name ? ' · ' + esc(p.pix_holder_name) : ''}</span>
-      <span>Contrato: <b>${esc(contractStatus ? contractLabel(contractStatus) + (contract?.version ? ' · versão ' + contract.version : '') : 'não gerado')}</b>${contract?.signed_at || p.contract_signed_at ? ' · assinado em ' + date(contract?.signed_at || p.contract_signed_at) : ''}</span>
+      <span>CNPJ/CPF: <b>${esc(maskDocument(p.document_id))}</b> (mascarado por segurança)</span>
+      <span>Endereço: <b>${esc([[p.street, p.street_number].filter(Boolean).join(', '), p.district,
+        [p.city, p.state].filter(Boolean).join('/'), p.postal_code ? 'CEP ' + p.postal_code : '']
+        .filter(Boolean).join(' · ') || 'não cadastrado — complete em “Editar dados” para gerar o contrato')}</b></span>
+      <span>Chave Pix: <b>${esc(maskPix(p.pix_key))}</b>${p.pix_holder_name ? ' · ' + esc(p.pix_holder_name) : ''} (comissão paga na chave cadastrada no portal do parceiro)</span>
+      <span>Contrato: <b>${esc(contractStatusText(contract, p))}${contract?.version ? ' · versão ' + esc(contract.version) : ''}${contract?.model_version ? ' · modelo ' + esc(contract.model_version) : ''}</b></span>
     </div>
     <p class="partners-rule-note"><b>Regra atual:</b> ${ruleSummary(p.rule)}.
       Desconto do indicado: primeiro mês gratuito + ${esc(p.rule?.discount_percent ?? 40)}% enquanto durar a parceria
-      e enquanto o cliente for cliente do parceiro.${p.rule?.free_system ? ' Sistema gratuito para a operação do parceiro.' : ''}</p>
+      e enquanto o cliente for cliente do parceiro, e por mais 3 meses se a parceria encerrar.
+      Indicação vale 90 dias; encerramento com aviso de 15 dias.${p.rule?.free_system ? ' Sistema gratuito até o plano Premium (até 30 colaboradores); equipamento à parte.' : ''}</p>
     ${ended ? '<p class="partners-rule-note">Parceria encerrada: link, código e acesso não geram indicação nova. O histórico abaixo continua visível.</p>' : ''}
 
     <section class="partners-action">
@@ -244,34 +363,47 @@ async function loadDetail(apiGet, id) {
     ${lastCreated && lastCreated.id === String(p.id) ? createdCard(lastCreated) : ''}
 
     <section class="partners-action">
-      <h3>Editar e-mail de acesso e dados</h3>
+      <h3>Editar e-mail de acesso e dados do contrato</h3>
       <p class="sub">Se trocar o e-mail, o parceiro passa a entrar com o e-mail novo
-        (a senha continua a mesma). E-mail que já é de outro parceiro é recusado.</p>
+        (a senha continua a mesma). E-mail que já é de outro parceiro é recusado.
+        CNPJ/CPF e endereço completo entram no contrato: confira antes de gerar/aceitar.
+        O documento aparece mascarado e o campo vem vazio — vazio mantém o atual,
+        preencher corrige. Corrigir documento/endereço depois do aceite exige gerar
+        contrato atualizado para novo aceite.</p>
       <form id="partner-edit-form" data-id="${esc(p.id)}">
         <div class="partners-form-grid">
           <label class="label">E-mail de acesso (login)<input name="email" type="email" maxlength="200" required value="${esc(p.email || '')}"></label>
           <label class="label">Pessoa de contato<input name="contact_name" maxlength="200" value="${esc(p.contact_name || '')}"></label>
           <label class="label">WhatsApp<input name="whatsapp" maxlength="32" value="${esc(p.whatsapp || '')}"></label>
-          <label class="label">Cidade<input name="city" maxlength="120" value="${esc(p.city || '')}"></label>
-          <label class="label">UF<input name="state" maxlength="2" pattern="[A-Za-z]{2}" style="text-transform:uppercase" value="${esc(p.state || '')}"></label>
+          ${addressFields(p)}
         </div>
         <button class="demo-button primary" type="submit">Salvar e-mail e dados</button>
       </form>
     </section>
 
-    <section class="partners-action">
+    <section class="partners-action partners-contract">
       <h3>Contrato da parceria</h3>
-      <p class="sub">Situação: <b>${esc(contractStatus ? contractLabel(contractStatus) : 'não gerado')}</b>${contract?.version ? ' · versão ' + esc(contract.version) : ''}.
-        ${contractStatus === 'signed' ? 'Contrato assinado arquivado.' : 'A assinatura é fora do portal: baixe o PDF, colha a assinatura e anexe o PDF assinado aqui.'}</p>
+      <p class="sub">Situação: <b>${esc(contractStatusText(contract, p))}</b>${contract?.version ? ' · versão ' + esc(contract.version) : ''}${contract?.model_version ? ' · modelo ' + esc(contract.model_version) : ''}.
+        ${contractStatus === 'generated'
+          ? 'O parceiro lê e aceita dentro do Portal do Parceiro (aba Contrato). Depois do aceite, a Certus sela com o e-CNPJ (SafeID).'
+          : canSealSafeId(contract)
+            ? 'O parceiro já aceitou no portal. Falta o selo e-CNPJ da Certus: use o botão abaixo para selar a fila manual pelo SafeID.'
+            : contract?.certus_signature_status === 'sealed' || contractStatus === 'signed'
+              ? 'Aceite do parceiro registrado e contrato selado pela Certus (e-CNPJ). PDF arquivado.'
+              : 'Gere o contrato atualizado para o parceiro ler e aceitar no portal.'}
+        ${contract?.accepted_by_email ? '<br>Aceito por: <b>' + esc(contract.accepted_by_email) + '</b>' : ''}
+        ${contract?.sha256 ? '<br>Identificação do texto (hash): <span class="partners-code">' + esc(String(contract.sha256).slice(0, 16)) + '…</span>' : ''}</p>
       <div class="partners-actions">
-        <button class="demo-button" type="button" data-contract-download="${esc(p.id)}">Baixar PDF do contrato</button>
+        ${canSealSafeId(contract) ? `<button class="demo-button primary partners-seal" type="button" data-contract-seal="${esc(p.id)}">Selar com SafeID (e-CNPJ)</button>` : ''}
+        <button class="demo-button" type="button" data-contract-download="${esc(p.id)}">Baixar PDF do contrato${contract?.has_signed_pdf ? ' assinado/selado' : ''}</button>
         <button class="demo-button" type="button" data-contract-regenerate="${esc(p.id)}">Gerar contrato atualizado</button>
       </div>
+      <details style="margin-top:12px"><summary><b>Alternativa manual: anexar PDF assinado fora do portal</b></summary>
       <form id="partner-contract-signed-form" data-id="${esc(p.id)}" style="margin-top:12px">
         <label class="label">Anexar PDF assinado<input name="signed_pdf" type="file" accept="application/pdf,.pdf" required>
-          <small>Até 2 MB. Ao anexar, o contrato fica “Assinado” e parceiro pendente de contrato passa a “Ativo”.</small></label>
+          <small>Até 2 MB. Use só se a assinatura foi colhida fora do portal. Ao anexar, o contrato fica “Assinado” e parceiro pendente de contrato passa a “Ativo”.</small></label>
         <button class="demo-button primary" type="submit">Anexar contrato assinado</button>
-      </form>
+      </form></details>
     </section>
 
     <section class="partners-action">
@@ -423,14 +555,19 @@ function loadCreate() {
           <option value="active">Ativo</option></select></label>
         <label class="label">E-mail de acesso (login do portal)<input name="email" type="email" maxlength="200" required></label>
         <label class="label">WhatsApp de contato<input name="whatsapp" maxlength="30"></label>
-        <label class="label">Cidade<input name="city" maxlength="120"></label>
-        <label class="label">UF<input name="uf" maxlength="2" pattern="[A-Za-z]{2}" style="text-transform:uppercase"></label>
+      </div>
+      <h3 style="margin-top:16px">Dados para o contrato</h3>
+      <p class="sub">CNPJ/CPF e endereço completo do parceiro: entram no texto do contrato que ele lê e aceita no portal. Confira o documento — dígito errado trava o cadastro aqui.</p>
+      <div class="partners-form-grid">
+        ${addressFields({}, {required:true})}
       </div>
       <h3 style="margin-top:16px">Regra de comissão</h3>
       <p class="partners-rule-note">Padrão decidido: comissão <b>única</b> de <b>20%</b> sobre a <b>primeira mensalidade paga</b>,
         teto de <b>R$ 50</b> por empresa, paga em até <b>5 dias úteis</b> após esse pagamento.
-        Indicado com primeiro mês gratuito + <b>40%</b> enquanto durar a parceria e enquanto for cliente do parceiro.
-        Ajuste os números se a regra deste parceiro for outra.</p>
+        Indicado com primeiro mês gratuito + <b>40%</b> enquanto durar a parceria e enquanto for cliente do parceiro,
+        e por mais <b>3 meses</b> se a parceria encerrar. Comissão paga na <b>chave Pix cadastrada no portal do parceiro</b>.
+        Uso gratuito até o <b>Premium (30 colaboradores)</b>, equipamento à parte. Indicação vale <b>90 dias</b>;
+        encerramento com aviso de <b>15 dias</b>. Ajuste os números se a regra deste parceiro for outra.</p>
       ${ruleFields()}
       <button class="demo-button primary" type="submit">Cadastrar parceiro</button>
     </form></article>`;
@@ -492,6 +629,9 @@ function bind({apiWrite, refresh}) {
     const rule = readRule(f);
     const ruleError = validateRuleInput(rule);
     if (ruleError) { alert(ruleError); return; }
+    const address = readAddress(f);
+    const addressError = validateAddress(address, {required:true});
+    if (addressError) { alert(addressError); return; }
     if (!confirm(`Cadastrar ${f.get('name')} como parceiro com acesso pelo e-mail ${f.get('email')}? A senha temporária aparece na tela para você passar a ele.`)) return;
     b.disabled = true;
     try {
@@ -501,8 +641,7 @@ function bind({apiWrite, refresh}) {
         partner_type: f.get('type'), status: f.get('status'),
         email: String(f.get('email') || '').trim(),
         whatsapp: String(f.get('whatsapp') || '').trim() || null,
-        city: String(f.get('city') || '').trim() || null,
-        state: String(f.get('uf') || '').trim().toUpperCase() || null,
+        ...address,
         rule
       });
       const created = r.partner || {};
@@ -611,11 +750,19 @@ function bind({apiWrite, refresh}) {
       } catch (err) { alert(err.message); b.disabled = false; }
     }));
 
+
+  const askTotp = () => {
+    const code = String(window.prompt('Código de dois fatores do autenticador Master (6 dígitos):') || '').trim();
+    if (!validCode(code)) { alert('Informe o código de dois fatores do autenticador Master.'); return null; }
+    return code;
+  };
+
   root.querySelectorAll('[data-partner-reset]').forEach(b => b.onclick = async () => {
     if (!confirm('Gerar senha temporária nova? A senha atual do parceiro para de valer na hora.')) return;
     b.disabled = true;
     try {
-      const r = await apiWrite('/api/master/partners/' + encodeURIComponent(b.dataset.partnerReset) + '/reset-password', 'POST', {});
+      const code = askTotp(); if (!code) return;
+      const r = await apiWrite('/api/master/partners/' + encodeURIComponent(b.dataset.partnerReset) + '/reset-password', 'POST', {code});
       const created = r.partner || {};
       lastCreated = {id: String(created.id || b.dataset.partnerReset), email: created.email || '',
         temporary_password: r.temporary_password || '—', referral_code: created.referral_code || '—'};
@@ -660,15 +807,21 @@ function bind({apiWrite, refresh}) {
     const form = e.currentTarget, f = new FormData(form), b = e.submitter;
     const email = String(f.get('email') || '').trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { alert('Informe um e-mail de acesso válido.'); return; }
+    const address = readAddress(f);
+    const addressError = validateAddress(address, {partial:true});
+    if (addressError) { alert(addressError); return; }
+    /* Documento vazio = manter o atual: não enviar, para nunca apagar nem
+       reenviar o documento completo sem necessidade. */
+    if (!address.document_id) delete address.document_id;
     if (!confirm(`Salvar os dados? O parceiro passa a entrar no portal com o e-mail ${email} (a senha continua a mesma).`)) return;
     b.disabled = true;
     try {
+      const code = askTotp(); if (!code) { b.disabled = false; return; }
       await apiWrite('/api/master/partners/' + encodeURIComponent(form.dataset.id), 'PATCH', {
-        email,
+        code, email,
         contact_name: String(f.get('contact_name') || '').trim() || null,
         whatsapp: String(f.get('whatsapp') || '').trim() || null,
-        city: String(f.get('city') || '').trim() || null,
-        state: String(f.get('state') || '').trim().toUpperCase() || null
+        ...address
       });
       await refresh();
       alert('E-mail e dados salvos. Avise o parceiro do e-mail de acesso: ' + email);
@@ -693,12 +846,27 @@ function bind({apiWrite, refresh}) {
   });
 
   root.querySelectorAll('[data-contract-regenerate]').forEach(b => b.onclick = async () => {
-    if (!confirm('Gerar contrato atualizado com a regra atual? A versão anterior aguardando assinatura é substituída; se já havia contrato assinado, a nova versão volta a aguardar assinatura.')) return;
+    if (!confirm('Gerar contrato atualizado com os dados e a regra atuais? A versão anterior aguardando aceite é substituída; se já havia contrato aceito/selado, a nova versão volta a aguardar o aceite do parceiro no portal.')) return;
     b.disabled = true;
     try {
-      await apiWrite('/api/master/partners/' + encodeURIComponent(b.dataset.contractRegenerate) + '/contract/regenerate', 'POST', {});
+      const code = askTotp(); if (!code) { b.disabled = false; return; }
+      await apiWrite('/api/master/partners/' + encodeURIComponent(b.dataset.contractRegenerate) + '/contract/regenerate', 'POST', {code});
       await refresh();
     } catch (err) { alert(err.message); b.disabled = false; }
+  });
+
+  root.querySelectorAll('[data-contract-seal]').forEach(b => b.onclick = async () => {
+    if (!confirm('Selar este contrato com o e-CNPJ da Certus pelo SafeID? O parceiro já aceitou no portal; o selo conclui a assinatura do lado da Certus e fica auditado.')) return;
+    b.disabled = true; b.textContent = 'Selando pelo SafeID…';
+    try {
+      const code = askTotp(); if (!code) { b.disabled = false; b.textContent = 'Selar com SafeID (e-CNPJ)'; return; }
+      await apiWrite('/api/master/partners/' + encodeURIComponent(b.dataset.contractSeal) + '/contract/seal-safeid', 'POST', {code});
+      await refresh();
+      alert('Contrato selado com o e-CNPJ da Certus (SafeID).');
+    } catch (err) {
+      alert(err.message + ' O aceite do parceiro continua registrado; tente selar de novo quando o SafeID estiver disponível.');
+      b.disabled = false; b.textContent = 'Selar com SafeID (e-CNPJ)';
+    }
   });
 
   root.querySelector('#partner-contract-signed-form')?.addEventListener('submit', async e => {
@@ -715,7 +883,7 @@ function bind({apiWrite, refresh}) {
       for (let i = 0; i < bytes.length; i += 0x8000)
         binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
       await apiWrite('/api/master/partners/' + encodeURIComponent(form.dataset.id) + '/contract/signed', 'PUT',
-        {signed_pdf_base64: btoa(binary)});
+        {code: (() => { const c = askTotp(); if (!c) throw Error('Código de dois fatores não informado.'); return c; })(), signed_pdf_base64: btoa(binary)});
       await refresh();
       alert('Contrato assinado anexado.');
     } catch (err) { alert(err.message); b.disabled = false; }
@@ -726,6 +894,10 @@ function bind({apiWrite, refresh}) {
 
 window.CertusMasterPartners = Object.freeze({load, bind});
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = {load, bind, loadDetail, readRule, ruleSummary, money, esc, validCode, validateRuleInput, referralLink, maskPix, ruleFields, contractLabel, label, buildReferralPayload, registerReferral, STATUS, REFERRAL_STATUS, COMMISSION_STATUS, CONTRACT_STATUS, AUDIT_ACTION};
+  module.exports = {load, bind, loadDetail, loadCreate, readRule, ruleSummary, money, esc, validCode,
+    validateRuleInput, referralLink, maskPix, maskDocument, validDocument, onlyDigits,
+    addressFields, readAddress, validateAddress, contractStatusText, canSealSafeId,
+    ruleFields, contractLabel, label, buildReferralPayload, registerReferral,
+    STATUS, REFERRAL_STATUS, COMMISSION_STATUS, CONTRACT_STATUS, CERTUS_SIGNATURE_STATUS, AUDIT_ACTION};
 }
 })();

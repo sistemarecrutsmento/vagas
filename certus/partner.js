@@ -1,10 +1,14 @@
 /* Portal do Parceiro Certus — shell separado, login próprio do parceiro.
-   Contrato REAL da API (partner-routes.js, conferido 22/12/2026):
-   login -> {token, password_change_required, partner}; valores em CENTAVOS
-   (amount_cents, *_cents); parceiro usa display_name/state/referral_clicks;
-   comissão predicted|released|held|paid; contrato generated|signed;
-   troca de senha exige a senha atual (temporária) e nova com 14+ caracteres
-   e devolve token novo. API fixa, token em sessionStorage, esc() em tudo. */
+   Contrato de API: login -> {token, password_change_required, partner};
+   valores em CENTAVOS (amount_cents, *_cents); comissão
+   predicted|released|held|paid; contrato generated|accepted|signed|superseded
+   com certus_signature_status not_requested|pending_manual|sealed|failed|null e aceite em
+   POST /api/partner/contract/accept {accept:true, sha256}; troca de senha
+   exige a senha atual e nova com 14+ caracteres e devolve token novo.
+   Segurança: arquivo público sem dado real/segredo; esc() em todo dado do
+   servidor; token só em sessionStorage (some ao fechar a aba, nunca em URL
+   nem armazenamento permanente); logout por inatividade; hash do aceite guardado em
+   variável de fechamento (nunca lido do DOM) e conferido pelo servidor. */
 (() => {
 'use strict';
 const API = 'https://certus-api.onrender.com';
@@ -49,9 +53,13 @@ const REFERRAL_STATUS = {
   cancelled:'Cancelou', conflict:'Conflito de indicação', expired:'Expirou'
 };
 const COMMISSION_STATUS = {predicted:'Prevista', forecast:'Prevista', released:'Liberada', held:'Segurada', paid:'Paga', cancelled:'Cancelada'};
-const CONTRACT_STATUS = {generated:'Aguardando assinatura', pending_signature:'Aguardando assinatura',
-  signed:'Assinado', superseded:'Substituído por versão nova', not_generated:'Não gerado'};
-const PARTNER_STATUS = {active:'Ativo', pending_contract:'Contrato pendente de assinatura', suspended:'Parceria suspensa', ended:'Parceria encerrada'};
+const CONTRACT_STATUS = {generated:'Aguardando seu aceite', pending_signature:'Aguardando assinatura',
+  accepted:'Aceito por você', signed:'Assinado e selado',
+  superseded:'Substituído por versão nova', not_generated:'Não gerado'};
+const CERTUS_SIGNATURE_STATUS = {not_requested:'Aguardando selo da Certus (SafeID)',
+  sealed:'Selado pela Certus (e-CNPJ)',
+  pending_manual:'Aguardando selo da Certus — fila manual'};
+const PARTNER_STATUS = {active:'Ativo', pending_contract:'Contrato pendente de aceite', suspended:'Parceria suspensa', ended:'Parceria encerrada'};
 /* Nenhum código interno cru na tela. */
 const label = (map, v, fallback = 'Situação a confirmar') => map[v] || fallback;
 const ORIGIN = {link:'Link', code:'Código informado', master:'Registro pela Certus', manual:'Registro manual aprovado'};
@@ -71,11 +79,74 @@ const MOVEMENT_LABEL = {
   'partner.password_reset.requested':'Redefinição de senha solicitada',
   'partner.rule.changed':'Regra de comissão atualizada',
   'partner.suspended':'Parceria suspensa', 'partner.reactivated':'Parceria reativada',
-  'partner.contract.signed':'Contrato assinado',
+  'partner.contract.signed':'Contrato assinado e selado',
+  'partner.contract.accepted':'Contrato aceito por você',
+  'partner.contract.sealed':'Contrato selado pela Certus (e-CNPJ)',
+  'partner.contract.seal_queued':'Selo da Certus aguardando fila manual',
   'partner.contract.regenerated':'Contrato atualizado',
   'partner.profile.updated':'Dados da parceria atualizados'
 };
 const movementLabel = a => MOVEMENT_LABEL[a?.action] || 'Movimentação da parceria';
+
+/* Documento e Pix nunca aparecem completos na tela (só os 2/4 últimos). */
+const maskDocument = v => {
+  const d = String(v || '').replace(/\D/g, '');
+  if (!d) return 'não cadastrado';
+  const tail = d.slice(-2);
+  if (d.length === 11) return '•••.•••.•••-' + tail;
+  if (d.length === 14) return '••.•••.•••/••••-' + tail;
+  return '•••' + tail;
+};
+const maskPix = v => v ? '•••' + String(v).slice(-4) : 'não cadastrada';
+
+/* Estado do contrato para a tela: um rótulo claro por combinação
+   status + selo da Certus, sem código interno cru. */
+function contractState(c) {
+  if (!c) return null;
+  const seal = c.certus_signature_status || null;
+  if (c.status === 'superseded')
+    return {key:'superseded', label:'Substituído por versão nova', canAccept:false,
+      detail:'Esta versão não vale mais. Recarregue a página para ver a versão atual do contrato.'};
+  if (c.status === 'generated' || c.status === 'pending_signature')
+    return {key:'awaiting_acceptance', label:'Aguardando seu aceite', canAccept:true,
+      detail:'Leia o texto completo abaixo e confirme o aceite no fim da página. '
+        + 'Depois do seu aceite, a Certus sela o contrato com o e-CNPJ dela (SafeID).'};
+  if (c.status === 'accepted' && seal === 'sealed')
+    return {key:'sealed', label:'Aceito e selado pela Certus (e-CNPJ)', canAccept:false,
+      detail:'Seu aceite foi registrado e a Certus já selou o contrato. Baixe o PDF quando precisar.'};
+  if (c.status === 'accepted' && seal === 'pending_manual')
+    return {key:'accepted_pending_manual', label:'Aceito — aguardando selo da Certus (fila manual)', canAccept:false,
+      detail:'Seu aceite já está registrado e vale desde o aceite. O selo e-CNPJ da Certus '
+        + 'entrou na fila manual e será aplicado pela Certus; você não precisa fazer nada.'};
+  if (c.status === 'accepted')
+    return {key:'accepted_pending_seal', label:'Aceito — aguardando selo da Certus (SafeID)', canAccept:false,
+      detail:'Seu aceite já está registrado e vale desde o aceite. Falta só o selo e-CNPJ da Certus (SafeID).'};
+  if (c.status === 'signed' && (seal === 'pending_manual' || seal === 'not_requested'))
+    return {key:'accepted_pending_manual', label:'Aceito — aguardando selo da Certus (fila manual)', canAccept:false,
+      detail:'Seu aceite já está registrado. O selo e-CNPJ da Certus está na fila manual.'};
+  if (c.status === 'signed')
+    return {key:'sealed', label:'Assinado e selado pela Certus (e-CNPJ)', canAccept:false,
+      detail:'Contrato aceito e selado. Baixe o PDF quando precisar.'};
+  return {key:'unknown', label:'Situação do contrato a confirmar', canAccept:false,
+    detail:'Não foi possível confirmar a situação do contrato. Recarregue a página; se continuar, fale com a Certus.'};
+}
+
+/* Aceite só com leitura confirmada, texto carregado e hash válido.
+   O hash vem do objeto recebido da API (fechamento), nunca de campo da tela:
+   adulterar o DOM não muda o que é enviado, e o servidor confere o hash
+   contra a versão atual antes de registrar. */
+function buildAcceptPayload(c, readConfirmed) {
+  if (!c || readConfirmed !== true) return null;
+  if (!contractState(c)?.canAccept) return null;
+  if (!String(c.body_text || '').trim()) return null;
+  if (!/^[a-f0-9]{64}$/i.test(String(c.sha256 || ''))) return null;
+  return {accept:true, sha256:String(c.sha256)};
+}
+async function acceptContract(write, c, readConfirmed) {
+  const payload = buildAcceptPayload(c, readConfirmed);
+  if (!payload) throw Error('Confirme que leu o contrato completo antes de aceitar.');
+  return write('/api/partner/contract/accept', 'POST', payload);
+}
 
 async function api(path, {method = 'GET', body} = {}) {
   if (DEMO) return demoApi(path, method, body);
@@ -119,14 +190,28 @@ function saveSession(newToken, partner) {
   sessionStorage.setItem(TOKEN_KEY, token);
   sessionStorage.setItem(USER_KEY, JSON.stringify(user));
 }
+let currentContract = null;   // objeto da API; o hash do aceite sai daqui, não do DOM
+let contractNotice = '';
 function logout(note = '') {
-  token = ''; user = null; dash = null;
+  token = ''; user = null; dash = null; currentContract = null; contractNotice = '';
   sessionStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(USER_KEY);
   showLogin(note);
 }
 
 /* ---------- Login ---------- */
+/* Sessão: token em sessionStorage (fecha a aba, some) + saída automática
+   após 30 min sem uso. A expiração que vale é a do servidor (401 limpa tudo);
+   isto só evita tela aberta esquecida no celular/computador. */
+let idleTimer = null;
+function armIdleLogout() {
+  clearTimeout(idleTimer);
+  if (!token) return;
+  idleTimer = setTimeout(() => logout('Você saiu por inatividade. Entre novamente para continuar.'), 30 * 60 * 1000);
+}
+for (const ev of ['pointerdown', 'keydown', 'touchstart'])
+  document.addEventListener?.(ev, armIdleLogout, {passive:true});
+
 function showLogin(note = '') {
   viewRequest++;
   $('#app').innerHTML = `<main class="login"><form class="login-card" id="login-form" autocomplete="on" novalidate>
@@ -274,6 +359,7 @@ async function enter() {
     throw err;
   }
   if (dash.partner) saveSession(token, dash.partner);
+  armIdleLogout();
   render();
 }
 
@@ -333,7 +419,11 @@ const stat = (label, value, note = '') =>
 function viewInicio() {
   const t = dash?.totals || {};
   const recent = dash?.movements || [];
+  const pendingContract = partner().status === 'pending_contract';
   return heading('Início', 'Suas indicações e comissões, num olhar.')
+    + (pendingContract ? `<article class="card contract-banner"><h2>Falta aceitar o contrato da parceria</h2>
+        <p class="sub">Leia o texto completo e confirme o aceite aqui no portal. Depois, a Certus sela com o e-CNPJ dela.</p>
+        <button class="btn btn-primary" type="button" data-goto="contrato">Ler e aceitar o contrato</button></article>` : '')
     + `<div class="stats">
         ${stat('Empresas indicadas', t.referrals ?? 0)}
         ${stat('Clientes ativos', t.active_clients ?? 0, 'vindos das suas indicações')}
@@ -435,6 +525,10 @@ async function viewComissoes() {
             'A Certus segurou temporariamente para conferir. Não é cancelamento.',
             c => `Liberada em ${date(c.released_at)} · em conferência`)
         : '')
+    + `<article class="card"><h2>Para onde a comissão é paga</h2>
+        <p class="sub">Para a chave Pix cadastrada aqui no portal (aba Conta): <b>${esc(maskPix(p.pix_key))}</b>${p.pix_holder_name ? ' · ' + esc(p.pix_holder_name) : ''}.
+        Se trocar de chave, atualize na aba Conta <b>antes</b> do pagamento — a Certus paga na chave que estiver cadastrada ali.</p>
+        <button class="btn" type="button" data-goto="conta">Conferir minha chave Pix</button></article>`
     + block('paid', 'Pagas', t.paid_cents, 'Histórico do que já foi pago a você.',
         c => `Paga em ${date(c.paid_at)}${c.payment_reference ? ' · ' + esc(c.payment_reference) : ''}`)
     + (items.some(c => c.status === 'cancelled')
@@ -471,6 +565,58 @@ function linkCard(compact = false) {
 }
 const viewLink = () => heading('Meu link e código', 'Divulgue: é assim que a indicação fica registrada como sua.') + linkCard();
 
+/* Resumo das decisões do contrato — ajuda a ler, não substitui o texto:
+   em caso de diferença, vale o texto completo abaixo. */
+const CONTRACT_SUMMARY = [
+  'A comissão é paga na chave Pix cadastrada aqui no portal (aba Conta). Confira a chave: é para ela que o dinheiro vai.',
+  'Uso gratuito do sistema Certus até o plano Premium (até 30 colaboradores). Equipamento (tablet) é à parte.',
+  'Quem você indica tem o primeiro mês gratuito e o desconto combinado; se a parceria terminar, o desconto do indicado continua por mais 3 meses.',
+  'Cada indicação vale por 90 dias.',
+  'Qualquer lado pode encerrar a parceria com aviso de 15 dias.'
+];
+
+function contractHtml(c) {
+  const state = contractState(c);
+  const accepted = c.accepted_at || c.signed_at;
+  const canAccept = state.canAccept && buildAcceptPayload(c, true) !== null;
+  return heading('Contrato da parceria', 'Leia com calma: é aqui que você aceita, sem papel e sem sair do portal.')
+    + `<article class="card contract-status">
+        <p><span class="pill ${state.key === 'sealed' ? 'dark' : state.key === 'awaiting_acceptance' ? 'rosa' : ''}">${esc(state.label)}</span></p>
+        <p class="sub">${esc(state.detail)}</p>
+        <div class="list">
+          <div class="list-item"><div>Versão do contrato</div><b>${esc(c.version ?? '—')}${c.model_version ? ' · modelo ' + esc(c.model_version) : ''}</b></div>
+          ${accepted ? `<div class="list-item"><div>Aceito em</div><b>${dateTime(accepted)}${c.accepted_by_email ? ' · ' + esc(c.accepted_by_email) : ''}</b></div>` : ''}
+          <div class="list-item"><div>Selo da Certus (e-CNPJ)</div><b>${esc(label(CERTUS_SIGNATURE_STATUS, c.certus_signature_status, c.status === 'signed' ? 'Selado pela Certus (e-CNPJ)' : 'Ainda não aplicado'))}</b></div>
+          ${c.sha256 ? `<div class="list-item"><div>Identificação do texto (hash)</div><b class="hash">${esc(String(c.sha256).slice(0, 16))}…</b></div>` : ''}
+        </div>
+        ${contractNotice ? `<div class="notice ok" role="status">${esc(contractNotice)}</div>` : ''}
+        <div class="actions contract-actions">
+          <button class="btn btn-primary" type="button" data-contract-download data-signed="${c.has_signed_pdf ? '1' : ''}">Baixar PDF${c.has_signed_pdf ? ' assinado/selado' : ''}</button>
+          <button class="btn" type="button" data-contract-reload>Recarregar contrato</button>
+        </div>
+        <div id="contract-error" class="notice" role="alert" hidden></div>
+      </article>`
+    + `<article class="card"><h2>Resumo do que está no contrato</h2>
+        <ul class="contract-summary">${CONTRACT_SUMMARY.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+        <p class="sub">Resumo para ajudar a leitura. O que vale é o texto completo abaixo.</p></article>`
+    + `<article class="card"><h2>Texto completo do contrato</h2>
+        ${String(c.body_text || '').trim()
+          ? `<div id="contract-body" class="contract-body" tabindex="0">${esc(c.body_text)}</div>`
+          : '<div class="notice" role="alert">O texto do contrato não carregou. Toque em “Recarregar contrato” — não aceite sem ler o texto completo.</div>'}
+      </article>`
+    + (state.canAccept ? `<article class="card contract-accept"><h2>Aceitar o contrato</h2>
+        ${canAccept ? `<form id="contract-accept-form">
+          <label class="accept-check"><input type="checkbox" id="contract-read">
+            <span>Li o contrato completo acima e aceito as condições da parceria.</span></label>
+          <p class="sub">Ao aceitar, ficam registrados seu login, data, hora e a versão exata do texto que você leu.
+            Em seguida a Certus sela o contrato com o e-CNPJ dela (SafeID); se o selo entrar na fila manual,
+            seu aceite continua valendo e o status aqui mostra “aguardando selo”.</p>
+          <button class="btn btn-primary accept-btn" type="submit" id="contract-accept-btn" disabled>Li e aceito o contrato</button>
+        </form>`
+        : '<p class="sub">O aceite fica disponível quando o texto completo carregar. Recarregue o contrato para tentar de novo.</p>'}
+      </article>` : '');
+}
+
 async function viewContrato() {
   let c = null;
   try {
@@ -479,28 +625,13 @@ async function viewContrato() {
   } catch (err) {
     if (err.status !== 404) throw err;
   }
+  currentContract = c;
   if (!c) {
     return heading('Contrato da parceria', 'Sua regra e condições, para consultar quando quiser.')
       + `<article class="card"><div class="empty"><b>Contrato ainda não gerado</b>
-         Assim que a Certus gerar, ele aparece aqui para você ler e baixar.</div></article>`;
+         Assim que a Certus gerar, ele aparece aqui para você ler e aceitar.</div></article>`;
   }
-  return heading('Contrato da parceria', 'Sua regra e condições, para consultar quando quiser.')
-    + `<article class="card">
-        <p><span class="pill ${c.status === 'signed' ? 'dark' : 'rosa'}">${esc(label(CONTRACT_STATUS, c.status, 'Situação do contrato a confirmar'))}</span></p>
-        <div class="list">
-          <div class="list-item"><div>Versão</div><b>${esc(c.version ?? '—')}</b></div>
-          <div class="list-item"><div>Assinado em</div><b>${c.signed_at ? date(c.signed_at) : '—'}</b></div>
-        </div>
-        <p class="sub" style="margin-top:12px">${c.status === 'signed'
-          ? 'Contrato assinado. Baixe uma cópia quando precisar.'
-          : 'Leia o contrato abaixo. A assinatura é combinada com a Certus; depois de assinado, a cópia fica aqui.'}</p>
-        <div class="actions">
-          <button class="btn" type="button" data-contract-view>Visualizar texto</button>
-          <button class="btn btn-primary" type="button" data-contract-download data-signed="${c.status === 'signed' && c.has_signed_pdf ? '1' : ''}">Baixar PDF</button>
-        </div>
-        <div id="contract-error" class="notice" role="alert" hidden></div>
-        <pre id="contract-body" class="contract-body" hidden>${esc(c.body_text || 'Texto não disponível nesta versão. Baixe o PDF.')}</pre>
-      </article>`;
+  return contractHtml(c);
 }
 
 async function downloadContract(signed) {
@@ -520,27 +651,37 @@ async function downloadContract(signed) {
   } catch (err) { errBox.hidden = false; errBox.textContent = err.message; }
 }
 
+function pixCard(p) {
+  return `<article class="card"><h2>Chave Pix para receber comissão</h2>
+        <p class="sub">É para a chave cadastrada <b>aqui no portal</b> que a Certus paga suas comissões.
+          Chave atual: <b>${esc(maskPix(p.pix_key))}</b>${p.pix_holder_name ? ' · ' + esc(p.pix_holder_name) : ''}
+          (mostramos só o final, por segurança). Para trocar, preencha a chave nova completa
+          e confirme com a sua senha atual. Toda troca fica registrada em auditoria.</p>
+        <div id="pix-notice" class="notice" role="alert" hidden></div>
+        <form id="pix-form"><div class="form-grid">
+          <label class="label">Nova chave Pix (completa)<input name="pix_key" value="" maxlength="140" autocomplete="off" placeholder="Preencha só se for trocar" required></label>
+          <label class="label">Nome do recebedor<input name="pix_holder_name" value="${esc(p.pix_holder_name || '')}" maxlength="160" required></label>
+          <label class="label full">Sua senha atual (para confirmar a troca)<input name="current_password" type="password" autocomplete="current-password" required></label>
+        </div><button class="btn btn-primary" type="submit">Salvar nova chave Pix</button></form></article>`;
+}
+
 function viewConta() {
   const p = partner();
+  const address = [[p.street, p.street_number].filter(Boolean).join(', '), p.district,
+    [p.city, p.state].filter(Boolean).join('/'), p.postal_code ? 'CEP ' + p.postal_code : '']
+    .filter(Boolean).join(' · ');
   return heading('Minha conta', 'Seus dados de contato e de recebimento.')
     + `<article class="card"><h2>Dados da parceria</h2><div class="list">
         <div class="list-item"><div>Parceiro</div><b>${esc(p.display_name || '—')}</b></div>
+        <div class="list-item"><div>CNPJ/CPF</div><b>${esc(maskDocument(p.document_id))}</b></div>
         <div class="list-item"><div>Contato</div><b>${esc(p.contact_name || '—')}</b></div>
         <div class="list-item"><div>E-mail de acesso</div><b>${esc(p.email || user?.email || '—')}</b></div>
-        <div class="list-item"><div>Cidade/UF</div><b>${esc([p.city, p.state].filter(Boolean).join('/') || '—')}</b></div>
+        <div class="list-item"><div>Endereço</div><b>${esc(address || '—')}</b></div>
         <div class="list-item"><div>Código de indicação</div><b>${esc(p.referral_code || '—')}</b></div>
         <div class="list-item"><div>Situação da parceria</div><b>${esc(label(PARTNER_STATUS, p.status, 'Ativo'))}</b></div>
       </div>
-      <p class="sub" style="margin-top:10px">Para corrigir nome, contato ou e-mail de acesso, fale com a Certus.</p></article>`
-    + `<article class="card"><h2>Chave Pix para receber comissão</h2>
-        <p class="sub">Confira com calma: é para esta chave que a Certus paga suas comissões.
-          Para salvar, confirme com a sua senha atual. Toda troca fica registrada em auditoria.</p>
-        <div id="pix-notice" class="notice" role="alert" hidden></div>
-        <form id="pix-form"><div class="form-grid">
-          <label class="label">Chave Pix<input name="pix_key" value="${esc(p.pix_key || '')}" maxlength="140" required></label>
-          <label class="label">Nome do recebedor<input name="pix_holder_name" value="${esc(p.pix_holder_name || '')}" maxlength="160" required></label>
-          <label class="label full">Sua senha atual (para confirmar a troca)<input name="current_password" type="password" autocomplete="current-password" required></label>
-        </div><button class="btn btn-primary" type="submit">Salvar chave Pix</button></form></article>`
+      <p class="sub" style="margin-top:10px">CNPJ/CPF aparece mascarado por segurança. Para corrigir nome, documento, endereço, contato ou e-mail de acesso, fale com a Certus.</p></article>`
+    + pixCard(p)
     + `<article class="card"><h2>Senha e suporte</h2>
         <div class="actions">
           <button class="btn" type="button" id="change-pw">Trocar senha</button>
@@ -591,10 +732,36 @@ function bindView() {
     referralFilter = {q: String(f.get('q') || '').trim(), status: String(f.get('status') || '')};
     render();
   });
-  document.querySelector('[data-contract-view]')?.addEventListener('click', e => {
-    const body = $('#contract-body');
-    body.hidden = !body.hidden;
-    e.currentTarget.textContent = body.hidden ? 'Visualizar texto' : 'Ocultar texto';
+  document.querySelector('[data-contract-reload]')?.addEventListener('click', () => { contractNotice = ''; render(); });
+  const readBox = $('#contract-read');
+  const acceptBtn = $('#contract-accept-btn');
+  if (readBox && acceptBtn) readBox.addEventListener('change', () => { acceptBtn.disabled = !readBox.checked; });
+  $('#contract-accept-form')?.addEventListener('submit', async e => {
+    e.preventDefault();
+    const errBox = $('#contract-error');
+    if (!readBox?.checked) {
+      errBox.hidden = false;
+      errBox.textContent = 'Marque a confirmação de leitura para habilitar o aceite.';
+      return;
+    }
+    if (!confirm('Aceitar o contrato da parceria? Ficam registrados seu login, data, hora e a versão exata do texto lido.')) return;
+    acceptBtn.disabled = true; acceptBtn.textContent = 'Registrando aceite…';
+    try {
+      const d = await acceptContract(apiWrite, currentContract, readBox.checked);
+      currentContract = d.contract || currentContract;
+      const seal = d.certus_signature_status || currentContract?.certus_signature_status;
+      contractNotice = seal === 'sealed'
+        ? 'Aceite registrado e contrato selado pela Certus (e-CNPJ).'
+        : seal === 'pending_manual'
+          ? 'Aceite registrado. O selo e-CNPJ da Certus entrou na fila manual — seu aceite já vale, você não precisa fazer nada.'
+          : 'Aceite registrado. Falta só o selo e-CNPJ da Certus (SafeID).';
+      if (dash?.partner?.status === 'pending_contract') dash.partner.status = 'active';
+      render();
+    } catch (err) {
+      errBox.hidden = false;
+      errBox.textContent = err.message + ' Se o texto tiver mudado, toque em “Recarregar contrato”, leia a versão atual e aceite de novo.';
+      acceptBtn.disabled = !readBox.checked; acceptBtn.textContent = 'Li e aceito o contrato';
+    }
   });
   document.querySelector('[data-contract-download]')?.addEventListener('click', e =>
     downloadContract(e.currentTarget.dataset.signed === '1'));
@@ -606,7 +773,8 @@ function bindView() {
     const f = new FormData(pix), notice = $('#pix-notice'), b = e.submitter;
     const pixKey = String(f.get('pix_key') || '').trim();
     const holder = String(f.get('pix_holder_name') || '').trim();
-    if (!confirm(`Salvar a chave Pix "${pixKey}" (${holder}) para receber suas comissões?`)) return;
+    if (!pixKey) { notice.hidden = false; notice.className = 'notice'; notice.textContent = 'Preencha a nova chave Pix completa para trocar. A chave atual continua valendo se você não trocar.'; return; }
+    if (!confirm(`Salvar a nova chave Pix terminada em ${pixKey.slice(-4)} (${holder}) para receber suas comissões? A Certus passa a pagar nessa chave.`)) return;
     b.disabled = true;
     try {
       const currentPassword = String(f.get('current_password') || '');
@@ -615,7 +783,7 @@ function bindView() {
         {pix_key: pixKey, pix_holder_name: holder, current_password: currentPassword});
       if (d.partner && dash) dash.partner = d.partner;
       notice.hidden = false; notice.className = 'notice ok';
-      notice.textContent = 'Chave Pix salva e registrada.';
+      notice.textContent = 'Chave Pix salva e registrada. Suas próximas comissões vão para a chave terminada em ' + pixKey.slice(-4) + '.';
     } catch (err) {
       notice.hidden = false; notice.className = 'notice'; notice.textContent = err.message;
     } finally { b.disabled = false; }
@@ -627,6 +795,8 @@ function demoApi(path, method) {
     email:'parceiro@exemplo.com.br', city:'Cidade Exemplo', state:'SP', status:'active',
     referral_code:'CERTUS-EXEMPLO', referral_clicks:42, must_change_password:false,
     pix_key:'parceiro@exemplo.com.br', pix_holder_name:'Parceiro Exemplo',
+    document_id:'11222333000181', street:'Rua Exemplo', street_number:'100',
+    district:'Centro', postal_code:'01001000',
     rule:{commission_model:'percent_capped', commission_percent:20, commission_cap_cents:5000,
           commission_fixed_cents:null, discount_percent:40, first_month_free:true, free_system:true},
     rule_summary:'Você recebe comissão única de 20% sobre a primeira mensalidade paga por cada empresa indicada que fechar, limitada a R$ 50,00 por empresa. Ela é liberada após esse pagamento — que vem depois do primeiro mês gratuito do cliente — e paga em até 5 dias úteis.'};
@@ -645,8 +815,14 @@ function demoApi(path, method) {
     items:[{id:'c1', company_name:'Empresa Exemplo B', status:'forecast', amount_cents:3960, predicted_at:'2026-12-05T10:00:00-03:00'},
            {id:'c2', company_name:'Empresa Exemplo D', status:'released', amount_cents:5000, released_at:'2026-12-18T10:00:00-03:00', due_date:'2026-12-28'},
            {id:'c3', company_name:'Empresa Exemplo A', status:'paid', amount_cents:5000, paid_at:'2026-12-15T10:00:00-03:00', payment_reference:'Pix •••1234'}]};
-  if (path === '/api/partner/contract') return {contract:{status:'signed', version:1,
-    signed_at:'2026-11-01T10:00:00-03:00', body_text:'CONTRATO DE PARCERIA (demonstração fictícia)'}};
+  if (path === '/api/partner/contract') return {contract:{id:'demo', status:'generated', version:2,
+    model_version:2, sha256:'a'.repeat(64), signed_at:null, accepted_at:null, accepted_by_email:null,
+    certus_signature_status:null, has_signed_pdf:false,
+    body_text:'CONTRATO DE PARCERIA CERTUS (demonstração fictícia)\n\n1. Comissão paga na chave Pix cadastrada no portal.\n2. Uso gratuito até o plano Premium (30 colaboradores); equipamento à parte.'}};
+  if (path === '/api/partner/contract/accept') return {ok:true, certus_signature_status:'pending_manual',
+    contract:{id:'demo', status:'accepted', version:2, model_version:2, sha256:'a'.repeat(64),
+      accepted_at:'2026-12-22T12:00:00-03:00', accepted_by_email:'parceiro@exemplo.com.br',
+      certus_signature_status:'pending_manual', has_signed_pdf:false, body_text:'CONTRATO DE PARCERIA CERTUS (demonstração fictícia)'}};
   if (method !== 'GET') return {ok:true, token:'demo', partner:p};
   return {};
 }
@@ -661,6 +837,8 @@ if (DEMO) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = {ruleText, money, moneyCents, esc, referralLink, movementLabel, filterReferrals, label, CONTRACT_STATUS, COMMISSION_STATUS, REFERRAL_STATUS, PARTNER_STATUS};
+  module.exports = {ruleText, money, moneyCents, esc, referralLink, movementLabel, filterReferrals, label,
+    contractState, buildAcceptPayload, acceptContract, contractHtml, pixCard, maskDocument, maskPix,
+    CONTRACT_STATUS, CERTUS_SIGNATURE_STATUS, COMMISSION_STATUS, REFERRAL_STATUS, PARTNER_STATUS};
 }
 })();
