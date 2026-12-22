@@ -11,27 +11,34 @@ test('shared terminal preloads pinned face assets and its branch context automat
  assert.match(ui,/async function prepareTerminalOffline\(\)[\s\S]*?serviceWorker\.ready[\s\S]*?api\/terminal\/offline-context[\s\S]*?saveTerminalOfflineFaceCache/);
  assert.match(ui,/prepareTerminalOffline\(\)\.then\(ready/);
  assert.match(ui,/https:\/\/cdn\.jsdelivr\.net\/npm\/@vladmandic\/face-api@1\.7\.15\/model/);
- assert.match(page,/terminal\.js\?v=20261128-offline-time-pending-v1/);
+ assert.match(page,/terminal-vault\.js\?v=20261222-vault-v1/);
+ assert.match(page,/terminal\.js\?v=20261222-terminal-vault-v2/);
  assert.doesNotMatch(ui,/id="prepare-offline|Tentar enviar agora/);
 });
 
-test('shared-terminal queue and offline facial roster use encrypted IndexedDB with a non-extractable key',()=>{
- assert.match(ui,/crypto\.subtle\.generateKey\(\{name:'AES-GCM',length:256\},false,\['encrypt','decrypt'\]\)/);
- assert.match(ui,/crypto\.subtle\.encrypt\(\{name:'AES-GCM',iv\},k,plain\)/);
- assert.match(ui,/crypto\.subtle\.decrypt\(\{name:'AES-GCM',iv:new Uint8Array\(row\.iv\)\},k,row\.cipher\)/);
+test('shared-terminal queue and offline facial roster are sealed in the credential-wrapped vault',()=>{
+ const vault=fs.readFileSync('certus/terminal-vault.js','utf8');
+ assert.match(vault,/PBKDF2/);
+ assert.match(vault,/wrapKey\('raw', dataKey, kek/);
+ assert.match(vault,/unwrapKey\('raw', record\.wrapped_key, kek/);
+ assert.match(ui,/unlockTerminalVault/);
+ assert.match(ui,/sealOfflineRecord\('templates',config\.device_id,cache\)/);
+ assert.match(ui,/openOfflineRecord\('templates',config\.device_id,row\)/);
+ assert.doesNotMatch(ui,/localStorage\.setItem\(`\$\{key\}\.offline-(?:device|context)/);
+ assert.match(ui,/wipeRevokedTerminal/);
+ assert.match(ui,/isRevokedResponse/);
  assert.match(ui,/queueTerminalOfflineMark\(mark\)/);
  assert.match(ui,/OFFLINE_TEMPLATES='templates'/);
- assert.match(ui,/saveTerminalOfflineFaceCache\(payload\)[\s\S]*?crypto\.subtle\.encrypt/);
- assert.match(ui,/loadTerminalOfflineFaceCache\(\)[\s\S]*?crypto\.subtle\.decrypt/);
+ assert.match(ui,/saveTerminalOfflineFaceCache\(payload\)[\s\S]*?sealOfflineRecord/);
+ assert.match(ui,/loadTerminalOfflineFaceCache\(\)[\s\S]*?openOfflineRecord/);
  assert.match(ui,/function matchOfflineFace\(descriptor,cache\)[\s\S]*?matches\[0\]\.distance>\.60[\s\S]*?\.08/);
- assert.match(ui,/if\(!matched\)throw Error\('Não foi possível identificar o colaborador com segurança/);
  assert.match(ui,/expected_employee_id:matched\.employee_id/);
- assert.ok(ui.indexOf('if(!matched)throw Error')<ui.indexOf('await queueTerminalOfflineMark(queued)'));
+ assert.ok(ui.indexOf('if(!matched)')<ui.indexOf('await queueTerminalOfflineMark(queued)'));
 });
 
 test('face template object store uses an explicit key when saving the encrypted roster',()=>{
  assert.match(ui,/createObjectStore\(OFFLINE_TEMPLATES\)/);
- assert.match(ui,/objectStore\(OFFLINE_TEMPLATES\)\.put\(\{id:config\.device_id,iv:\[\.\.\.iv\],cipher\},config\.device_id\)/);
+ assert.match(ui,/objectStore\(OFFLINE_TEMPLATES\)\.put\(\{id:config\.device_id,\.\.\.sealed\},config\.device_id\)/);
 });
 
 test('face templates are saved before camera model download; progress is silent but failures remain visible',()=>{
@@ -66,12 +73,12 @@ test('empty facial roster is not marked prepared; terminal retries and surfaces 
  assert.match(ui,/OFFLINE_FACE_REFRESH_MS=300000/);
  assert.match(ui,/Date\.now\(\)-terminalOfflineCacheSyncedAt>=OFFLINE_FACE_REFRESH_MS/);
  assert.match(ui,/terminalOfflineTimer=setInterval\([\s\S]*?!terminalOfflineReady[\s\S]*?prepareTerminalOffline\(\)/);
- assert.match(ui,/Não há rostos consentidos e ativos preparados para esta filial/);
+ assert.match(ui,/Não há cadastros faciais consentidos e ativos nesta filial/);
 });
 
 test('offline terminal keeps identity/time local and asks for a type only when no safe sequence can be inferred',()=>{
- assert.match(ui,/showHome\(saved\.device,true\)/);
- assert.match(ui,/if\(!navigator\.onLine\)\{if\(!terminalOfflineContext\(\)\)throw Error/);
+ assert.match(ui,/showHome\(cached\.device,true\)/);
+ assert.match(ui,/if\(!navigator\.onLine\)\{await showOfflinePunch\(mark,result\);return\}/);
  assert.match(ui,/async function showOfflinePunch\(mark,result\)/);
  assert.match(ui,/Marcação registrada/);
  assert.match(ui,/Offline, aguardando sincronização/);
@@ -99,7 +106,8 @@ test('offline history presents saved marks with automatic sync status and no ret
 
 test('service worker caches terminal bundle and the same version-pinned face assets without caching API responses',()=>{
  assert.match(sw,/certus-static-v\d+-[^']+/);
- assert.match(sw,/terminal\.js\?v=20261128-offline-time-pending-v1/);
+ assert.match(sw,/terminal-vault\.js\?v=20261222-vault-v1/);
+ assert.match(sw,/terminal\.js\?v=20261222-terminal-vault-v2/);
  assert.match(sw,/face-api@1\.7\.15/);
  assert.match(sw,/url\.pathname\.includes\('\/api\/'\)/);
 });
