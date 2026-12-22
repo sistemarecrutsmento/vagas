@@ -809,12 +809,12 @@ function bind({apiGet, apiWrite, refresh}) {
     const form = e.currentTarget, f = new FormData(form), b = e.submitter;
     const rule = readRule(f);
     const ruleError = validateRuleInput(rule);
-    if (ruleError) { alert(ruleError); return; }
+    if (ruleError) { await CertusDialog.alert(ruleError); return; }
     const address = readAddress(f);
     const addressError = validateAddress(address, {required:true});
-    if (addressError) { alert(addressError); return; }
-    if (!validCode(f.get('code'))) { alert('Informe o código de dois fatores do autenticador Master para criar o parceiro.'); return; }
-    if (!confirm(`Cadastrar ${f.get('name')} como parceiro com acesso pelo e-mail ${f.get('email')}? A senha temporária aparece na tela para você passar a ele.`)) return;
+    if (addressError) { await CertusDialog.alert(addressError); return; }
+    if (!validCode(f.get('code'))) { await CertusDialog.alert('Informe o código de dois fatores do autenticador Master para criar o parceiro.'); return; }
+    if (!await CertusDialog.confirm(`Cadastrar ${f.get('name')} como parceiro com acesso pelo e-mail ${f.get('email')}? A senha temporária aparece na tela para você passar a ele.`)) return;
     b.disabled = true;
     try {
       const r = await apiWrite('/api/master/partners', 'POST', {
@@ -832,31 +832,31 @@ function bind({apiGet, apiWrite, refresh}) {
       lastCreated = {id: selectedPartner, email: created.email || String(f.get('email') || '').trim().toLowerCase(),
         temporary_password: r.temporary_password || '—', referral_code: created.referral_code || '—'};
       await refresh();
-    } catch (err) { alert(err.message); b.disabled = false; }
+    } catch (err) { await CertusDialog.alert(err.message); b.disabled = false; }
   });
 
   root.querySelector('#partner-rule-form')?.addEventListener('submit', async e => {
     e.preventDefault();
     const form = e.currentTarget, f = new FormData(form), b = e.submitter;
-    if (!validCode(f.get('code'))) { alert('Informe o código de dois fatores do autenticador Master.'); return; }
+    if (!validCode(f.get('code'))) { await CertusDialog.alert('Informe o código de dois fatores do autenticador Master.'); return; }
     const rule = readRule(f);
     const ruleError = validateRuleInput(rule);
-    if (ruleError) { alert(ruleError); return; }
-    if (!confirm('Salvar a nova regra? Vale só para indicações novas; comissões já geradas mantêm a regra da época. Gera aditivo de contrato.')) return;
+    if (ruleError) { await CertusDialog.alert(ruleError); return; }
+    if (!await CertusDialog.confirm('Salvar a nova regra? Vale só para indicações novas; comissões já geradas mantêm a regra da época. Gera aditivo de contrato.')) return;
     b.disabled = true;
     try {
       await apiWrite('/api/master/partners/' + encodeURIComponent(form.dataset.id) + '/rule', 'PATCH',
         {rule, code: String(f.get('code')).trim()});
       await refresh();
-    } catch (err) { alert(err.message); b.disabled = false; }
+    } catch (err) { await CertusDialog.alert(err.message); b.disabled = false; }
   });
 
   root.querySelector('#partner-status-form')?.addEventListener('submit', async e => {
     e.preventDefault();
     const form = e.currentTarget, f = new FormData(form), b = e.submitter;
     const action = form.dataset.action;
-    if (!validCode(f.get('code'))) { alert('Informe o código de dois fatores do autenticador Master.'); return; }
-    if (!confirm(action === 'suspend'
+    if (!validCode(f.get('code'))) { await CertusDialog.alert('Informe o código de dois fatores do autenticador Master.'); return; }
+    if (!await CertusDialog.confirm(action === 'suspend'
       ? 'Suspender o parceiro? O link e o código param de gerar indicação nova na hora.'
       : 'Reativar o parceiro? O link e o código voltam a valer.')) return;
     b.disabled = true;
@@ -864,7 +864,7 @@ function bind({apiGet, apiWrite, refresh}) {
       await apiWrite('/api/master/partners/' + encodeURIComponent(form.dataset.id) + '/' + action, 'POST',
         {reason: String(f.get('reason') || '').trim(), code: String(f.get('code')).trim()});
       await refresh();
-    } catch (err) { alert(err.message); b.disabled = false; }
+    } catch (err) { await CertusDialog.alert(err.message); b.disabled = false; }
   });
 
   root.querySelectorAll('[data-referral-status]').forEach(form =>
@@ -877,15 +877,15 @@ function bind({apiGet, apiWrite, refresh}) {
           + encodeURIComponent(form.dataset.referralStatus) + '/status', 'POST',
           {status: f.get('status'), reason: String(f.get('reason') || '').trim() || null});
         await refresh();
-      } catch (err) { alert(err.message); b.disabled = false; }
+      } catch (err) { await CertusDialog.alert(err.message); b.disabled = false; }
     }));
 
   root.querySelectorAll('[data-commission-pay]').forEach(form =>
     form.addEventListener('submit', async e => {
       e.preventDefault();
       const f = new FormData(form), b = e.submitter;
-      if (!validCode(f.get('code'))) { alert('Informe o código de dois fatores do autenticador Master.'); return; }
-      if (!confirm(`Marcar como paga HOJE a comissão de ${money(form.dataset.amount)} para ${form.dataset.partner}? Confirme só depois de fazer o Pix. Fica auditado e não pode ser paga de novo.`)) return;
+      if (!validCode(f.get('code'))) { await CertusDialog.alert('Informe o código de dois fatores do autenticador Master.'); return; }
+      if (!await CertusDialog.confirm(`Marcar como paga HOJE a comissão de ${money(form.dataset.amount)} para ${form.dataset.partner}? Confirme só depois de fazer o Pix. Fica auditado e não pode ser paga de novo.`)) return;
       b.disabled = true;
       if (!form.dataset.idempotencyKey) {
         form.dataset.idempotencyKey = 'partner-commission-' + Date.now().toString(36)
@@ -900,7 +900,7 @@ function bind({apiGet, apiWrite, refresh}) {
         });
         delete form.dataset.idempotencyKey;
         await refresh();
-      } catch (err) { alert(err.message); b.disabled = false; }
+      } catch (err) { await CertusDialog.alert(err.message); b.disabled = false; }
     }));
 
   root.querySelectorAll('[data-commission-hold]').forEach(form =>
@@ -908,42 +908,42 @@ function bind({apiGet, apiWrite, refresh}) {
       e.preventDefault();
       const f = new FormData(form), b = e.submitter;
       const reason = String(f.get('reason') || '').trim();
-      if (reason.length < 8) { alert('Informe a justificativa para segurar (mínimo 8 caracteres).'); return; }
-      if (!validCode(f.get('code'))) { alert('Informe o código de dois fatores do autenticador Master.'); return; }
-      if (!confirm('Segurar esta comissão? Ela sai do total a pagar até você liberar de volta.')) return;
+      if (reason.length < 8) { await CertusDialog.alert('Informe a justificativa para segurar (mínimo 8 caracteres).'); return; }
+      if (!validCode(f.get('code'))) { await CertusDialog.alert('Informe o código de dois fatores do autenticador Master.'); return; }
+      if (!await CertusDialog.confirm('Segurar esta comissão? Ela sai do total a pagar até você liberar de volta.')) return;
       b.disabled = true;
       try {
         await apiWrite('/api/master/partners/commissions/' + encodeURIComponent(form.dataset.commissionHold) + '/hold', 'POST',
           {reason, code: String(f.get('code')).trim()});
         await refresh();
-      } catch (err) { alert(err.message); b.disabled = false; }
+      } catch (err) { await CertusDialog.alert(err.message); b.disabled = false; }
     }));
 
   root.querySelectorAll('[data-commission-release]').forEach(form =>
     form.addEventListener('submit', async e => {
       e.preventDefault();
       const f = new FormData(form), b = e.submitter;
-      if (!validCode(f.get('code'))) { alert('Informe o código de dois fatores do autenticador Master.'); return; }
-      if (!confirm('Liberar esta comissão de volta para a fila de pagamento?')) return;
+      if (!validCode(f.get('code'))) { await CertusDialog.alert('Informe o código de dois fatores do autenticador Master.'); return; }
+      if (!await CertusDialog.confirm('Liberar esta comissão de volta para a fila de pagamento?')) return;
       b.disabled = true;
       try {
         await apiWrite('/api/master/partners/commissions/' + encodeURIComponent(form.dataset.commissionRelease) + '/release', 'POST',
           {code: String(f.get('code')).trim()});
         await refresh();
-      } catch (err) { alert(err.message); b.disabled = false; }
+      } catch (err) { await CertusDialog.alert(err.message); b.disabled = false; }
     }));
 
 
-  const askTotp = () => {
+  const askTotp = async () => {
     const code = String(window.prompt('Código de dois fatores do autenticador Master (6 dígitos):') || '').trim();
-    if (!validCode(code)) { alert('Informe o código de dois fatores do autenticador Master.'); return null; }
+    if (!validCode(code)) { await CertusDialog.alert('Informe o código de dois fatores do autenticador Master.'); return null; }
     return code;
   };
 
   root.querySelectorAll('[data-pix-reveal]').forEach(b => b.onclick = async () => {
     const id = b.dataset.pixReveal;
     const partnerId = b.dataset.pixPartner;
-    if (!partnerId) { alert('Não foi possível identificar o parceiro desta comissão. Recarregue a fila e tente de novo.'); return; }
+    if (!partnerId) { await CertusDialog.alert('Não foi possível identificar o parceiro desta comissão. Recarregue a fila e tente de novo.'); return; }
     const code = askTotp(); if (!code) return;
     b.disabled = true;
     try {
@@ -961,7 +961,7 @@ function bind({apiGet, apiWrite, refresh}) {
       }
       if (copyBtn) copyBtn.hidden = false;
       b.textContent = 'Pix completa visível por 1 minuto';
-    } catch (err) { alert(err.message); b.disabled = false; }
+    } catch (err) { await CertusDialog.alert(err.message); b.disabled = false; }
   });
   root.querySelectorAll('[data-pix-copy]').forEach(b => b.onclick = async () => {
     const out = root.querySelector('[data-pix-revealed="' + CSS.escape(b.dataset.pixCopy) + '"]');
@@ -973,7 +973,7 @@ function bind({apiGet, apiWrite, refresh}) {
   });
 
   root.querySelectorAll('[data-partner-reset]').forEach(b => b.onclick = async () => {
-    if (!confirm('Gerar senha temporária nova? A senha atual do parceiro para de valer na hora.')) return;
+    if (!await CertusDialog.confirm('Gerar senha temporária nova? A senha atual do parceiro para de valer na hora.')) return;
     b.disabled = true;
     try {
       const code = askTotp(); if (!code) return;
@@ -982,7 +982,7 @@ function bind({apiGet, apiWrite, refresh}) {
       lastCreated = {id: String(created.id || b.dataset.partnerReset), email: created.email || '',
         temporary_password: r.temporary_password || '—', referral_code: created.referral_code || '—'};
       await refresh();
-    } catch (err) { alert(err.message); b.disabled = false; }
+    } catch (err) { await CertusDialog.alert(err.message); b.disabled = false; }
   });
 
   root.querySelectorAll('[data-copy-text]').forEach(b => b.onclick = async () => {
@@ -1006,30 +1006,30 @@ function bind({apiGet, apiWrite, refresh}) {
     const payload = buildReferralPayload({
       companyId: String(f.get('company_id') || '').trim(),
       companyName: f.get('company_name'), city: f.get('city')});
-    if (!payload) { alert('Escolha a empresa cadastrada ou escreva o nome da empresa indicada.'); return; }
-    if (!validCode(f.get('code'))) { alert('Informe o código de dois fatores do autenticador Master para lançar a indicação.'); return; }
-    if (!confirm('Registrar esta indicação para este parceiro? A comissão prevista é calculada pela regra dele a partir da assinatura da empresa e libera após o primeiro pagamento dela.')) return;
+    if (!payload) { await CertusDialog.alert('Escolha a empresa cadastrada ou escreva o nome da empresa indicada.'); return; }
+    if (!validCode(f.get('code'))) { await CertusDialog.alert('Informe o código de dois fatores do autenticador Master para lançar a indicação.'); return; }
+    if (!await CertusDialog.confirm('Registrar esta indicação para este parceiro? A comissão prevista é calculada pela regra dele a partir da assinatura da empresa e libera após o primeiro pagamento dela.')) return;
     b.disabled = true;
     try {
       await registerReferral(apiWrite, form.dataset.id, form.dataset.code, payload, String(f.get('code')).trim());
       try { await apiWrite('/api/master/partners/sync', 'POST', {}); } catch { /* a fila recalcula ao abrir */ }
       await refresh();
-      alert('Indicação registrada. Confira na ficha: a comissão aparece como prevista (empresa em teste/assinatura) e libera após o primeiro pagamento dela, entrando na Fila de comissões.');
-    } catch (err) { alert(err.message); b.disabled = false; }
+      await CertusDialog.alert('Indicação registrada. Confira na ficha: a comissão aparece como prevista (empresa em teste/assinatura) e libera após o primeiro pagamento dela, entrando na Fila de comissões.');
+    } catch (err) { await CertusDialog.alert(err.message); b.disabled = false; }
   });
 
   root.querySelector('#partner-edit-form')?.addEventListener('submit', async e => {
     e.preventDefault();
     const form = e.currentTarget, f = new FormData(form), b = e.submitter;
     const email = String(f.get('email') || '').trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { alert('Informe um e-mail de acesso válido.'); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { await CertusDialog.alert('Informe um e-mail de acesso válido.'); return; }
     const address = readAddress(f);
     const addressError = validateAddress(address, {partial:true});
-    if (addressError) { alert(addressError); return; }
+    if (addressError) { await CertusDialog.alert(addressError); return; }
     /* Documento vazio = manter o atual: não enviar, para nunca apagar nem
        reenviar o documento completo sem necessidade. */
     if (!address.document_id) delete address.document_id;
-    if (!confirm(`Salvar os dados? O parceiro passa a entrar no portal com o e-mail ${email} (a senha continua a mesma).`)) return;
+    if (!await CertusDialog.confirm(`Salvar os dados? O parceiro passa a entrar no portal com o e-mail ${email} (a senha continua a mesma).`)) return;
     b.disabled = true;
     try {
       const code = askTotp(); if (!code) { b.disabled = false; return; }
@@ -1040,8 +1040,8 @@ function bind({apiGet, apiWrite, refresh}) {
         ...address
       });
       await refresh();
-      alert('E-mail e dados salvos. Avise o parceiro do e-mail de acesso: ' + email);
-    } catch (err) { alert(err.message); b.disabled = false; }
+      await CertusDialog.alert('E-mail e dados salvos. Avise o parceiro do e-mail de acesso: ' + email);
+    } catch (err) { await CertusDialog.alert(err.message); b.disabled = false; }
   });
 
   root.querySelectorAll('[data-contract-evidence]').forEach(b => b.onclick = async () => {
@@ -1087,30 +1087,30 @@ function bind({apiGet, apiWrite, refresh}) {
       a.href = url; a.download = 'contrato-parceria-certus.pdf';
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch (err) { alert(err.message); }
+    } catch (err) { await CertusDialog.alert(err.message); }
     finally { b.disabled = false; }
   });
 
   root.querySelectorAll('[data-contract-regenerate]').forEach(b => b.onclick = async () => {
-    if (!confirm('Gerar contrato atualizado com os dados e a regra atuais? A versão anterior aguardando aceite é substituída; se já havia contrato aceito/selado, a nova versão volta a aguardar o aceite do parceiro no portal.')) return;
+    if (!await CertusDialog.confirm('Gerar contrato atualizado com os dados e a regra atuais? A versão anterior aguardando aceite é substituída; se já havia contrato aceito/selado, a nova versão volta a aguardar o aceite do parceiro no portal.')) return;
     b.disabled = true;
     try {
       const code = askTotp(); if (!code) { b.disabled = false; return; }
       await apiWrite('/api/master/partners/' + encodeURIComponent(b.dataset.contractRegenerate) + '/contract/regenerate', 'POST', {code});
       await refresh();
-    } catch (err) { alert(err.message); b.disabled = false; }
+    } catch (err) { await CertusDialog.alert(err.message); b.disabled = false; }
   });
 
   root.querySelectorAll('[data-contract-seal]').forEach(b => b.onclick = async () => {
-    if (!confirm('Selar este contrato com o e-CNPJ da Certus pelo SafeID? O parceiro já aceitou no portal; o selo conclui a assinatura do lado da Certus e fica auditado.')) return;
+    if (!await CertusDialog.confirm('Selar este contrato com o e-CNPJ da Certus pelo SafeID? O parceiro já aceitou no portal; o selo conclui a assinatura do lado da Certus e fica auditado.')) return;
     b.disabled = true; b.textContent = 'Selando pelo SafeID…';
     try {
       const code = askTotp(); if (!code) { b.disabled = false; b.textContent = 'Selar com SafeID (e-CNPJ)'; return; }
       await apiWrite('/api/master/partners/' + encodeURIComponent(b.dataset.contractSeal) + '/contract/seal-safeid', 'POST', {code});
       await refresh();
-      alert('Contrato selado com o e-CNPJ da Certus (SafeID).');
+      await CertusDialog.alert('Contrato selado com o e-CNPJ da Certus (SafeID).');
     } catch (err) {
-      alert(err.message + ' O aceite do parceiro continua registrado; tente selar de novo quando o SafeID estiver disponível.');
+      await CertusDialog.alert(err.message + ' O aceite do parceiro continua registrado; tente selar de novo quando o SafeID estiver disponível.');
       b.disabled = false; b.textContent = 'Selar com SafeID (e-CNPJ)';
     }
   });
@@ -1119,9 +1119,9 @@ function bind({apiGet, apiWrite, refresh}) {
     e.preventDefault();
     const form = e.currentTarget, b = e.submitter;
     const file = form.elements.signed_pdf?.files?.[0];
-    if (!file) { alert('Escolha o arquivo PDF assinado.'); return; }
-    if (file.size > 2000000) { alert('O PDF assinado precisa ter até 2 MB.'); return; }
-    if (!confirm('Anexar este PDF como contrato assinado? O contrato fica “Assinado” e parceiro pendente de contrato passa a “Ativo”.')) return;
+    if (!file) { await CertusDialog.alert('Escolha o arquivo PDF assinado.'); return; }
+    if (file.size > 2000000) { await CertusDialog.alert('O PDF assinado precisa ter até 2 MB.'); return; }
+    if (!await CertusDialog.confirm('Anexar este PDF como contrato assinado? O contrato fica “Assinado” e parceiro pendente de contrato passa a “Ativo”.')) return;
     b.disabled = true;
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -1131,8 +1131,8 @@ function bind({apiGet, apiWrite, refresh}) {
       await apiWrite('/api/master/partners/' + encodeURIComponent(form.dataset.id) + '/contract/signed', 'PUT',
         {code: (() => { const c = askTotp(); if (!c) throw Error('Código de dois fatores não informado.'); return c; })(), signed_pdf_base64: btoa(binary)});
       await refresh();
-      alert('Contrato assinado anexado.');
-    } catch (err) { alert(err.message); b.disabled = false; }
+      await CertusDialog.alert('Contrato assinado anexado.');
+    } catch (err) { await CertusDialog.alert(err.message); b.disabled = false; }
   });
 
   document.querySelector('#partner-created')?.scrollIntoView?.({behavior:'smooth', block:'center'});

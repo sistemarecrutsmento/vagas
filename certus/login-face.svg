@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 48 48" fill="none" role="img" aria-label="Reconhecimento facial">
+  <g stroke="#C77B9C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 16V10a2 2 0 0 1 2-2h6"/>
+    <path d="M32 8h6a2 2 0 0 1 2 2v6"/>
+    <path d="M40 32v6a2 2 0 0 1-2 2h-6"/>
+    <path d="M16 40h-6a2 2 0 0 1-2-2v-6"/>
+    <path d="M18 20h.01"/>
+    <path d="M30 20h.01"/>
+    <path d="M17 29a8.5 8.5 0 0 0 14 0"/>
+  </g>
+</svg>

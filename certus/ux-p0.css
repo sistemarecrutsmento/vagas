@@ -1,0 +1,48 @@
+/* UX P0 (2026-12-22): tabelas Gestão/Master viram cartão no celular,
+   seguindo o padrão do Portal do Parceiro (partner.css). Desktop não muda.
+   Só as seis cores oficiais: Vinho #7B0636, Preto #191316, Grafite #343137,
+   Rosa queimado #C77B9C (apoio), Gelo #F6F5F6, Branco #FFFFFF. */
+
+/* Botão "Consultar / baixar" do banco de horas: nunca quebrar letra a letra. */
+[data-bank-settlement-select]{white-space:nowrap;min-width:max-content;overflow-wrap:normal;word-break:normal}
+
+/* Orientação em tela vazia (ajuda zerada). */
+.ux-empty-hint{margin:0 0 14px;padding:12px 14px;border:1px solid rgba(199,123,156,.55);border-left:4px solid #7B0636;border-radius:10px;background:#F6F5F6;color:#343137;font-size:13px;line-height:1.55}
+
+@media screen and (max-width:760px){
+  /* O contêiner deixa de rolar na horizontal: cada linha vira um cartão. */
+  .table-wrap,.demo-table-wrap,.timesheet-document-table{overflow:visible!important;border:0!important;background:transparent!important;max-height:none!important;scrollbar-gutter:auto!important}
+  .table-wrap::after,.demo-table-wrap::after,.timesheet-document-table::after{content:none!important}
+  .table-wrap table,.demo-table-wrap table,.timesheet-document-table table,
+  .table-wrap tbody,.demo-table-wrap tbody,.timesheet-document-table tbody,
+  .table-wrap tfoot,.demo-table-wrap tfoot,.timesheet-document-table tfoot,
+  .table-wrap tr,.demo-table-wrap tr,.timesheet-document-table tr{display:block;width:100%;min-width:0!important;max-width:100%}
+  .table-wrap thead,.demo-table-wrap thead,.timesheet-document-table thead{display:none}
+  .table-wrap tbody tr,.demo-table-wrap tbody tr,.timesheet-document-table tbody tr,
+  .table-wrap tfoot tr,.demo-table-wrap tfoot tr,.timesheet-document-table tfoot tr{
+    border:1px solid rgba(52,49,55,.16);border-radius:12px;padding:6px 14px;margin:0 0 10px;background:#FFFFFF;box-shadow:0 1px 4px rgba(25,19,22,.06)}
+  /* Linha clicável do espelho continua clicável como cartão. */
+  .table-wrap tr[data-records-day]{cursor:pointer}
+  .table-wrap td,.demo-table-wrap td,.timesheet-document-table td{
+    display:flex;justify-content:space-between;align-items:flex-start;gap:14px;
+    padding:8px 0!important;border-bottom:1px solid rgba(52,49,55,.09);
+    text-align:right;white-space:normal!important;overflow-wrap:anywhere;word-break:normal;
+    font-size:13px!important;line-height:1.45;color:#191316;min-width:0;max-width:none!important}
+  .table-wrap td:last-child,.demo-table-wrap td:last-child,.timesheet-document-table td:last-child{border-bottom:0}
+  /* Rótulo da coluna (data-label preenchido por ux-p0.js a partir do <th>). */
+  .table-wrap td::before,.demo-table-wrap td::before,.timesheet-document-table td::before{
+    content:attr(data-label);flex:0 0 38%;text-align:left;font-weight:700;font-size:11px;
+    letter-spacing:.03em;text-transform:uppercase;color:#343137;padding-top:2px;overflow-wrap:anywhere}
+  /* Célula vazia de ação / linha de estado vazio (colspan): sem rótulo, texto inteiro. */
+  .table-wrap td[data-label=""],.demo-table-wrap td[data-label=""],.timesheet-document-table td[data-label=""]{text-align:left}
+  .table-wrap td[data-label=""]::before,.demo-table-wrap td[data-label=""]::before,.timesheet-document-table td[data-label=""]::before{content:none}
+  .table-wrap td.ux-colspan,.demo-table-wrap td.ux-colspan,.timesheet-document-table td.ux-colspan{display:block;text-align:left}
+  .table-wrap td.ux-colspan::before,.demo-table-wrap td.ux-colspan::before,.timesheet-document-table td.ux-colspan::before{content:none}
+  /* Conteúdo da célula não estoura o cartão. */
+  .table-wrap td>*,.demo-table-wrap td>*,.timesheet-document-table td>*{min-width:0;max-width:100%}
+  .table-wrap td small,.demo-table-wrap td small,.timesheet-document-table td small{display:block}
+  .table-wrap td button,.demo-table-wrap td button,.timesheet-document-table td button{min-height:44px}
+  .table-wrap td input,.table-wrap td select,.table-wrap td textarea,
+  .demo-table-wrap td input,.demo-table-wrap td select,.demo-table-wrap td textarea{flex:1 1 auto;min-width:0;max-width:100%}
+  .table-wrap td details,.demo-table-wrap td details{text-align:left}
+}
