@@ -115,7 +115,7 @@ test('Master: fila separa liberada (paga com 2FA) de segurada (liberar de volta)
   assert.match(html, /name="code"[^>]*pattern="\[0-9\]\{6\}"/);
   assert.match(html, /Segurada/);
   assert.match(html, /Liberar de volta/);
-  assert.match(html, /Contrato não assinado/);
+  assert.match(html, /Contrato: Aguardando assinatura/);
   assert.doesNotMatch(html, /parceiro@exemplo\.com\.br/); // Pix mascarado na fila
   assert.equal((html.match(/data-commission-pay=/g) || []).length, 1); // segurada não tem form de pagar
 });
@@ -146,10 +146,152 @@ test('nenhum nome de cliente real nos arquivos do portal (só fictício)', () =>
   }
 });
 
-test('cache: shells apontam para a mesma versão v3', () => {
+test('cache: shells apontam para a mesma versão v4', () => {
   for (const file of ['partner.html','master.html','cadastro.html']) {
     const text = fs.readFileSync(path.join(__dirname, file), 'utf8');
-    assert.match(text, /partner-portal-20261222-v3/, file);
-    assert.doesNotMatch(text, /partner-portal-20261222-v[12]/, file);
+    assert.match(text, /partner-portal-20261222-v4/, file);
+    assert.doesNotMatch(text, /partner-portal-20261222-v[123]/, file);
   }
+});
+
+/* ---- v4: falhas reais cobradas pelo Fábio (22/12) ---- */
+test('v4: pending_signature e todo enum da API viram português, nunca código cru', () => {
+  assert.equal(master.contractLabel('pending_signature'), 'Aguardando assinatura');
+  assert.equal(partner.label(partner.CONTRACT_STATUS, 'pending_signature'), 'Aguardando assinatura');
+  for (const s of ['generated','signed','superseded','not_generated'])
+    assert.doesNotMatch(master.contractLabel(s), /_/);
+  for (const s of ['active','pending_contract','suspended','ended'])
+    assert.doesNotMatch(master.label(master.STATUS, s), /_/);
+  for (const s of ['awaiting_approval','received','in_conversation','trial','active_client','not_closed','cancelled','conflict','expired'])
+    assert.doesNotMatch(master.label(master.REFERRAL_STATUS, s), /_/);
+  for (const s of ['predicted','forecast','released','held','paid','cancelled'])
+    assert.doesNotMatch(partner.label(partner.COMMISSION_STATUS, s), /_/);
+  assert.equal(master.label(master.STATUS, 'status_novo_da_api'), 'Situação a confirmar');
+  assert.equal(partner.label(partner.CONTRACT_STATUS, 'xyz'), 'Situação a confirmar');
+});
+
+const detailApi = () => fakeApi({
+  '/api/master/overview': {items: [{id:'empresa-1', name:'Empresa Exemplo Cliente'}]},
+  '/api/master/partners/p1/audit': {items: [
+    {created_at:'2026-12-22T10:00:00-03:00', action:'partner.password.reset_by_master', actor_type:'master', details:{}}]},
+  '/api/master/partners/p1': {
+    partner: {id:'p1', display_name:'Consultoria Exemplo RH', contact_name:'Parceiro Exemplo',
+      partner_type:'rh_consultant', city:'Cidade Exemplo', state:'SP', status:'pending_contract',
+      email:'parceiro@exemplo.com.br', whatsapp:'11999990000', referral_code:'CERTUS-EXEMPLO',
+      referral_link:'https://certusbyvagasio.com.br/cadastro?parceiro=CERTUS-EXEMPLO',
+      contract_status:'pending_signature', pix_key:'parceiro@exemplo.com.br', pix_holder_name:'Parceiro Exemplo',
+      rule:{commission_model:'percent_capped', commission_percent:20, commission_cap_cents:5000,
+            discount_percent:40, free_system:true}},
+    contract: {status:'pending_signature', version:2, signed_at:null},
+    referrals: [{id:'r1', company_name:'Empresa Exemplo A', city:'Cidade Exemplo',
+      created_at:'2026-12-01T10:00:00-03:00', origin:'master', status:'trial',
+      plan_name:'Premium', commission_cents:3960, commission_status:'forecast'}],
+    commissions: [{id:'c1', company_name:'Empresa Exemplo A', amount_cents:3960, status:'predicted'}],
+    audit: [{created_at:'2026-12-22T10:00:00-03:00', action:'partner.created', actor_type:'master', details:{}}]
+  }
+});
+
+test('v4: ficha mostra tudo visível (reset fora de details, editar e-mail, registrar indicação, contrato)', async () => {
+  const html = await master.loadDetail(detailApi(), 'p1');
+  assert.match(html, /Contrato: <b>Aguardando assinatura · versão 2<\/b>/);
+  assert.doesNotMatch(html, /pending_signature/);
+  assert.doesNotMatch(html, /certusbyvagasio\.com\.br\/cadastro/);
+  assert.match(html, /https:\/\/vagasio\.com\.br\/certus\/cadastro\.html\?parceiro=CERTUS-EXEMPLO/);
+  assert.match(html, /E-mail de acesso ao portal: <b>parceiro@exemplo\.com\.br<\/b>/);
+  // botão de redefinir senha visível, fora de <details>
+  const resetAt = html.indexOf('data-partner-reset');
+  assert.ok(resetAt > 0);
+  assert.ok(!html.slice(0, resetAt).endsWith('</summary>'));
+  assert.doesNotMatch(html.slice(Math.max(0, resetAt - 400), resetAt), /<details[^>]*>\s*<summary>[^<]*Redefinir/);
+  assert.match(html, /Redefinir senha — gerar temporária nova/);
+  assert.match(html, /id="partner-edit-form"/);
+  assert.match(html, /Editar e-mail de acesso e dados/);
+  assert.match(html, /id="partner-referral-form"/);
+  assert.match(html, /Registrar indicação deste parceiro/);
+  assert.match(html, /Empresa Exemplo Cliente/); // empresa cadastrada no select
+  assert.match(html, /name="company_name"/);
+  assert.match(html, /comissão prevista/);
+  assert.match(html, /data-contract-download="p1"/);
+  assert.match(html, /Anexar contrato assinado/);
+  assert.match(html, /Alterar regra de comissão/);
+  assert.match(html, /Suspender parceiro/);
+  assert.match(html, /Registro pela Certus/); // origem traduzida
+  assert.match(html, /Prevista/); // forecast traduzido na indicação
+  assert.match(html, /Parceria criada/); // auditoria traduzida
+  assert.doesNotMatch(html, /partner\.created|actor|forecast|trial</);
+  assert.match(html, /data-label="Empresa"/); // tabela em cartões no celular
+});
+
+test('v4: registrar indicação chama POST /partners/:id/referrals e cai para rota existente no 404', async () => {
+  assert.deepEqual(master.buildReferralPayload({companyId:'empresa-1'}), {company_id:'empresa-1'});
+  assert.deepEqual(master.buildReferralPayload({companyName:' Empresa X ', city:'Cidade'}),
+    {company_name:'Empresa X', city:'Cidade'});
+  assert.equal(master.buildReferralPayload({}), null);
+
+  const calls = [];
+  await master.registerReferral(async (path, method, body) => { calls.push([path, method, body]); return {ok:true}; },
+    'p1', 'CERTUS-EXEMPLO', {company_id:'empresa-1'});
+  assert.deepEqual(calls, [['/api/master/partners/p1/referrals', 'POST', {company_id:'empresa-1'}]]);
+
+  const calls2 = [];
+  await master.registerReferral(async (path, method, body) => {
+    calls2.push([path, body]);
+    if (path.endsWith('/referrals')) throw Error('Falha ao salvar (404).');
+    return {linked:{id:'r1'}};
+  }, 'p1', 'CERTUS-EXEMPLO', {company_id:'empresa-1'});
+  assert.deepEqual(calls2[1], ['/api/master/partners/referrals/link',
+    {code:'CERTUS-EXEMPLO', company_id:'empresa-1', origin:'master'}]);
+
+  await assert.rejects(
+    master.registerReferral(async () => { throw Error('Falha ao salvar (404).'); },
+      'p1', 'CERTUS-EXEMPLO', {company_name:'Empresa Nova'}),
+    /ainda não está disponível/);
+});
+
+test('v4: fila segurar/liberar/pagar pedem 2FA (API exige code nos três)', async () => {
+  const html = await master.load({tabIndex:1, apiGet: fakeApi({'/api/master/partners/commissions/queue': {
+    total_cents:5000, items: [
+      {id:'c1', partner_name:'Parceiro Exemplo', company_name:'Empresa Exemplo A', status:'released',
+       amount_cents:5000, released_at:'2026-12-18T10:00:00-03:00', due_date:'2026-12-28',
+       pix_key:'parceiro@exemplo.com.br', contract_status:'pending_signature'},
+      {id:'c2', partner_name:'Parceiro Exemplo', company_name:'Empresa Exemplo B', status:'held',
+       amount_cents:3960, released_at:'2026-12-18T10:00:00-03:00', due_date:'2026-12-28',
+       pix_key:'parceiro@exemplo.com.br', held_reason:'Conferir contrato', contract_status:'signed'}]}})});
+  assert.match(html, /data-commission-hold="c1"/);
+  assert.match(html, /data-commission-release="c2"/);
+  assert.equal((html.match(/name="code"/g) || []).length, 3); // pagar + segurar + liberar
+  assert.match(html, /Contrato: Aguardando assinatura/);
+  assert.doesNotMatch(html, /pending_signature/);
+  assert.match(html, /data-label="Parceiro"/);
+});
+
+test('v4: cache v4 nos shells e service worker novo que assume e recarrega', () => {
+  for (const file of ['partner.html','master.html','cadastro.html']) {
+    const text = fs.readFileSync(path.join(__dirname, file), 'utf8');
+    assert.match(text, /partner-portal-20261222-v4/, file);
+    assert.doesNotMatch(text, /partner-portal-20261222-v3/, file);
+  }
+  const sw = fs.readFileSync(path.join(__dirname, 'service-worker.js'), 'utf8');
+  assert.match(sw, /certus-static-v188-parceiros-20261222-v4/);
+  assert.match(sw, /skipWaiting/);
+  assert.match(sw, /clients\.claim/);
+  assert.match(sw, /\.navigate\(c\.url\)/);
+  assert.match(sw, /partner\.js\?v=partner-portal-20261222-v4/);
+  assert.match(sw, /master-partners\.js\?v=partner-portal-20261222-v4/);
+  assert.doesNotMatch(sw, /partner-portal-20261222-v3/);
+});
+
+test('v4: tabelas viram cartões no celular (Master e parceiro)', () => {
+  const masterCss = fs.readFileSync(path.join(__dirname, 'master-partners.css'), 'utf8');
+  const partnerCss = fs.readFileSync(path.join(__dirname, 'partner.css'), 'utf8');
+  assert.match(masterCss, /@media\(max-width:760px\)[\s\S]*\.partners-table thead\{display:none\}/);
+  assert.match(masterCss, /content:attr\(data-label\)/);
+  assert.match(partnerCss, /content:attr\(data-label\)/);
+});
+
+test('v4: Pix do parceiro pede senha atual e manda current_password', () => {
+  const js = fs.readFileSync(path.join(__dirname, 'partner.js'), 'utf8');
+  assert.match(js, /name="current_password" type="password"/);
+  assert.match(js, /current_password: currentPassword/);
+  assert.match(js, /'Current password is incorrect':'A senha atual não confere/);
 });

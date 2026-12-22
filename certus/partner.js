@@ -48,8 +48,12 @@ const REFERRAL_STATUS = {
   trial:'Em teste / implantação', active_client:'Cliente ativo', not_closed:'Não fechou',
   cancelled:'Cancelou', conflict:'Conflito de indicação', expired:'Expirou'
 };
-const COMMISSION_STATUS = {predicted:'Prevista', released:'Liberada', held:'Segurada', paid:'Paga', cancelled:'Cancelada'};
-const CONTRACT_STATUS = {generated:'Aguardando assinatura', signed:'Assinado', superseded:'Substituído'};
+const COMMISSION_STATUS = {predicted:'Prevista', forecast:'Prevista', released:'Liberada', held:'Segurada', paid:'Paga', cancelled:'Cancelada'};
+const CONTRACT_STATUS = {generated:'Aguardando assinatura', pending_signature:'Aguardando assinatura',
+  signed:'Assinado', superseded:'Substituído por versão nova', not_generated:'Não gerado'};
+const PARTNER_STATUS = {active:'Ativo', pending_contract:'Contrato pendente de assinatura', suspended:'Parceria suspensa', ended:'Parceria encerrada'};
+/* Nenhum código interno cru na tela. */
+const label = (map, v, fallback = 'Situação a confirmar') => map[v] || fallback;
 const ORIGIN = {link:'Link', code:'Código informado', master:'Registro pela Certus', manual:'Registro manual aprovado'};
 const MOVEMENT_LABEL = {
   'partner.created':'Parceria criada', 'partner.referral.linked':'Nova empresa indicada',
@@ -63,6 +67,7 @@ const MOVEMENT_LABEL = {
   'partner.pix.changed':'Chave Pix atualizada',
   'partner.password.changed':'Senha alterada',
   'partner.password.reset_by_master':'Senha redefinida pela Certus',
+  'partner.password.reset':'Senha redefinida por você',
   'partner.password_reset.requested':'Redefinição de senha solicitada',
   'partner.rule.changed':'Regra de comissão atualizada',
   'partner.suspended':'Parceria suspensa', 'partner.reactivated':'Parceria reativada',
@@ -87,7 +92,15 @@ async function api(path, {method = 'GET', body} = {}) {
   let d = {};
   try { d = await r.json(); } catch { /* corpo vazio */ }
   if (!r.ok) {
-    const err = Error(d.error || d.message || 'Não foi possível concluir. Tente novamente.');
+    const raw = d.error || d.message || '';
+    const translated = {
+      'Invalid credentials or inactive account':'E-mail ou senha não conferem, ou a parceria está encerrada.',
+      'Current password is incorrect':'A senha atual não confere. Confira e tente de novo.',
+      'Invalid or expired session':'Sua sessão expirou. Entre novamente.'
+    }[raw];
+    const err = Error(translated || (/^[A-Za-z][A-Za-z ]+$/.test(raw)
+      ? 'Não foi possível concluir agora. Tente novamente; se continuar, fale com a Certus.'
+      : raw || 'Não foi possível concluir. Tente novamente.'));
     err.status = r.status; err.code = d.code || '';
     if (r.status === 401 && token && !path.startsWith('/api/partner/auth/')) {
       logout('Sua sessão expirou. Entre novamente com seu e-mail de parceiro.');
@@ -278,8 +291,7 @@ function shell(content) {
     </aside>
     <main class="main">
       <div class="top"><div class="who"><b>${esc(p.contact_name || user?.contact_name || 'Parceiro')}</b>${esc(p.display_name || '')}</div>
-      ${p.status === 'suspended' ? '<span class="pill rosa">Parceria suspensa — link pausado</span>'
-        : p.status === 'pending_contract' ? '<span class="pill rosa">Contrato pendente de assinatura</span>' : ''}</div>
+      ${p.status && p.status !== 'active' ? `<span class="pill rosa">${esc(label(PARTNER_STATUS, p.status))}${p.status === 'suspended' ? ' — link pausado' : ''}</span>` : ''}</div>
       <section id="content">${content}</section>
     </main></div>`;
 }
@@ -357,16 +369,16 @@ async function viewIndicacoes() {
     + (items.length ? `<div class="table-wrap"><table><thead><tr>
           <th>Empresa</th><th>Indicada em</th><th>Origem</th><th>Status</th><th>Plano</th><th>Comissão</th><th></th>
         </tr></thead><tbody>${items.map(r => `<tr>
-          <td class="wrap"><b>${esc(r.company_name)}</b>${r.city ? `<br><small>${esc(r.city)}</small>` : ''}</td>
-          <td>${date(r.created_at)}</td>
-          <td>${esc(ORIGIN[r.origin] || r.origin || '—')}</td>
-          <td><span class="pill ${r.status === 'active_client' ? 'dark' : ['not_closed','cancelled','conflict','expired'].includes(r.status) ? 'gray' : ''}">${esc(REFERRAL_STATUS[r.status] || r.status)}</span></td>
-          <td>${esc(r.plan_name || '—')}</td>
-          <td>${r.commission_cents != null ? `<span class="amount">${moneyCents(r.commission_cents)}</span><br><small>${esc(COMMISSION_STATUS[r.commission_status] || '')}</small>` : '—'}</td>
-          <td><button class="btn" type="button" data-timeline="${esc(r.id)}">Detalhe</button></td>
+          <td class="wrap" data-label="Empresa"><b>${esc(r.company_name)}</b>${r.city ? `<br><small>${esc(r.city)}</small>` : ''}</td>
+          <td data-label="Indicada em">${date(r.created_at)}</td>
+          <td data-label="Origem">${esc(label(ORIGIN, r.origin, 'Registro da Certus'))}</td>
+          <td data-label="Status"><span class="pill ${r.status === 'active_client' ? 'dark' : ['not_closed','cancelled','conflict','expired'].includes(r.status) ? 'gray' : ''}">${esc(label(REFERRAL_STATUS, r.status))}</span></td>
+          <td data-label="Plano">${esc(r.plan_name || '—')}</td>
+          <td data-label="Comissão">${r.commission_cents != null ? `<span class="amount">${moneyCents(r.commission_cents)}</span><br><small>${esc(label(COMMISSION_STATUS, r.commission_status, ''))}</small>` : '—'}</td>
+          <td data-label="Detalhe"><button class="btn" type="button" data-timeline="${esc(r.id)}">Detalhe</button></td>
         </tr><tr data-timeline-row="${esc(r.id)}" hidden><td colspan="7" class="wrap">
           <div class="timeline">
-            <div class="done"><span class="dot"></span><div>Indicação registrada (${esc(ORIGIN[r.origin] || r.origin || '—')})<small>${dateTime(r.created_at)}</small></div></div>
+            <div class="done"><span class="dot"></span><div>Indicação registrada (${esc(label(ORIGIN, r.origin, 'Registro da Certus'))})<small>${dateTime(r.created_at)}</small></div></div>
             ${r.discount_percent != null ? `<div class="done"><span class="dot"></span><div>Benefício do indicado: primeiro mês gratuito + ${esc(Number(r.discount_percent))}% de desconto</div></div>` : ''}
             ${r.first_paid_at ? `<div class="done"><span class="dot"></span><div>Primeiro pagamento do cliente — comissão liberada<small>${date(r.first_paid_at)}</small></div></div>`
               : `<div><span class="dot"></span><div>Aguardando o primeiro pagamento do cliente para liberar a comissão</div></div>`}
@@ -399,7 +411,8 @@ async function viewComissoes() {
   const t = d.totals || {};
   const p = partner();
   const block = (status, title, totalCents, note, when) => {
-    const rows = items.filter(c => c.status === status);
+    const statuses = Array.isArray(status) ? status : [status];
+    const rows = items.filter(c => statuses.includes(c.status));
     return `<article class="card"><h2>${title} · ${moneyCents(totalCents)}</h2><p class="sub">${note}</p>
       ${rows.length ? `<div class="list">${rows.map(c =>
         `<div class="list-item"><div><b>${esc(c.company_name)}</b><small>${when(c)}</small></div>
@@ -410,7 +423,7 @@ async function viewComissoes() {
     + `<article class="card rule"><h2>Sua regra</h2><p>${esc(ruleText(p.rule, d.rule_summary || p.rule_summary))}</p>
         ${p.rule?.discount_percent ? `<p class="sub" style="margin-top:10px">Quem entra por você tem ${p.rule.first_month_free ? 'o primeiro mês gratuito e ' : ''}${esc(Number(p.rule.discount_percent))}% de desconto na mensalidade enquanto durar a parceria e enquanto for seu cliente.</p>` : ''}
       </article>`
-    + block('predicted', 'Previstas', t.predicted_cents,
+    + block(['predicted','forecast'], 'Previstas', t.predicted_cents,
         'O cliente está em teste ou aguardando o primeiro pagamento. A comissão libera após o pagamento da primeira mensalidade dele.',
         c => `Prevista desde ${date(c.predicted_at)} · paga em até 5 dias úteis após o primeiro pagamento do cliente`)
     + block('released', 'Liberadas / a receber', t.released_cents,
@@ -423,7 +436,13 @@ async function viewComissoes() {
             c => `Liberada em ${date(c.released_at)} · em conferência`)
         : '')
     + block('paid', 'Pagas', t.paid_cents, 'Histórico do que já foi pago a você.',
-        c => `Paga em ${date(c.paid_at)}${c.payment_reference ? ' · ' + esc(c.payment_reference) : ''}`);
+        c => `Paga em ${date(c.paid_at)}${c.payment_reference ? ' · ' + esc(c.payment_reference) : ''}`)
+    + (items.some(c => c.status === 'cancelled')
+        ? block('cancelled', 'Canceladas',
+            items.filter(c => c.status === 'cancelled').reduce((s, c) => s + Number(c.amount_cents || 0), 0),
+            'A empresa indicada cancelou antes de pagar a primeira mensalidade, então esta comissão não é devida.',
+            c => 'Cancelada — sem pagamento devido')
+        : '');
 }
 
 function linkCard(compact = false) {
@@ -467,7 +486,7 @@ async function viewContrato() {
   }
   return heading('Contrato da parceria', 'Sua regra e condições, para consultar quando quiser.')
     + `<article class="card">
-        <p><span class="pill ${c.status === 'signed' ? 'dark' : 'rosa'}">${esc(CONTRACT_STATUS[c.status] || c.status || '—')}</span></p>
+        <p><span class="pill ${c.status === 'signed' ? 'dark' : 'rosa'}">${esc(label(CONTRACT_STATUS, c.status, 'Situação do contrato a confirmar'))}</span></p>
         <div class="list">
           <div class="list-item"><div>Versão</div><b>${esc(c.version ?? '—')}</b></div>
           <div class="list-item"><div>Assinado em</div><b>${c.signed_at ? date(c.signed_at) : '—'}</b></div>
@@ -510,15 +529,17 @@ function viewConta() {
         <div class="list-item"><div>E-mail de acesso</div><b>${esc(p.email || user?.email || '—')}</b></div>
         <div class="list-item"><div>Cidade/UF</div><b>${esc([p.city, p.state].filter(Boolean).join('/') || '—')}</b></div>
         <div class="list-item"><div>Código de indicação</div><b>${esc(p.referral_code || '—')}</b></div>
+        <div class="list-item"><div>Situação da parceria</div><b>${esc(label(PARTNER_STATUS, p.status, 'Ativo'))}</b></div>
       </div>
       <p class="sub" style="margin-top:10px">Para corrigir nome, contato ou e-mail de acesso, fale com a Certus.</p></article>`
     + `<article class="card"><h2>Chave Pix para receber comissão</h2>
         <p class="sub">Confira com calma: é para esta chave que a Certus paga suas comissões.
-          Toda troca fica registrada em auditoria.</p>
+          Para salvar, confirme com a sua senha atual. Toda troca fica registrada em auditoria.</p>
         <div id="pix-notice" class="notice" role="alert" hidden></div>
         <form id="pix-form"><div class="form-grid">
           <label class="label">Chave Pix<input name="pix_key" value="${esc(p.pix_key || '')}" maxlength="140" required></label>
           <label class="label">Nome do recebedor<input name="pix_holder_name" value="${esc(p.pix_holder_name || '')}" maxlength="160" required></label>
+          <label class="label full">Sua senha atual (para confirmar a troca)<input name="current_password" type="password" autocomplete="current-password" required></label>
         </div><button class="btn btn-primary" type="submit">Salvar chave Pix</button></form></article>`
     + `<article class="card"><h2>Senha e suporte</h2>
         <div class="actions">
@@ -588,8 +609,10 @@ function bindView() {
     if (!confirm(`Salvar a chave Pix "${pixKey}" (${holder}) para receber suas comissões?`)) return;
     b.disabled = true;
     try {
+      const currentPassword = String(f.get('current_password') || '');
+      if (!currentPassword) throw Error('Informe sua senha atual para confirmar a troca da chave Pix.');
       const d = await apiWrite('/api/partner/account/pix', 'PATCH',
-        {pix_key: pixKey, pix_holder_name: holder});
+        {pix_key: pixKey, pix_holder_name: holder, current_password: currentPassword});
       if (d.partner && dash) dash.partner = d.partner;
       notice.hidden = false; notice.className = 'notice ok';
       notice.textContent = 'Chave Pix salva e registrada.';
@@ -614,12 +637,12 @@ function demoApi(path, method) {
                {action:'partner.commission.paid', created_at:'2026-12-18T10:00:00-03:00'}]};
   if (path.startsWith('/api/partner/referrals')) return {items:[
     {id:'1', company_name:'Empresa Exemplo A', city:'Cidade Exemplo', created_at:'2026-11-02T10:00:00-03:00', origin:'link', status:'active_client', plan_name:'Premium', discount_percent:40, first_paid_at:'2026-12-10T10:00:00-03:00', commission_cents:5000, commission_status:'paid'},
-    {id:'2', company_name:'Empresa Exemplo B', city:'Outra Cidade', created_at:'2026-12-01T10:00:00-03:00', origin:'code', status:'trial', plan_name:null, discount_percent:40, commission_cents:3960, commission_status:'predicted'},
+    {id:'2', company_name:'Empresa Exemplo B', city:'Outra Cidade', created_at:'2026-12-01T10:00:00-03:00', origin:'code', status:'trial', plan_name:null, discount_percent:40, commission_cents:3960, commission_status:'forecast'},
     {id:'3', company_name:'Empresa Exemplo C', city:'Cidade Exemplo', created_at:'2026-12-15T10:00:00-03:00', origin:'master', status:'in_conversation', plan_name:null, discount_percent:40, commission_cents:null, commission_status:null}]};
   if (path === '/api/partner/commissions') return {
     rule_summary:p.rule_summary,
     totals:{predicted_cents:3960, released_cents:5000, paid_cents:12000},
-    items:[{id:'c1', company_name:'Empresa Exemplo B', status:'predicted', amount_cents:3960, predicted_at:'2026-12-05T10:00:00-03:00'},
+    items:[{id:'c1', company_name:'Empresa Exemplo B', status:'forecast', amount_cents:3960, predicted_at:'2026-12-05T10:00:00-03:00'},
            {id:'c2', company_name:'Empresa Exemplo D', status:'released', amount_cents:5000, released_at:'2026-12-18T10:00:00-03:00', due_date:'2026-12-28'},
            {id:'c3', company_name:'Empresa Exemplo A', status:'paid', amount_cents:5000, paid_at:'2026-12-15T10:00:00-03:00', payment_reference:'Pix •••1234'}]};
   if (path === '/api/partner/contract') return {contract:{status:'signed', version:1,
@@ -638,6 +661,6 @@ if (DEMO) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = {ruleText, money, moneyCents, esc, referralLink, movementLabel, filterReferrals};
+  module.exports = {ruleText, money, moneyCents, esc, referralLink, movementLabel, filterReferrals, label, CONTRACT_STATUS, COMMISSION_STATUS, REFERRAL_STATUS, PARTNER_STATUS};
 }
 })();
