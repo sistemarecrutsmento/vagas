@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const errors=window.__certusBootErrors||(window.__certusBootErrors=[]);
-if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./service-worker.js').catch(e=>errors.push('Não foi possível ativar o modo offline: '+String(e?.message||e)));
+if('serviceWorker'in navigator&&location.protocol==='https:'){let reloaded=false;const hadController=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded||!hadController)return;reloaded=true;location.reload()});navigator.serviceWorker.register('./service-worker.js',{updateViaCache:'none'}).then(r=>r.update()).catch(e=>errors.push('Não foi possível ativar o modo offline: '+String(e?.message||e)));}
 window.addEventListener('error',e=>errors.push(e.message||e.target?.src||'erro no script'));
 window.addEventListener('unhandledrejection',e=>errors.push(String(e.reason?.stack||e.reason||'promise rejeitada')));
 setTimeout(()=>{
@@ -12,6 +12,6 @@ setTimeout(()=>{
  app.querySelector('#certus-reload').onclick=()=>location.reload();
 },7000);
 let deferred=null;
-window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferred=event;let btn=document.querySelector('#certus-install-app');if(!btn){btn=document.createElement('button');btn.id='certus-install-app';btn.type='button';btn.textContent='Instalar Certus';btn.setAttribute('aria-label','Instalar Certus no dispositivo');btn.style.cssText='position:fixed;right:16px;bottom:16px;z-index:9999;padding:11px 15px;border:0;border-radius:999px;background:#50001f;color:white;font:600 14px system-ui;box-shadow:0 4px 16px #18000a33;cursor:pointer';document.body.append(btn);btn.addEventListener('click',async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;btn.remove()})}});
+window.addEventListener('beforeinstallprompt',event=>{if(location.pathname.endsWith('/master.html'))return;event.preventDefault();deferred=event;let btn=document.querySelector('#certus-install-app');if(!btn){btn=document.createElement('button');btn.id='certus-install-app';btn.type='button';btn.textContent='Instalar Certus';btn.setAttribute('aria-label','Instalar Certus no dispositivo');btn.style.cssText='position:fixed;right:16px;bottom:16px;z-index:9999;padding:11px 15px;border:0;border-radius:999px;background:#50001f;color:white;font:600 14px system-ui;box-shadow:0 4px 16px #18000a33;cursor:pointer';document.body.append(btn);btn.addEventListener('click',async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice;deferred=null;btn.remove()})}});
 window.addEventListener('appinstalled',()=>document.querySelector('#certus-install-app')?.remove());
 })();
