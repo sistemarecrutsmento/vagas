@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Monta o artefato do GitHub Pages só com o site (auditoria 2026-12-17, M1).
+# Monta o artefato do GitHub Pages só com o site (auditoria 2026-12-17, M1;
+# reforçado 2026-12-22: páginas de setup também fora).
 # Testes, notas, backend, backups e bundles legados ficam fora do que é
 # servido em vagasio.com.br, mesmo enquanto existirem no repositório.
 set -euo pipefail
@@ -21,20 +22,22 @@ rsync -a \
   --exclude '*.test.js' \
   --exclude '*.bak' \
   --exclude '*.md' \
+  --exclude 'master-setup.html' \
+  --exclude '_setup.html' \
   --exclude '.gitleaksignore' \
   --exclude 'demo.html' \
   --exclude 'home2.0.html' \
   ./ _site/
 # Sanidade: o site precisa continuar inteiro.
-for required in index.html CNAME .nojekyll vagas.html certus/index.html admin/index.html candidato/index.html empresa/index.html; do
+for required in index.html CNAME .nojekyll vagas.html certus/index.html certus/master.html certus/partner.html certus/terminal.html certus/service-worker.js admin/index.html candidato/index.html empresa/index.html; do
   test -f "_site/$required" || { echo "FALTA no artefato: $required" >&2; exit 1; }
 done
 # Sanidade inversa: nada interno pode ir para o artefato.
-for forbidden in recrutamento-api adminemdesuso face-diagnostic-test _scripts; do
+for forbidden in recrutamento-api adminemdesuso face-diagnostic-test _scripts certus/tests; do
   test ! -e "_site/$forbidden" || { echo "VAZOU para o artefato: $forbidden" >&2; exit 1; }
 done
-if find _site -name '*.test.*' -o -name '*.bak' -o -name '*.md' | grep -q .; then
-  echo 'VAZOU para o artefato: teste/.bak/nota' >&2
+if find _site \( -name '*.test.*' -o -name '*.bak' -o -name '*.md' -o -name 'master-setup.html' -o -name '_setup.html' -o -name '*.py' \) | grep -q .; then
+  echo 'VAZOU para o artefato: teste/.bak/nota/setup/script interno' >&2
   exit 1
 fi
 echo "Artefato Pages OK: $(find _site -type f | wc -l) arquivos."
