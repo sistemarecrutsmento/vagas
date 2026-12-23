@@ -64,10 +64,12 @@
 .ag-type-comercial{border-left-color:var(--ag-vinho)}
 .ag-type-cliente{border-left-color:var(--ag-rosa)}
 .ag-type-prospeccao{border-left-color:var(--ag-grafite)}
+.ag-type-marketing{border-left-color:var(--ag-rosa)}
 .ag-type-sistema{border-left-color:var(--ag-preto)}
 .ag-type-pessoal{border-left-color:var(--ag-vinho);background:var(--ag-branco);box-shadow:inset 0 0 0 1px var(--ag-rosa)}
 .ag-dots i.ag-type-comercial,.ag-dots i.ag-type-pessoal{background:var(--ag-vinho)}
 .ag-dots i.ag-type-prospeccao{background:var(--ag-grafite)}
+.ag-dots i.ag-type-marketing{background:var(--ag-rosa)}
 .ag-dots i.ag-type-sistema{background:var(--ag-preto)}
 
 /* semana */

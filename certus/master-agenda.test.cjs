@@ -118,7 +118,7 @@ ok('contrato e proibições no código-fonte', () => {
   assert.ok(js.includes('/api/master/agenda/events/${encodeURIComponent(item.id)}'), 'PATCH/DELETE por id');
   assert.ok(js.includes("'DELETE'") && js.includes("'PATCH'") && js.includes("'POST'"), 'CRUD completo');
   assert.ok(js.includes("'concluido'") && js.includes("'pendente'"), 'concluir/reabrir');
-  for (const t of ['comercial', 'cliente', 'prospeccao', 'sistema', 'pessoal']) assert.ok(js.includes(`'${t}'`), `tipo ${t}`);
+  for (const t of ['comercial', 'cliente', 'prospeccao', 'marketing', 'sistema', 'pessoal']) assert.ok(js.includes(`'${t}'`), `tipo ${t}`);
   assert.ok(!/\balert\s*\(|\bconfirm\s*\(|\bprompt\s*\(/.test(js), 'sem alert/confirm/prompt');
   assert.ok(!/(localStorage|sessionStorage)\s*[.[]/.test(js), 'sem uso de storage de dados');
   assert.ok(js.includes('certus-logo-color.png'), 'logo oficial no modal');
@@ -134,7 +134,7 @@ ok('CSS usa somente as 6 cores oficiais', () => {
     assert.ok(allowed.has(base), `cor fora do padrão: ${h}`);
   }
   assert.ok(!/\brgba?\(|\bhsla?\(/.test(css), 'sem rgb/hsl fora das 6 cores');
-  for (const t of ['comercial', 'cliente', 'prospeccao', 'sistema', 'pessoal']) assert.ok(css.includes(`.ag-type-${t}`), `classe tipo ${t}`);
+  for (const t of ['comercial', 'cliente', 'prospeccao', 'marketing', 'sistema', 'pessoal']) assert.ok(css.includes(`.ag-type-${t}`), `classe tipo ${t}`);
 });
 
 ok('encaixe no Master: menu Agenda índice 19, rota e bind', () => {
@@ -149,14 +149,14 @@ ok('encaixe no Master: menu Agenda índice 19, rota e bind', () => {
 
 ok('master.html e service worker carregam a agenda na versão nova', () => {
   const html = read('master.html');
-  assert.ok(html.includes('./master-agenda.css?v=agenda-20261222-v1'), 'CSS da agenda no head');
-  assert.ok(html.includes('./master-agenda.js?v=agenda-20261222-v1'), 'JS da agenda');
+  assert.ok(html.includes('./master-agenda.css?v=agenda-20261222-v2'), 'CSS da agenda no head');
+  assert.ok(html.includes('./master-agenda.js?v=agenda-20261222-v2'), 'JS da agenda');
   assert.ok(html.indexOf('master-agenda.js') < html.indexOf('master-runtime.js'), 'agenda antes do runtime');
   assert.ok(html.includes('master-runtime.js?v=master-session-20261222-v4&totp-qr=20261222-v1&melhorias-p0=20261222-v1&agenda=20261222-v1'), 'runtime com versão da agenda');
   const sw = read('service-worker.js');
-  assert.ok(sw.includes("const VERSION='certus-static-v200-agenda-master-20261222-v1';"), 'cache v200');
-  assert.ok(sw.includes("'./master-agenda.css?v=agenda-20261222-v1'"), 'precache CSS agenda');
-  assert.ok(sw.includes("'./master-agenda.js?v=agenda-20261222-v1'"), 'precache JS agenda');
+  assert.ok(sw.includes("const VERSION='certus-static-v201-agenda-marketing-20261222-v1';"), 'cache v201');
+  assert.ok(sw.includes("'./master-agenda.css?v=agenda-20261222-v2'"), 'precache CSS agenda');
+  assert.ok(sw.includes("'./master-agenda.js?v=agenda-20261222-v2'"), 'precache JS agenda');
   assert.ok(sw.includes("'./master-runtime.js?v=master-session-20261222-v4&totp-qr=20261222-v1&melhorias-p0=20261222-v1&agenda=20261222-v1'"), 'precache runtime novo');
 });
 
