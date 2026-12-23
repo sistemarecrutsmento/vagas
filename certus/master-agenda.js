@@ -18,7 +18,7 @@
             { status: 'pendente' })
      DELETE /api/master/agenda/events/:id      -> { ok: true, id }
    item: { id, title, starts_at, ends_at, type, contact, notes, status }
-   type:   comercial | cliente | prospeccao | sistema | pessoal
+   type:   comercial | cliente | prospeccao | marketing | sistema | pessoal
    status: pendente | concluido | cancelado
    ends_at/contact/notes podem ser null; ends_at, quando existe, é
    depois de starts_at. Horário enviado sem fuso ('2026-12-23T08:00')
@@ -31,6 +31,7 @@ const TYPES = [
   ['comercial', 'Comercial'],
   ['cliente', 'Cliente'],
   ['prospeccao', 'Prospecção'],
+  ['marketing', 'Marketing'],
   ['sistema', 'Sistema'],
   ['pessoal', 'Pessoal'],
 ];
