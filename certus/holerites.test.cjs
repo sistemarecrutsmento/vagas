@@ -124,34 +124,86 @@ test('portal: sem modal/picker nativo, só as 6 cores, menu e service worker lig
   assert.match(js, /X-Certus-Company-Id/);
   assert.match(js, /\/api\/payslips\/employees/);
   assert.doesNotMatch(js, /request\('\/api\/employees/);
-  assert.match(index, /holerites\.js\?v=holerites-20261224-v3/);
-  assert.match(index, /holerites\.css\?v=holerites-20261224-v4/);
+  assert.match(index, /holerites\.js\?v=holerites-20261224-v5/);
+  assert.match(index, /holerites\.css\?v=holerites-20261224-v5/);
   assert.match(index, /company-documents\.js\?v=company-documents-20261224-v6/);
-  assert.match(sw, /certus-static-v213-holerites-visual-20261224-v5/);
-  assert.match(sw, /holerites\.js\?v=holerites-20261224-v3/);
-  assert.match(sw, /holerites\.css\?v=holerites-20261224-v4/);
+  assert.match(sw, /certus-static-v215-contabilidade-holerite-20261224-v2/);
+  assert.match(sw, /holerites\.js\?v=holerites-20261224-v5/);
+  assert.match(sw, /holerites\.css\?v=holerites-20261224-v5/);
   assert.match(sw, /company-documents\.js\?v=company-documents-20261224-v6/);
 });
 
-test('espelhos da contabilidade: só competência fechada, caminho centralizado', () => {
+test('espelhos por período: fechado disponível, aberto aguardando fechamento', () => {
   const h = loadPure();
   assert.equal(h.mirrorsPath('emp 1'), '/api/accounting/companies/emp%201/mirrors');
+  assert.equal(h.mirrorsPeriodPath('emp-1', '2026-12'),
+    '/api/accounting/companies/emp-1/mirrors/2026-12');
   assert.equal(h.mirrorsDownloadPath('emp-1', '2026-11'),
     '/api/accounting/companies/emp-1/mirrors/2026-11/download');
+  // Lista nova (com status) + API antiga (só fechados, sem status).
   const rows = h.normalizeMirrors({ mirrors: [
     { competence: '2026-10', closed_at: '2026-11-05T13:00:00Z', employees_total: 2, employees_closed: 2,
       employees: [{ employee_id: 'e1', employee_name: 'Pessoa Exemplo' }] },
-    { competence: '2026-12', closed_at: null }, // mês aberto: não aparece
-    { competence: '2026-11', closed_at: '2026-12-05T13:00:00Z', employees_total: 3, employees_closed: 3, employees: [] },
+    { competence: '2026-12', status: 'open', employees_total: 2, employees_closed: 0 },
+    { competence: '2026-11', status: 'partial', employees_total: 3, employees_closed: 1, closed_at: '2026-12-05T13:00:00Z' },
+    { competence: '2026-09', fully_closed: true, closed_at: '2026-10-05T13:00:00Z', employees_total: 2, employees_closed: 2, employees: [] },
     { competence: 'lixo', closed_at: '2026-12-05T13:00:00Z' },
   ] });
-  assert.deepEqual(rows.map(r => r.competence), ['2026-11', '2026-10']);
-  assert.equal(rows[1].employees_total, 2);
-  assert.equal(rows[1].employees[0].employee_name, 'Pessoa Exemplo');
+  assert.deepEqual(rows.map(r => [r.competence, r.status]),
+    [['2026-12', 'aguardando'], ['2026-11', 'aguardando'], ['2026-10', 'fechado'], ['2026-09', 'fechado']]);
+  assert.equal(rows[2].employees[0].employee_name, 'Pessoa Exemplo');
+  assert.equal(rows[0].employees.length, 0); // aberto nunca expõe download individual
+  // Consulta de um período: formatos aceitos e ausência = aguardando.
+  assert.equal(h.normalizeMirrorPeriod({ mirror: { competence: '2026-12', status: 'closed', closed_at: '2027-01-05T13:00:00Z' } }, '2026-12').status, 'fechado');
+  assert.equal(h.normalizeMirrorPeriod({ competence: '2026-12', fully_closed: false }, '2026-12').status, 'aguardando');
+  assert.equal(h.normalizeMirrorPeriod(null, '2026-12').status, 'aguardando');
+  assert.equal(h.normalizeMirrorPeriod({ mirrors: [{ competence: '2026-11', closed_at: '2026-12-05T13:00:00Z' }] }, '2026-12').status, 'aguardando');
   const js = read('holerites.js');
-  assert.match(js, /Espelhos de ponto fechados/);
-  assert.match(js, /Mês ainda aberto não aparece/);
+  assert.match(js, /\['espelhos', 'Espelhos de ponto'\]/);
+  assert.match(js, /Aguardando fechamento/);
+  assert.match(js, /pick-mirror-competence/);
+  assert.match(js, /mirrorsPeriodPath\(state\.company\.id, competence\)/);
   assert.match(js, /if \(isAccounting\) defs\.push\(\['espelhos'/);
+});
+
+test('pré-visualização: conferir sem baixar, na conferência, no envio e no colaborador', () => {
+  const js = read('holerites.js'), css = read('holerites.css');
+  // Modal próprio com iframe blob (CSP frame-src blob:), baixar separado.
+  assert.match(js, /function pdfPreviewModal/);
+  assert.match(js, /hol-pdf-frame/);
+  assert.match(js, /URL\.createObjectURL/);
+  assert.match(js, />Baixar PDF<\/a>/);
+  assert.match(js, /Abrir em nova aba/);
+  assert.match(css, /\.hol-modal-wide/);
+  assert.match(css, /\.hol-pdf-frame\{[^}]*height:min\(62dvh/);
+  // Conferência/associação: Visualizar PDF por item, antes de publicar.
+  assert.match(js, /data-preview-item/);
+  assert.match(js, /previewItem/);
+  assert.match(js, /visualizar não baixa o arquivo/);
+  // Antes de enviar: Visualizar o arquivo local escolhido.
+  assert.match(js, /data-preview-file/);
+  assert.match(js, /previewLocalFile/);
+  // Colaborador: Visualizar separado de Baixar; nada de "Abrir / baixar".
+  assert.match(js, /data-view-pdf/);
+  assert.match(js, /data-download-pdf/);
+  assert.match(js, />Visualizar<\/button>/);
+  assert.match(js, />Baixar<\/button>/);
+  assert.doesNotMatch(js, /Abrir \/ baixar PDF/);
+  assert.match(js, /você está só visualizando, nada foi baixado/);
+  // Visualização pede preview=1 (auditoria), download não.
+  assert.match(js, /downloadPdf\(id, \{ preview: true \}\)/);
+  assert.match(js, /opts\.preview \? '\?preview=1'/);
+});
+
+test('menu colaborador: ícone em todos os itens; gestão/contabilidade conferidos', () => {
+  const css = read('holerites.css'), operacao = read('operacao-schedules-v2.js');
+  for (const view of ['worker', 'timesheet', 'myPayslips', 'password']) {
+    assert.match(css, new RegExp('employee-layout[^}]*data-view="' + view + '"'), 'sem ícone: ' + view);
+    assert.match(css, new RegExp('data-view="' + view + '"\]::before\{[^}]*mask-image'), 'sem máscara: ' + view);
+  }
+  // Gestão (inclui contabilidade, que só vê Holerites) já tinha o ícone.
+  assert.match(css, /management-layout>\.side nav button\[data-view="holerites"\]::before/);
+  assert.match(operacao, /user\.role==='employee'\?\['worker','timesheet','myPayslips'\]/);
 });
 
 test('cadastrar contabilidade: botão grande no topo, aba renomeada, gestão e suporte Master', () => {
