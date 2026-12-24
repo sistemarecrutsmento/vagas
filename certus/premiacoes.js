@@ -138,7 +138,40 @@ async function mount(root, ctx) {
   const api = makeApi(ctx);
   const say = (m, bad) => ctx.onMessage?.(m, bad);
   let status; let employees = []; let campaigns = [];
-  const form = { mode: 'employee_choice', amount: 50, brandKey: '', selected: new Set() };
+  const form = { mode: 'employee_choice', amount: 50, brandKey: '', selected: new Set(),
+    title: '', reason: '', message: '', idempotencyKey: '' };
+  let draftKey = '';
+  function newIdempotencyKey() { return 'prm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 12); }
+  function captureFields() {
+    const t = root.querySelector('#prm-title'); if (t) form.title = t.value;
+    const r = root.querySelector('#prm-reason'); if (r) form.reason = r.value;
+    const m = root.querySelector('#prm-message'); if (m) form.message = m.value;
+  }
+  function saveDraft() {
+    captureFields();
+    if (!draftKey) return;
+    try { sessionStorage.setItem(draftKey, JSON.stringify({
+      mode: form.mode, amount: form.amount, brandKey: form.brandKey,
+      selected: [...form.selected], title: form.title, reason: form.reason,
+      message: form.message, idempotencyKey: form.idempotencyKey,
+    })); } catch {}
+  }
+  function restoreDraft() {
+    if (!draftKey) return;
+    try {
+      const d = JSON.parse(sessionStorage.getItem(draftKey) || 'null');
+      if (!d) return;
+      if (['employee_choice', 'fixed_brand'].includes(d.mode)) form.mode = d.mode;
+      if ((status.values || []).includes(d.amount)) form.amount = d.amount;
+      form.brandKey = String(d.brandKey || '');
+      form.selected = new Set((d.selected || []).filter((id) => employees.some((e) => e.id === id)));
+      form.title = String(d.title || ''); form.reason = String(d.reason || '');
+      form.message = String(d.message || '');
+      form.idempotencyKey = String(d.idempotencyKey || '');
+    } catch {}
+    if (!form.idempotencyKey) form.idempotencyKey = newIdempotencyKey();
+  }
+  function clearDraft() { try { if (draftKey) sessionStorage.removeItem(draftKey); } catch {} }
   async function load() {
     status = await api('/api/rewards/status');
     if (!status.enabled) { root.innerHTML = `<div class="prm-card prm-empty"><strong>Premiações ainda não liberado</strong><br>Este recurso é liberado empresa por empresa. Fale com o suporte Certus.</div>`; return; }
@@ -146,6 +179,10 @@ async function mount(root, ctx) {
       api('/api/rewards/employees').then((d) => d.items || []),
       api('/api/rewards/campaigns').then((d) => d.items || []),
     ]);
+    if (!draftKey) {
+      draftKey = 'certus-premiacoes-draft-' + (status.company?.id || 'empresa') + '-' + (ctx.user?.id || ctx.user?.sub || 'gestor');
+      restoreDraft();
+    }
     draw();
   }
   function brandsFor(amount) { return (status.brands || []).filter((b) => b.values.includes(amount)); }
@@ -155,9 +192,9 @@ async function mount(root, ctx) {
     root.innerHTML = `
     <h2>Premiações</h2><p class="sub">Reconheça sua equipe com vale-presente das marcas que eles escolhem. Sem taxa: você paga só o valor dos vales.</p>
     <section class="prm-card"><h3 style="margin-top:0">Nova premiação</h3>
-      <label>Título</label><input type="text" id="prm-title" maxlength="160" placeholder="Ex.: Reconhecimento de dezembro">
-      <div class="row"><div><label>Motivo</label><input type="text" id="prm-reason" maxlength="300" placeholder="Ex.: Meta batida"></div>
-      <div><label>Mensagem para o colaborador</label><input type="text" id="prm-message" maxlength="500" placeholder="Parabéns pelo seu trabalho!"></div></div>
+      <label>Título</label><input type="text" id="prm-title" maxlength="160" placeholder="Ex.: Reconhecimento de dezembro" value="${esc(form.title)}">
+      <div class="row"><div><label>Motivo</label><input type="text" id="prm-reason" maxlength="300" placeholder="Ex.: Meta batida" value="${esc(form.reason)}"></div>
+      <div><label>Mensagem para o colaborador</label><input type="text" id="prm-message" maxlength="500" placeholder="Parabéns pelo seu trabalho!" value="${esc(form.message)}"></div></div>
       <label>Como o colaborador recebe?</label>
       <div class="prm-choices">
         <button type="button" class="prm-choice ${form.mode === 'employee_choice' ? 'sel' : ''}" data-mode="employee_choice"><b>Ele escolhe a marca</b><small>Saldo livre: cada um escolhe onde usar.</small></button>
@@ -188,12 +225,17 @@ async function mount(root, ctx) {
           ? `<button type="button" class="prm-btn" data-cancel="${esc(c.id)}">Cancelar antes da emissão</button>` : ''}
       </div>`).join('') : '<p class="prm-empty">Nenhuma premiação ainda. Crie a primeira acima.</p>'}
     </section>`;
-    root.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { form.mode = b.dataset.mode; draw(); });
-    root.querySelectorAll('[data-amount]').forEach((b) => b.onclick = () => { form.amount = Number(b.dataset.amount); form.brandKey = ''; draw(); });
-    root.querySelectorAll('[data-brand]').forEach((b) => b.onclick = () => { form.brandKey = b.dataset.brand; draw(); });
+    ['#prm-title', '#prm-reason', '#prm-message'].forEach((sel) => {
+      const input = root.querySelector(sel);
+      if (input) input.addEventListener('input', saveDraft);
+    });
+    root.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { captureFields(); form.mode = b.dataset.mode; saveDraft(); draw(); });
+    root.querySelectorAll('[data-amount]').forEach((b) => b.onclick = () => { captureFields(); form.amount = Number(b.dataset.amount); form.brandKey = ''; saveDraft(); draw(); });
+    root.querySelectorAll('[data-brand]').forEach((b) => b.onclick = () => { captureFields(); form.brandKey = b.dataset.brand; saveDraft(); draw(); });
     root.querySelectorAll('[data-emp]').forEach((input) => input.onchange = () => {
+      captureFields();
       if (input.checked) form.selected.add(input.dataset.emp); else form.selected.delete(input.dataset.emp);
-      draw();
+      saveDraft(); draw();
     });
     root.querySelector('#prm-logo').onchange = async (e) => {
       const file = e.target.files?.[0]; if (!file) return;
@@ -201,32 +243,41 @@ async function mount(root, ctx) {
       const dataUrl = await new Promise((resolve, reject) => {
         const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(file);
       });
-      try { await api('/api/rewards/company-logo', { method: 'PUT', body: JSON.stringify({ logo_data_url: dataUrl }) }); say('Logo da empresa salva no criativo.'); await load(); }
-      catch (err) { say(err.message, true); }
+      captureFields(); saveDraft();
+      try {
+        await api('/api/rewards/company-logo', { method: 'PUT', body: JSON.stringify({ logo_data_url: dataUrl }) });
+        if (status.company) status.company.logo_data_url = dataUrl;
+        say('Logo da empresa salva no criativo.'); draw();
+      } catch (err) { say(err.message, true); draw(); }
     };
     root.querySelector('#prm-create').onclick = async (e) => {
-      const title = root.querySelector('#prm-title').value.trim();
-      if (!title) { say('Informe o título da premiação.', true); return; }
+      const btn = e.currentTarget;
+      if (btn.disabled) return;
+      captureFields(); saveDraft();
+      const title = form.title.trim();
+      if (title.length < 2) { say('Informe o título da premiação.', true); root.querySelector('#prm-title')?.focus(); return; }
       if (!form.selected.size) { say('Selecione pelo menos um colaborador.', true); return; }
       if (form.mode === 'fixed_brand' && !form.brandKey) { say('Escolha a marca.', true); return; }
+      btn.disabled = true;
       const ok = await modal({ title: 'Confirmar premiação?',
         bodyHtml: `<p>${form.selected.size} colaborador(es) × ${esc(brl(form.amount))} = <strong>${esc(brl(total))}</strong>, sem taxa.</p>
         <p>A premiação é liberada após a confirmação do pagamento. O colaborador tem 60 dias para solicitar. Depois que o cartão for emitido, não há troca nem reembolso.</p>`,
         confirmLabel: 'Confirmar' });
-      if (!ok) return;
-      e.currentTarget.disabled = true;
+      if (!ok) { btn.disabled = false; return; }
       try {
         const d = await api('/api/rewards/campaigns', { method: 'POST', body: JSON.stringify({
-          title, reason: root.querySelector('#prm-reason').value.trim(),
-          message: root.querySelector('#prm-message').value.trim(),
+          title, reason: form.reason.trim(),
+          message: form.message.trim(),
           mode: form.mode, brand_key: form.mode === 'fixed_brand' ? form.brandKey : null,
           amount_per_person: form.amount, employee_ids: [...form.selected],
-          idempotency_key: 'prm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10),
+          idempotency_key: form.idempotencyKey || (form.idempotencyKey = newIdempotencyKey()),
         }) });
         say(d.message || 'Premiação criada.');
-        form.selected.clear();
+        clearDraft();
+        form.selected.clear(); form.title = ''; form.reason = ''; form.message = '';
+        form.brandKey = ''; form.idempotencyKey = newIdempotencyKey();
         await load();
-      } catch (err) { say(err.message, true); e.currentTarget.disabled = false; }
+      } catch (err) { say(err.message, true); btn.disabled = false; }
     };
     root.querySelectorAll('[data-cancel]').forEach((b) => b.onclick = async () => {
       const ok = await modal({ title: 'Cancelar premiação?',
