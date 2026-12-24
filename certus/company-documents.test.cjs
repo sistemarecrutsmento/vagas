@@ -66,17 +66,19 @@ test('Gestão: busca documentos da sessão (sem companyId do cliente) e filtra i
     /indisponível/);
 });
 
-test('Gestão: render mostra status, download, histórico e upload do contrato; escapa HTML', () => {
+test('Gestão: render mostra contrato (minuta/aceite), histórico e apontamento dos atestados; escapa HTML', () => {
   const { CertusCompanyDocuments } = loadModule('company-documents.js');
   const html = CertusCompanyDocuments.render({ items: ITEMS });
   assert.match(html, /Documentos da empresa/);
-  assert.match(html, /Assinado e disponível/);
   assert.match(html, /Aguardando assinatura da empresa/);
-  assert.match(html, /data-company-document-download/);
+  assert.match(html, /data-company-document-minuta/);
+  assert.match(html, /data-company-contract-accept-box/);
   assert.match(html, /data-company-document-history/);
-  assert.match(html, /data-company-contract-upload/);
+  // Item 3: atestado não duplica aqui; lugar único é Configurações.
+  assert.doesNotMatch(html, /Baixar atestado/);
+  assert.match(html, /Configurações → Conformidade REP-P/);
   const evil = CertusCompanyDocuments.render({
-    items: [{ ...ITEMS[0], title: '<script>alert(1)</script>' }],
+    items: [{ ...ITEMS[1], title: '<script>alert(1)</script>' }],
   });
   assert.doesNotMatch(evil, /<script>alert/);
 });
@@ -92,11 +94,11 @@ test('Master: fila mostra pendência por empresa, motivo manual e contingência 
       last_error: 'certificado_ausente: assinatura automática indisponível',
     }],
   });
-  assert.match(html, /fila de assinatura/);
+  assert.match(html, /Assinatura da Certus/);
   assert.match(html, /não configurada/);
   assert.match(html, /Empresa Fictícia LTDA/);
   assert.match(html, /certificado_ausente/);
-  assert.match(html, /data-doc-upload/);
+  assert.doesNotMatch(html, /data-doc-upload/);
   assert.match(html, /data-doc-retry/);
 });
 
