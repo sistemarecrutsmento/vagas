@@ -1,10 +1,141 @@
 /* CERTUS Master — Premiações: liberação por empresa, confirmação de
-   pagamento e fila de emissão manual. Sem modal nativo. */
+   pagamento e fila de emissão manual. Sem modal nativo.
+   Lista de empresas recolhida, com busca, filtros e paginação para
+   funcionar com centenas de empresas sem virar uma página infinita. */
 (() => {
 'use strict';
-const esc = v => String(v ?? '').replace(/[&<>\"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const PAGE_SIZE = 20;
+const FILTERS = [
+  ['all', 'Todas'],
+  ['enabled', 'Liberadas'],
+  ['disabled', 'Desligadas'],
+  ['awaiting', 'Aguardando pagamento'],
+  ['queue', 'Fila de emissão'],
+];
 let ctxRef = null;
+let companiesAll = [];
+const view = { query: '', filter: 'all', page: 1, expandedId: null };
+
+const norm = v => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const matchesFilter = (c, filter) => {
+  if (filter === 'enabled') return !!c.enabled;
+  if (filter === 'disabled') return !c.enabled;
+  if (filter === 'awaiting') return Number(c.awaiting_payment || 0) > 0;
+  if (filter === 'queue') return Number(c.queue || 0) > 0;
+  return true;
+};
+function filteredCompanies() {
+  const q = norm(view.query);
+  return companiesAll
+    .filter((c) => matchesFilter(c, view.filter) && (!q || norm(c.name).includes(q)))
+    .sort((a, b) =>
+      (Number(b.queue || 0) - Number(a.queue || 0)) ||
+      (Number(b.awaiting_payment || 0) - Number(a.awaiting_payment || 0)) ||
+      String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR'));
+}
+function counts() {
+  return {
+    all: companiesAll.length,
+    enabled: companiesAll.filter((c) => c.enabled).length,
+    disabled: companiesAll.filter((c) => !c.enabled).length,
+    awaiting: companiesAll.filter((c) => Number(c.awaiting_payment || 0) > 0).length,
+    queue: companiesAll.filter((c) => Number(c.queue || 0) > 0).length,
+  };
+}
+
+function companyRow(c) {
+  const expanded = String(view.expandedId) === String(c.id);
+  const pending = [];
+  if (Number(c.awaiting_payment || 0) > 0) pending.push(`aguardando pagamento: ${c.awaiting_payment}`);
+  if (Number(c.queue || 0) > 0) pending.push(`fila de emissão: ${c.queue}`);
+  return `<div style="border:1px solid #e7e1e5;border-radius:10px;margin:8px 0;overflow:hidden">
+    <button type="button" class="prm-company-toggle" data-company="${esc(c.id)}" aria-expanded="${expanded ? 'true' : 'false'}"
+      style="width:100%;min-height:52px;display:flex;align-items:center;gap:10px;justify-content:space-between;text-align:left;background:${expanded ? '#f7eaf0' : '#fff'};border:0;padding:10px 12px;color:inherit">
+      <span style="min-width:0">
+        <strong style="display:block;overflow-wrap:anywhere">${esc(c.name)}</strong>
+        <span class="sub" style="margin:2px 0 0">${pending.length ? esc(pending.join(' · ')) : `limite por campanha: ${esc(brl(c.max_campaign_amount))}`}</span>
+      </span>
+      <span style="display:flex;align-items:center;gap:8px;flex:none">
+        <span class="pill ${c.enabled ? '' : 'gray'}">${c.enabled ? 'liberado' : 'desligado'}</span>
+        <span aria-hidden="true" style="font-size:18px;line-height:1">${expanded ? '▾' : '▸'}</span>
+      </span>
+    </button>
+    ${expanded ? `<div style="border-top:1px solid #e7e1e5;padding:12px">
+      <div class="sub">Aguardando pagamento: ${c.awaiting_payment} · fila de emissão: ${c.queue} · limite por campanha: ${esc(brl(c.max_campaign_amount))}</div>
+      <form class="prm-master-company" data-id="${esc(c.id)}" data-name="${esc(c.name)}" data-enabled="${c.enabled ? '1' : '0'}">
+        <label class="label">Justificativa<input name="note" minlength="4" maxlength="500" required placeholder="Ex.: empresa pediu premiação de fim de ano"></label>
+        <label class="label">Limite por campanha (R$)<input name="max_campaign_amount" type="number" min="1" max="100000" step="0.01" value="${esc(c.max_campaign_amount)}"></label>
+        <label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="checkbox" name="allow_adult_brands" ${c.allow_adult_brands ? 'checked' : ''}> Permitir marcas 18+ (Zé Delivery)</label>
+        <button type="submit" class="demo-button primary">${c.enabled ? 'Salvar e manter liberado' : 'Liberar Premiações'}</button>
+        ${c.enabled ? '<button type="button" class="demo-button" data-disable>Desligar</button>' : ''}
+      </form>
+    </div>` : ''}
+  </div>`;
+}
+
+function renderCompanies() {
+  const host = document.querySelector('#prm-companies-list');
+  if (!host) return;
+  const list = filteredCompanies();
+  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+  if (view.page > pages) view.page = pages;
+  if (view.page < 1) view.page = 1;
+  const start = (view.page - 1) * PAGE_SIZE;
+  const pageItems = list.slice(start, start + PAGE_SIZE);
+  if (view.expandedId != null && !pageItems.some((c) => String(c.id) === String(view.expandedId))) {
+    // Mantém expandida só a empresa visível selecionada.
+    if (!list.some((c) => String(c.id) === String(view.expandedId))) view.expandedId = null;
+  }
+  const summary = document.querySelector('#prm-companies-summary');
+  if (summary) {
+    summary.textContent = list.length
+      ? `Mostrando ${start + 1}–${start + pageItems.length} de ${list.length} empresa(s) · página ${view.page} de ${pages}`
+      : 'Nenhuma empresa encontrada com essa busca/filtro.';
+  }
+  host.innerHTML = pageItems.map(companyRow).join('') ||
+    '<p class="sub">Nenhuma empresa encontrada. Limpe a busca ou troque o filtro.</p>';
+  const prev = document.querySelector('#prm-companies-prev');
+  const next = document.querySelector('#prm-companies-next');
+  if (prev) prev.disabled = view.page <= 1;
+  if (next) next.disabled = view.page >= pages;
+  bindCompanyList();
+}
+
+function bindCompanyList() {
+  document.querySelectorAll('.prm-company-toggle').forEach((b) => {
+    b.onclick = () => {
+      view.expandedId = String(view.expandedId) === String(b.dataset.company) ? null : b.dataset.company;
+      renderCompanies();
+    };
+  });
+  document.querySelectorAll('.prm-master-company').forEach((form) => {
+    const submit = async (enabled) => {
+      const note = form.querySelector('[name=note]').value.trim();
+      if (note.length < 4) { await alertMsg('Informe a justificativa.'); return; }
+      const code = await askTotp(); if (!code) return;
+      const buttons = form.querySelectorAll('button');
+      buttons.forEach((b) => { b.disabled = true; });
+      try {
+        await ctxRef.apiWrite('/api/master/rewards/companies/' + encodeURIComponent(form.dataset.id), 'PUT', {
+          enabled, note, code,
+          allow_adult_brands: form.querySelector('[name=allow_adult_brands]').checked,
+          max_campaign_amount: Number(form.querySelector('[name=max_campaign_amount]').value),
+        });
+        await alertMsg(enabled
+          ? `Premiações liberado para ${form.dataset.name}.`
+          : `Premiações desligado para ${form.dataset.name}. Prêmios já emitidos continuam com os colaboradores.`);
+        await ctxRef.refresh();
+      } catch (e) {
+        buttons.forEach((b) => { b.disabled = false; });
+        await alertMsg(e.message || 'Não foi possível salvar. Nada foi alterado; tente novamente.');
+      }
+    };
+    form.addEventListener('submit', (e) => { e.preventDefault(); submit(true); });
+    form.querySelector('[data-disable]')?.addEventListener('click', () => submit(false));
+  });
+}
 
 async function load(ctx) {
   ctxRef = ctx;
@@ -12,21 +143,32 @@ async function load(ctx) {
     ctx.apiGet('/api/master/rewards/companies'),
     ctx.apiGet('/api/master/rewards/queue'),
   ]);
+  companiesAll = companies.items || [];
+  const n = counts();
   const vaultWarn = queue.vault_configured ? '' :
     '<article class="demo-card"><h3>Emissão indisponível</h3><p class="sub">O cofre de códigos ainda não está configurado no servidor. Liberação e pagamento funcionam; emitir código fica bloqueado até configurar.</p></article>';
   return vaultWarn + `
   <article class="demo-card"><h3>Empresas</h3>
-  <p class="sub">Premiações nasce desligado. Libere empresa por empresa, com justificativa e dois fatores. Desligar corta novas campanhas; prêmio já emitido continua com o colaborador.</p>
-  ${(companies.items || []).map((c) => `<div style="border-top:1px solid #e7e1e5;padding:14px 0">
-    <strong>${esc(c.name)}</strong> <span>${c.enabled ? '· liberado' : '· desligado'}</span>
-    <div class="sub">Aguardando pagamento: ${c.awaiting_payment} · fila de emissão: ${c.queue} · limite por campanha: ${esc(brl(c.max_campaign_amount))}</div>
-    <form class="prm-master-company" data-id="${esc(c.id)}" data-enabled="${c.enabled ? '1' : '0'}">
-      <label class="label">Justificativa<input name="note" minlength="4" maxlength="500" required placeholder="Ex.: empresa pediu premiação de fim de ano"></label>
-      <label class="label">Limite por campanha (R$)<input name="max_campaign_amount" type="number" min="1" max="100000" step="0.01" value="${esc(c.max_campaign_amount)}"></label>
-      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="allow_adult_brands" ${c.allow_adult_brands ? 'checked' : ''}> Permitir marcas 18+ (Zé Delivery)</label>
-      <button type="submit" class="demo-button primary">${c.enabled ? 'Salvar e manter liberado' : 'Liberar Premiações'}</button>
-      ${c.enabled ? '<button type="button" class="demo-button" data-disable>Desligar</button>' : ''}
-    </form></div>`).join('') || '<p>Nenhuma empresa.</p>'}
+  <p class="sub">Premiações nasce desligado. Busque a empresa, toque para abrir e libere com justificativa e dois fatores. Desligar corta novas campanhas; prêmio já emitido continua com o colaborador.</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin:0 0 10px">
+    <label class="label" style="margin:0">Buscar empresa
+      <input id="prm-companies-search" type="search" inputmode="search" autocomplete="off" placeholder="Digite o nome da empresa" value="${esc(view.query)}">
+    </label>
+    <label class="label" style="margin:0">Filtro
+      <select id="prm-companies-filter">
+        ${FILTERS.map(([value, label]) => `<option value="${value}" ${view.filter === value ? 'selected' : ''}>${label} (${n[value]})</option>`).join('')}
+      </select>
+    </label>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px">
+    ${FILTERS.map(([value, label]) => `<button type="button" class="demo-button prm-filter-chip" data-filter="${value}" aria-pressed="${view.filter === value ? 'true' : 'false'}" style="min-height:38px;${view.filter === value ? 'background:#50001f;color:#fff;border-color:#50001f' : ''}">${label} · ${n[value]}</button>`).join('')}
+  </div>
+  <p class="sub" id="prm-companies-summary" aria-live="polite"></p>
+  <div id="prm-companies-list"></div>
+  <div style="display:flex;gap:8px;justify-content:space-between;margin-top:10px">
+    <button type="button" class="demo-button" id="prm-companies-prev">← Anterior</button>
+    <button type="button" class="demo-button" id="prm-companies-next">Próxima →</button>
+  </div>
   </article>
   <article class="demo-card"><h3>Aguardando pagamento</h3>
   <p class="sub">Confira o recebimento e confirme com dois fatores. Só depois a premiação libera para os colaboradores.</p>
@@ -62,23 +204,39 @@ async function alertMsg(m) { if (window.CertusDialog?.alert) await window.Certus
 
 function bind(ctx) {
   ctxRef = ctx;
-  document.querySelectorAll('.prm-master-company').forEach((form) => {
-    const submit = async (enabled) => {
-      const note = form.querySelector('[name=note]').value.trim();
-      if (note.length < 4) { await alertMsg('Informe a justificativa.'); return; }
-      const code = await askTotp(); if (!code) return;
-      try {
-        await ctx.apiWrite('/api/master/rewards/companies/' + encodeURIComponent(form.dataset.id), 'PUT', {
-          enabled, note, code,
-          allow_adult_brands: form.querySelector('[name=allow_adult_brands]').checked,
-          max_campaign_amount: Number(form.querySelector('[name=max_campaign_amount]').value),
-        });
-        await ctx.refresh();
-      } catch (e) { await alertMsg(e.message); }
-    };
-    form.addEventListener('submit', (e) => { e.preventDefault(); submit(true); });
-    form.querySelector('[data-disable]')?.addEventListener('click', () => submit(false));
+  const search = document.querySelector('#prm-companies-search');
+  const filter = document.querySelector('#prm-companies-filter');
+  const setFilter = (value) => {
+    view.filter = FILTERS.some(([v]) => v === value) ? value : 'all';
+    view.page = 1;
+    if (filter) filter.value = view.filter;
+    document.querySelectorAll('.prm-filter-chip').forEach((chip) => {
+      const active = chip.dataset.filter === view.filter;
+      chip.setAttribute('aria-pressed', active ? 'true' : 'false');
+      chip.style.background = active ? '#50001f' : '';
+      chip.style.color = active ? '#fff' : '';
+      chip.style.borderColor = active ? '#50001f' : '';
+    });
+    renderCompanies();
+  };
+  search?.addEventListener('input', () => {
+    view.query = search.value;
+    view.page = 1;
+    renderCompanies();
   });
+  filter?.addEventListener('change', () => setFilter(filter.value));
+  document.querySelectorAll('.prm-filter-chip').forEach((chip) => {
+    chip.onclick = () => setFilter(chip.dataset.filter);
+  });
+  document.querySelector('#prm-companies-prev')?.addEventListener('click', () => {
+    if (view.page > 1) { view.page -= 1; renderCompanies(); }
+  });
+  document.querySelector('#prm-companies-next')?.addEventListener('click', () => {
+    view.page += 1;
+    renderCompanies();
+  });
+  renderCompanies();
+
   document.querySelectorAll('[data-pay]').forEach((b) => b.onclick = async () => {
     const code = await askTotp(); if (!code) return;
     b.disabled = true;
