@@ -9,6 +9,26 @@ function show(text, ok = false) {
   message.hidden = !text;
   message.textContent = text || '';
   message.className = 'acc-message' + (ok ? ' ok' : '');
+  if (text && !ok) message.focus({ preventScroll: false });
+}
+const emailOk = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || '').trim());
+function markInvalid(input, bad) {
+  const wrap = input.closest('.acc-input');
+  if (wrap) wrap.setAttribute('aria-invalid', String(!!bad));
+  input.setAttribute('aria-invalid', String(!!bad));
+  if (bad) input.focus();
+}
+function bindToggle(btnId, input) {
+  const btn = document.querySelector(btnId);
+  if (!btn || !input) return;
+  btn.addEventListener('click', () => {
+    const reveal = input.type === 'password';
+    input.type = reveal ? 'text' : 'password';
+    btn.textContent = reveal ? 'Ocultar' : 'Mostrar';
+    btn.setAttribute('aria-pressed', String(reveal));
+    btn.setAttribute('aria-label', (reveal ? 'Ocultar ' : 'Mostrar ') + (input.name === 'new_password' ? 'senha nova' : 'senha'));
+    input.focus();
+  });
 }
 async function api(path, body, token) {
   const controller = new AbortController();
@@ -48,20 +68,31 @@ const loginForm = $('#acc-login-form');
 if (new URLSearchParams(location.search).get('senha-alterada') === '1') show('Senha alterada. Entre novamente com a nova senha.', true);
 const resetForm = $('#acc-reset-form');
 
-$('#acc-show-password').addEventListener('click', e => {
-  const input = loginForm.querySelector('[name="password"]');
-  const showPass = input.type === 'password';
-  input.type = showPass ? 'text' : 'password';
-  e.currentTarget.textContent = showPass ? 'Ocultar' : 'Mostrar';
-  e.currentTarget.setAttribute('aria-pressed', String(showPass));
-  input.focus();
+bindToggle('#acc-show-password', loginForm.querySelector('[name="password"]'));
+bindToggle('#acc-show-new-password', resetForm.querySelector('[name="new_password"]'));
+const capsHint = $('#acc-caps');
+loginForm.querySelector('[name="password"]').addEventListener('keyup', e => {
+  if (capsHint && typeof e.getModifierState === 'function') capsHint.hidden = !e.getModifierState('CapsLock');
+});
+const passHint = $('#acc-pass-hint');
+resetForm.querySelector('[name="new_password"]').addEventListener('input', e => {
+  const n = e.currentTarget.value.length;
+  if (!passHint) return;
+  passHint.textContent = n >= 14 ? 'Tamanho certo. Guarde essa senha só para você.'
+    : 'Use pelo menos 14 caracteres (' + n + ' de 14). Uma frase que só você sabe funciona bem.';
+  passHint.classList.toggle('ok', n >= 14);
 });
 
 loginForm.addEventListener('submit', async e => {
   e.preventDefault();
   const email = String(loginForm.querySelector('[name="email"]').value || '').trim();
   const password = String(loginForm.querySelector('[name="password"]').value || '');
-  if (!email || !password) { show('Informe seu e-mail e sua senha.'); return; }
+  const emailInput = loginForm.querySelector('[name="email"]');
+  const passInput = loginForm.querySelector('[name="password"]');
+  markInvalid(emailInput, false); markInvalid(passInput, false);
+  if (!emailOk(email)) { show('Confira o e-mail: ele precisa ser o endereço associado pela empresa, como voce@contabilidade.com.br.'); markInvalid(emailInput, true); return; }
+  if (!password) { show('Informe sua senha. No primeiro acesso, use a senha temporária que a empresa te passou.'); markInvalid(passInput, true); return; }
+  if (!navigator.onLine) { show('Você está sem internet agora. Confira a conexão e tente de novo.'); return; }
   const btn = $('#acc-submit');
   busy(btn, true, 'Verificando acesso…');
   show('');
@@ -105,13 +136,17 @@ let resetRequested = false;
 resetForm.addEventListener('submit', async e => {
   e.preventDefault();
   const email = String(resetForm.querySelector('[name="email"]').value || '').trim();
-  if (!email) { show('Informe seu e-mail.'); return; }
+  const resetEmailInput = resetForm.querySelector('[name="email"]');
+  markInvalid(resetEmailInput, false);
+  if (!emailOk(email)) { show('Confira o e-mail: informe o endereço da sua conta de contabilidade.'); markInvalid(resetEmailInput, true); return; }
   if (!resetRequested) {
     const btn = $('#acc-reset-request');
     busy(btn, true, 'Enviando…');
     try {
       await api('/api/accounting/password-reset/request', { email });
       resetRequested = true;
+      $('#acc-step-1').removeAttribute('aria-current');
+      $('#acc-step-2').setAttribute('aria-current', 'step');
       $('#acc-reset-confirm').hidden = false;
       btn.hidden = true;
       show('Se esse e-mail tiver conta de contabilidade, o código chegou nele. Informe o código e a senha nova.', true);
@@ -135,5 +170,17 @@ resetForm.addEventListener('submit', async e => {
     loginForm.querySelector('[name="password"]').focus();
   } catch (err) { show(err.message); }
   busy(btn, false, 'Criar senha nova');
+});
+$('#acc-reset-resend')?.addEventListener('click', async e => {
+  const email = String(resetForm.querySelector('[name="email"]').value || '').trim();
+  if (!emailOk(email)) { show('Confira o e-mail antes de pedir outro código.'); return; }
+  const btn = e.currentTarget;
+  busy(btn, true, 'Enviando de novo…');
+  try {
+    await api('/api/accounting/password-reset/request', { email });
+    show('Enviamos outro código para ' + email + '. Use o mais recente.', true);
+    resetForm.querySelector('[name="code"]').focus();
+  } catch (err) { show(err.message); }
+  busy(btn, false, 'Não chegou? Enviar o código de novo');
 });
 })();

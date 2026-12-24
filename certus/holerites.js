@@ -34,7 +34,7 @@ const MONTHS_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 's
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = v => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-const asArray = d => Array.isArray(d) ? d : (Array.isArray(d?.items) ? d.items : (Array.isArray(d?.companies) ? d.companies : (Array.isArray(d?.batches) ? d.batches : (Array.isArray(d?.mirrors) ? d.mirrors : (Array.isArray(d?.rows) ? d.rows : [])))));
+const asArray = d => Array.isArray(d) ? d : (Array.isArray(d?.items) ? d.items : (Array.isArray(d?.companies) ? d.companies : (Array.isArray(d?.batches) ? d.batches : (Array.isArray(d?.mirrors) ? d.mirrors : (Array.isArray(d?.periods) ? d.periods : (Array.isArray(d?.rows) ? d.rows : []))))));
 
 function validCompetence(c) {
   const m = String(c || '').match(/^(\d{4})-(0[1-9]|1[0-2])$/);
@@ -142,6 +142,22 @@ function canManageAccountingUser(user) {
   if (user.role === 'employee' || user.role === 'accounting') return false;
   return PUBLISH_ROLES.has(user.role) || user.support_session === true;
 }
+/* Resposta da associação (API): message pronta + link_state
+   created|linked|already_active|reactivated. A tela mostra a message da
+   API; sem ela (API antiga), cai para o texto equivalente pelo link_state
+   ou pelo created_account. */
+const ACCOUNTING_LINK_MESSAGES = Object.freeze({
+  created: 'Contabilidade criada e associada a esta empresa. Entregue a senha temporária a ela: no primeiro acesso ela cria a senha definitiva.',
+  linked: 'Esta contabilidade já tinha acesso à Certus e foi associada a esta empresa. A senha atual dela continua a mesma — nenhuma senha nova foi criada.',
+  already_active: 'Esta contabilidade já estava associada a esta empresa. Nada foi alterado e a senha dela continua a mesma.',
+  reactivated: 'O vínculo desta contabilidade com esta empresa foi reativado. A senha atual dela continua a mesma — nenhuma senha nova foi criada.',
+});
+function accountingLinkFeedback(data) {
+  const linkState = ACCOUNTING_LINK_MESSAGES[data?.link_state] ? data.link_state
+    : (data?.created_account ? 'created' : 'linked');
+  const message = String(data?.message || '').trim() || ACCOUNTING_LINK_MESSAGES[linkState];
+  return { link_state: linkState, message };
+}
 function canPublish(role, batch, items) {
   if (role === 'accounting') return { ok: false, reason: 'Quem publica é o RH/gestão da empresa. Avise a empresa que o lote está pronto para conferência.' };
   if (!PUBLISH_ROLES.has(role)) return { ok: false, reason: 'Seu perfil não publica holerites.' };
@@ -176,23 +192,69 @@ function panelSummary(rows, counters) {
 }
 const EMPLOYEE_STATUS_LABELS = { active: 'Ativo', leave: 'Afastado', inactive: 'Desligado' };
 const employeeStatusLabel = status => EMPLOYEE_STATUS_LABELS[status] || '';
-/* Espelhos de ponto da contabilidade: SÓ competências já fechadas pela
-   empresa (mês aberto não aparece). GET .../companies/:companyId/mirrors
-   -> {mirrors:[{competence,employees_total,employees_closed,closed_at,
-   employees:[{employee_id,employee_name,...}]}]}; download autenticado em
-   GET .../mirrors/:competence/download[?employee_id=] (PDF, sem header). */
-const mirrorsPath = companyId => '/api/accounting/companies/' + encodeURIComponent(companyId) + '/mirrors';
-const mirrorsDownloadPath = (companyId, competence) => mirrorsPath(companyId) + '/' + encodeURIComponent(competence) + '/download';
+/* Espelhos de ponto da contabilidade, consulta POR PERÍODO (contrato da
+   API, PR certus-api #310):
+   - GET .../companies/:companyId/mirrors?competence=AAAA-MM -> {mirrors:[
+     um período]}. Sem query: competências com fechamento + mês atual
+     (lista de outros períodos). Também aceita ?from=AAAA-MM&to=AAAA-MM.
+   - Cada período: {competence, status:'available'|'awaiting_closure',
+     status_label:'Disponível'|'Aguardando fechamento', available, reason,
+     message, employees_total, employees_closed, employees_pending,
+     closed_at, employees:[{employee_id,employee_name,...}]}.
+   - Aguardando fechamento: employees [], closed_at null e NENHUM download
+     (a API responde 403). Download só com status 'available':
+     GET .../mirrors/:competence/download[?employee_id=] (PDF, sem header). */
+const mirrorsPath = (companyId, competence) =>
+  '/api/accounting/companies/' + encodeURIComponent(companyId) + '/mirrors' +
+  (validCompetence(competence) ? '?competence=' + encodeURIComponent(competence) : '');
+const mirrorsPeriodPath = mirrorsPath;
+const mirrorsDownloadPath = (companyId, competence) =>
+  '/api/accounting/companies/' + encodeURIComponent(companyId) + '/mirrors/' +
+  encodeURIComponent(competence) + '/download';
+function mirrorStatus(m) {
+  if (m?.status === 'available' || m?.available === true) return 'available';
+  return 'awaiting_closure';
+}
+function normalizeMirror(m) {
+  if (!validCompetence(m?.competence)) return null;
+  const status = mirrorStatus(m);
+  const available = status === 'available';
+  const total = m.employees_total ?? null, closed = m.employees_closed ?? null;
+  const pending = m.employees_pending ?? (total != null && closed != null
+    ? Math.max(0, Number(total) - Number(closed)) : null);
+  return {
+    competence: m.competence, status, available, closed: available,
+    status_label: String(m.status_label || '').trim() ||
+      (available ? 'Disponível' : 'Aguardando fechamento'),
+    message: String(m.message || '').trim() || (available
+      ? 'Espelho fechado disponível para consulta e download.'
+      : 'A empresa ainda não fechou o ponto deste período. Assim que fechar, o espelho fica disponível aqui.'),
+    reason: m.reason || null,
+    closed_at: available ? (m.closed_at || null) : null,
+    employees_total: total, employees_closed: closed, employees_pending: pending,
+    // Aguardando nunca expõe colaborador nem download individual.
+    employees: available && Array.isArray(m.employees) ? m.employees.map(e => ({
+      employee_id: e?.employee_id ?? e?.id ?? '',
+      employee_name: e?.employee_name ?? e?.name ?? '',
+      employee_status: e?.employee_status ?? e?.status ?? '',
+      closed_at: e?.closed_at || null,
+    })).filter(e => e.employee_id !== '') : [],
+  };
+}
 function normalizeMirrors(data) {
-  return asArray(data)
-    .filter(m => validCompetence(m?.competence) && m.closed_at)
-    .map(m => ({
-      competence: m.competence, closed_at: m.closed_at,
-      employees_total: m.employees_total ?? null,
-      employees_closed: m.employees_closed ?? null,
-      employees: Array.isArray(m.employees) ? m.employees : [],
-    }))
-    .sort((a, b) => b.competence.localeCompare(a.competence));
+  const seen = new Set();
+  return asArray(data).map(normalizeMirror).filter(m => {
+    if (!m || seen.has(m.competence)) return false;
+    seen.add(m.competence); return true;
+  }).sort((a, b) => b.competence.localeCompare(a.competence));
+}
+/* Período consultado dentro da resposta {mirrors:[...]}. Sem o período na
+   resposta = aguardando fechamento (nunca libera download por ausência). */
+function normalizeMirrorPeriod(data, competence) {
+  const found = normalizeMirrors(data).find(m => m.competence === competence)
+    || normalizeMirror(data?.mirror || data?.period || data);
+  if (found && found.competence === competence) return found;
+  return normalizeMirror({ competence, status: 'awaiting_closure' });
 }
 function friendlyError(err) {
   const msg = String(err?.message || err || '');
@@ -208,21 +270,21 @@ const pure = Object.freeze({
   KINDS, kindLabel, MONTHS_SHORT, validCompetence, competenceLabel, currentCompetence,
   fmtBytes, fmtDateTime, maskCpfDisplay, validateFilesMeta, isPdfMagic,
   buildBatchPayload, companyHeaders, accountingLoginBody, normalizeCompanies,
-  batchSummary, canPublish, canManageAccountingUser, payslipState, isNewVersion, panelSummary, friendlyError,
+  batchSummary, canPublish, canManageAccountingUser, accountingLinkFeedback, payslipState, isNewVersion, panelSummary, friendlyError,
   employeeStatusLabel,
-  MAX_FILE_BYTES, MAX_TOTAL_BYTES, MAX_FILES, COMPANY_HEADER, mirrorsPath, mirrorsDownloadPath, normalizeMirrors,
+  MAX_FILE_BYTES, MAX_TOTAL_BYTES, MAX_FILES, COMPANY_HEADER, mirrorsPath, mirrorsPeriodPath, mirrorsDownloadPath, mirrorStatus, normalizeMirror, normalizeMirrors, normalizeMirrorPeriod,
 });
 if (typeof window !== 'undefined') window.CertusHoleritesPure = pure;
 if (typeof document === 'undefined') return; // testes (node) só usam a lógica pura
 
 /* ===== Modal próprio (confirmação, seletores, senha) ===== */
 let modalSeq = 0;
-function openModal(build) {
+function openModal(build, opts = {}) {
   return new Promise(resolve => {
     const overlay = document.createElement('div');
     overlay.className = 'hol-overlay';
     const card = document.createElement('section');
-    card.className = 'hol-modal';
+    card.className = 'hol-modal' + (opts.wide ? ' hol-modal-wide' : '');
     card.setAttribute('role', 'dialog');
     card.setAttribute('aria-modal', 'true');
     overlay.append(card);
@@ -235,6 +297,7 @@ function openModal(build) {
       document.removeEventListener('keydown', onKey, true);
       overlay.remove();
       document.body.style.overflow = prevOverflow;
+      try { opts.onClose?.(); } catch { /* limpeza da pré-visualização */ }
       resolve(value);
     };
     const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); close(null); } };
@@ -259,6 +322,46 @@ function infoModal({ title, bodyHtml, okLabel = 'Entendi' }) {
       '<div class="hol-actions"><button type="button" class="hol-btn primary" data-ok data-autofocus>' + esc(okLabel) + '</button></div>';
     card.querySelector('[data-ok]').onclick = () => close(true);
   });
+}
+/* Pré-visualização de PDF em modal próprio: abre e confere SEM baixar.
+   O arquivo vem como blob autenticado (ou arquivo local ainda não enviado)
+   e aparece num iframe blob: (a CSP do portal já permite frame-src blob:).
+   Baixar é ação separada e explícita, no botão "Baixar PDF" do modal.
+   Se o navegador do celular não mostrar o PDF embutido, "Abrir em nova
+   aba" mostra o mesmo blob sem forçar download. */
+function pdfPreviewModal({ title, subtitle = '', loadBlob, downloadName = 'holerite.pdf' }) {
+  let objectUrl = '';
+  return openModal((card, close) => {
+    card.innerHTML = '<div class="hol-pdf-head"><div><h2>' + esc(title) + '</h2>' +
+      (subtitle ? '<p>' + esc(subtitle) + '</p>' : '') + '</div>' +
+      '<button type="button" class="hol-pdf-close" data-close aria-label="Fechar pré-visualização">×</button></div>' +
+      '<div class="hol-pdf-body"><div class="hol-loading"><span class="hol-spinner" aria-hidden="true"></span>Abrindo o PDF para conferência…</div></div>' +
+      '<div class="hol-actions"><button type="button" class="hol-btn" data-close>Fechar</button></div>';
+    card.querySelectorAll('[data-close]').forEach(b => b.onclick = () => close(null));
+    const body = card.querySelector('.hol-pdf-body');
+    const actions = card.querySelector('.hol-actions');
+    Promise.resolve().then(loadBlob).then(blob => {
+      if (!card.isConnected) return;
+      if (!blob || !blob.size) throw Error('O PDF veio vazio. Tente de novo; se continuar, peça para a contabilidade reenviar o arquivo.');
+      objectUrl = URL.createObjectURL(blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' }));
+      body.innerHTML = '<iframe class="hol-pdf-frame" title="Pré-visualização do PDF: ' + esc(title) + '" src="' + objectUrl + '#toolbar=0&navpanes=0"></iframe>' +
+        '<p class="hol-pdf-fallback">Não apareceu o PDF aqui dentro? <a href="' + objectUrl + '" target="_blank" rel="noopener">Abrir em nova aba</a> — continua sendo só visualização, sem baixar.</p>';
+      actions.innerHTML = '<button type="button" class="hol-btn" data-close>Fechar</button>' +
+        '<a class="hol-btn primary hol-btn-link" href="' + objectUrl + '" download="' + esc(downloadName) + '">Baixar PDF</a>';
+      actions.querySelector('[data-close]').onclick = () => close(null);
+    }).catch(e => {
+      if (!card.isConnected) return;
+      body.innerHTML = '<div class="hol-error" role="alert"><strong>Não foi possível abrir o PDF</strong><p>' + esc(friendlyError(e)) + '</p></div>';
+    });
+  }, { wide: true, onClose: () => { if (objectUrl) setTimeout(() => URL.revokeObjectURL(objectUrl), 4000); } });
+}
+/* Baixar de verdade (ação separada da visualização): blob + download. */
+function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.target = '_blank'; a.rel = 'noopener';
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 /* Seletor próprio pesquisável (empresa, tipo, colaborador). */
 function pickModal({ title, hint = '', options, selectedId = '', searchable = false, searchPlaceholder = 'Buscar…' }) {
@@ -359,8 +462,12 @@ function makeClient(ctx) {
     if (!r.ok) { const d = await r.json().catch(() => ({})); throw Error(friendlyError(new Error(d.error || 'Não foi possível baixar o PDF agora.'))); }
     return r.blob();
   }
-  async function downloadPdf(id) {
-    const r = await fetch(ctx.apiBase + '/api/payslips/' + encodeURIComponent(id) + '/download',
+  /* Mesmo PDF autenticado serve para pré-visualizar (modal, sem baixar) e
+     para baixar. Na visualização vai ?preview=1 para a API poder auditar
+     como visualização, não download; API sem esse parâmetro ignora e
+     devolve o PDF igual. */
+  async function downloadPdf(id, opts = {}) {
+    const r = await fetch(ctx.apiBase + '/api/payslips/' + encodeURIComponent(id) + '/download' + (opts.preview ? '?preview=1' : ''),
       { headers: { Authorization: 'Bearer ' + ctx.getToken(), Accept: 'application/pdf', ...companyHeaders(role, companyId) }, cache: 'no-store' });
     if (r.status === 401) { ctx.onSessionExpired?.(); throw Error('Sua sessão expirou por segurança. Entre novamente para continuar.'); }
     if (!r.ok) { const d = await r.json().catch(() => ({})); throw Error(friendlyError(new Error(d.error || 'Não foi possível abrir o PDF agora.'))); }
@@ -395,7 +502,7 @@ function mount(root, ctx) {
     sending: false, progress: 0, sendError: '', lastPayload: null,
     batches: null, batch: null, items: [], itemFilter: 'all', itemSearch: '', itemShown: PAGE,
     panelCompetence: currentCompetence(), panel: null, panelSearch: '', panelShown: PAGE,
-    accountingUsers: null, employeesCache: null, busy: false, mirrors: null, busyMirror: '', batchWarning: '', panelCounters: null,
+    accountingUsers: null, employeesCache: null, busy: false, mirrors: null, mirrorPeriod: null, mirrorCompetence: currentCompetence(), busyMirror: '', busyPreview: '', batchWarning: '', panelCounters: null,
   };
   const companyName = () => isAccounting ? (state.company?.name || '') : (ctx.user?.company?.name || 'Sua empresa');
   const say = (msg, bad) => ctx.onMessage?.(msg, bad);
@@ -408,7 +515,7 @@ function mount(root, ctx) {
   }
   function tabs() {
     const defs = [['enviar', 'Enviar lote'], ['lotes', 'Lotes'], ['ciencia', 'Ciência dos colaboradores']];
-    if (isAccounting) defs.push(['espelhos', 'Espelhos de ponto fechados']);
+    if (isAccounting) defs.push(['espelhos', 'Espelhos de ponto']);
     if (canManageAccounting) defs.push(['contabilidade', 'Cadastrar contabilidade']);
     return '<div class="hol-tabs" role="tablist" aria-label="Holerites">' + defs.map(([k, label]) =>
       '<button type="button" role="tab" class="hol-tab" data-tab="' + k + '" aria-selected="' + (state.tab === k) + '">' + label + '</button>').join('') + '</div>';
@@ -462,7 +569,7 @@ function mount(root, ctx) {
     state.company = company;
     client.setCompany(company.id);
     state.files = []; state.batches = null; state.batch = null; state.items = [];
-    state.panel = null; state.panelCounters = null; state.mirrors = null; state.employeesCache = null; state.batchWarning = ''; state.sendError = ''; state.lastPayload = null;     state.tab = 'enviar';
+    state.panel = null; state.panelCounters = null; state.mirrors = null; state.mirrorPeriod = null; state.employeesCache = null; state.batchWarning = ''; state.sendError = ''; state.lastPayload = null;     state.tab = 'enviar';
     const org = document.querySelector('#org'); if (org) org.textContent = company.name;
     const crumb = document.querySelector('#crumb'); if (crumb) crumb.textContent = company.name;
     draw();
@@ -497,7 +604,9 @@ function mount(root, ctx) {
       '<p class="hol-hint">Até ' + fmtBytes(MAX_FILE_BYTES) + ' por arquivo, ' + fmtBytes(MAX_TOTAL_BYTES) + ' no envio e ' + MAX_FILES + ' arquivos. Se passar, envie em dois lotes.</p></div>' +
       (state.files.length ? '<div class="hol-files">' + state.files.map((f, i) =>
         '<div class="hol-file"><div><b>' + esc(f.name) + '</b><small>' + fmtBytes(f.size) + '</small></div>' +
-        '<button type="button" data-remove-file="' + i + '" ' + (state.sending ? 'disabled' : '') + '>Remover</button></div>').join('') + '</div>' : '') +
+        '<span class="hol-file-actions"><button type="button" data-preview-file="' + i + '" ' + (state.sending ? 'disabled' : '') + '>Visualizar</button>' +
+        '<button type="button" data-remove-file="' + i + '" ' + (state.sending ? 'disabled' : '') + '>Remover</button></span></div>').join('') + '</div>' +
+        '<p class="hol-hint">Toque em “Visualizar” para conferir o PDF aqui mesmo, antes de enviar. Visualizar não envia nem baixa nada.</p>' : '') +
       (check && !check.ok ? '<div class="hol-error" role="alert"><strong>Confira os arquivos</strong>' + check.errors.map(e => '<p>' + esc(e) + '</p>').join('') + '</div>' : '') +
       (state.sending ? '<div class="hol-progress" role="progressbar" aria-valuenow="' + state.progress + '" aria-valuemin="0" aria-valuemax="100"><div style="width:' + state.progress + '%"></div></div>' +
         '<p class="hol-muted">Enviando para ' + esc(companyName()) + '… ' + state.progress + '%. Não feche esta tela.</p>' +
@@ -605,12 +714,15 @@ function mount(root, ctx) {
       return '<div class="hol-row"><div class="hol-row-main"><b>' + esc(i.employee_name || i.source_file_name || 'Holerite sem nome') + '</b>' +
         '<small>' + [i.cpf_masked ? 'CPF ' + esc(maskCpfDisplay(i.cpf_masked)) : '', employeeStatusLabel(i.employee_status), i.source_file_name || '', i.page_number ? 'página ' + i.page_number : '', discarded || published || matched ? '' : (i.reason_label || 'Não casou com nenhum colaborador.')].filter(Boolean).join(' · ') + '</small></div>' +
         '<span class="hol-chip ' + chip[1] + '">' + chip[0] + '</span>' +
+        '<div class="hol-actions"><button type="button" class="hol-btn" data-preview-item="' + esc(i.id) + '" ' + (state.busyPreview ? 'disabled' : '') + '>' +
+          (state.busyPreview === String(i.id) ? 'Abrindo…' : 'Visualizar PDF') + '</button>' +
         (!discarded && !published ?
-          '<div class="hol-actions"><button type="button" class="hol-btn" data-assign="' + esc(i.id) + '">' + (matched ? 'Trocar colaborador' : 'Atribuir colaborador') + '</button>' +
-          '<button type="button" class="hol-btn ghost" data-discard="' + esc(i.id) + '">Descartar</button></div>' : '') + '</div>';
+          '<button type="button" class="hol-btn" data-assign="' + esc(i.id) + '">' + (matched ? 'Trocar colaborador' : 'Atribuir colaborador') + '</button>' +
+          '<button type="button" class="hol-btn ghost" data-discard="' + esc(i.id) + '">Descartar</button>' : '') +
+        '</div></div>';
     };
     return '<section class="hol-card"><h3>Conferência — ' + esc(competenceLabel(b.competence)) + ' · ' + esc(kindLabel(b.kind)) + '</h3>' +
-      '<p class="hol-muted">Empresa: <strong>' + esc(companyName()) + '</strong>. Só os casados são publicados. Quem estiver errado, atribua ao colaborador certo ou descarte.</p>' +
+      '<p class="hol-muted">Empresa: <strong>' + esc(companyName()) + '</strong>. Toque em “Visualizar PDF” para abrir e conferir cada holerite antes de atribuir ou publicar — visualizar não baixa o arquivo. Só os casados são publicados; quem estiver errado, atribua ao colaborador certo ou descarte.</p>' +
       (state.batchWarning ? '<div class="hol-notice"><strong>Atenção:</strong> ' + esc(state.batchWarning) + '</div>' : '') +
       '<div class="hol-summary"><span class="hol-chip ok">' + s.matched + ' casado(s)</span><span class="hol-chip warn">' + s.unmatched + ' sem colaborador</span>' +
       (s.published ? '<span class="hol-chip ok">' + s.published + ' publicado(s)</span>' : '') +
@@ -627,6 +739,34 @@ function mount(root, ctx) {
       (PUBLISH_ROLES.has(role) && !pub.ok ? '<p class="hol-block-reason">' + esc(pub.reason) + '</p>' : '') +
       (PUBLISH_ROLES.has(role) && pub.ok && pub.reason ? '<p class="hol-block-reason">' + esc(pub.reason) + '</p>' : '') +
       '</section>';
+  }
+  /* Pré-visualização na conferência: abre o PDF do item no modal, sem
+     baixar. Vale para casado, sem colaborador e já publicado. */
+  async function previewItem(itemId) {
+    const item = state.items.find(i => String(i.id) === String(itemId));
+    state.busyPreview = String(itemId); draw();
+    try {
+      await pdfPreviewModal({
+        title: item?.employee_name || item?.source_file_name || 'Holerite',
+        subtitle: [companyName(), competenceLabel(state.batch?.competence), kindLabel(state.batch?.kind),
+          item?.cpf_masked ? 'CPF ' + maskCpfDisplay(item.cpf_masked) : '',
+          item?.page_number ? 'página ' + item.page_number : ''].filter(Boolean).join(' · '),
+        downloadName: 'holerite-' + (state.batch?.competence || 'certus') + '-' + (state.batch?.kind || 'mensal') + '.pdf',
+        loadBlob: () => client.downloadPdf(itemId, { preview: true }),
+      });
+    } finally { state.busyPreview = ''; if (alive()) draw(); }
+  }
+  /* Pré-visualização do arquivo escolhido, ainda no aparelho, antes de
+     enviar o lote: nada sai do celular nesta conferência. */
+  async function previewLocalFile(index) {
+    const f = state.files[Number(index)];
+    if (!f?.file) return;
+    await pdfPreviewModal({
+      title: f.name,
+      subtitle: companyName() + ' · ' + competenceLabel(state.competence) + ' · ' + kindLabel(state.kind) + ' · ainda não enviado',
+      downloadName: f.name,
+      loadBlob: async () => f.file,
+    });
   }
   async function assignItem(itemId) {
     try {
@@ -760,9 +900,10 @@ function mount(root, ctx) {
     try {
       const d = await client.request('/api/accounting/users', { method: 'POST', body: { name, email } });
       state.busy = false;
+      const feedback = accountingLinkFeedback(d);
       if (d?.temporary_password && d?.show_once) {
         await openModal((card, close) => {
-          card.innerHTML = '<h2>Contabilidade associada</h2><p>Criamos o acesso de <strong>' + esc(email) + '</strong>. Passe esta senha temporária para a contabilidade por um canal seguro — ela aparece só agora:</p>' +
+          card.innerHTML = '<h2>Contabilidade associada</h2><p>' + esc(feedback.message) + '</p><p>Acesso de <strong>' + esc(email) + '</strong>. Passe esta senha temporária para a contabilidade por um canal seguro — ela aparece só agora:</p>' +
             '<div class="hol-temp-pass">' + esc(d.temporary_password) + '</div>' +
             '<p>Ela entra com e-mail e essa senha (sem identificador da empresa) e troca a senha no primeiro acesso.</p>' +
             '<div class="hol-actions"><button type="button" class="hol-btn" data-copy>Copiar senha</button>' +
@@ -774,7 +915,7 @@ function mount(root, ctx) {
           card.querySelector('[data-ok]').onclick = () => close(true);
         });
       } else {
-        say(d?.created_account ? 'Contabilidade associada.' : 'Contabilidade associada. Esse e-mail já tinha conta, então só vinculamos a esta empresa — a senha dela não foi alterada.');
+        say(feedback.message);
       }
       await loadAccountingUsers();
     } catch (e) { state.busy = false; say(friendlyError(e), true); if (alive()) draw(); }
@@ -792,45 +933,69 @@ function mount(root, ctx) {
     state.busy = false; if (alive()) draw();
   }
 
-  /* ---------- Contabilidade: espelhos de ponto fechados ---------- */
+  /* ---------- Contabilidade: espelhos de ponto por período ----------
+     status 'available' = baixar liberado. 'awaiting_closure' mostra a
+     message da API, sem download (a API também nega com 403). O seletor
+     consulta ?competence=AAAA-MM; a lista sem query traz os outros. */
   async function loadMirrors() {
-    state.mirrors = null; draw();
-    try { state.mirrors = normalizeMirrors(await client.request(mirrorsPath(state.company.id), { skipCompany: true })); }
-    catch (e) { state.mirrors = { error: friendlyError(e) }; }
+    state.mirrors = null; state.mirrorPeriod = null; draw();
+    const competence = state.mirrorCompetence;
+    try {
+      // Período escolhido no seletor: consulta direta por competence.
+      const d = await client.request(mirrorsPath(state.company.id, competence), { skipCompany: true });
+      state.mirrorPeriod = normalizeMirrorPeriod(d, competence);
+      // Outros períodos: lista padrão da API (fechamentos + mês atual).
+      // Se ela falhar, o período consultado continua valendo sozinho.
+      try {
+        state.mirrors = normalizeMirrors(await client.request(mirrorsPath(state.company.id), { skipCompany: true }));
+      } catch { state.mirrors = [state.mirrorPeriod]; }
+    } catch (e) {
+      state.mirrors = { error: friendlyError(e) }; state.mirrorPeriod = null;
+    }
     if (alive()) draw();
   }
-  function drawMirrors() {
-    const head = '<section class="hol-card"><h3>Espelhos de ponto fechados</h3>' +
-      '<p class="hol-muted">Aqui aparecem só os meses que <strong>' + esc(companyName()) + '</strong> já fechou no Certus. ' +
-      'Mês ainda aberto não aparece: ele só fica disponível para a contabilidade depois que a empresa fecha o ponto daquele mês.</p>';
-    if (state.mirrors === null) return head + loading('Buscando os espelhos fechados…') + '</section>';
-    if (state.mirrors.error) return head + errorBox(state.mirrors.error, 'reload-mirrors') + '</section>';
-    if (!state.mirrors.length) return head + '<div class="hol-empty"><strong>Nenhum espelho fechado ainda</strong>' +
-      '<p>Quando a empresa fechar o ponto de um mês, o espelho aparece aqui para você baixar. Se o fechamento já era para ter acontecido, fale com a gestão da empresa.</p></div></section>';
-    return head + state.mirrors.map(m =>
-      '<div class="hol-row"><div class="hol-row-main"><b>' + esc(competenceLabel(m.competence)) + '</b>' +
-      '<small>' + ['Fechado pela empresa em ' + fmtDateTime(m.closed_at),
-        m.employees_total != null ? m.employees_closed + ' de ' + m.employees_total + ' colaborador(es) fechado(s)' : ''].filter(Boolean).join(' · ') + '</small></div>' +
-      '<span class="hol-chip ok">Fechado</span>' +
-      '<div class="hol-actions"><button type="button" class="hol-btn primary" data-mirror="' + esc(m.competence) + '" ' + (state.busyMirror ? 'disabled' : '') + '>' +
-      (state.busyMirror === m.competence ? 'Baixando…' : 'Baixar espelho da equipe (PDF)') + '</button></div></div>' +
-      (m.employees.length ? '<div class="hol-files">' + m.employees.map(e =>
+  function mirrorRow(m, isConsulted) {
+    const available = m.status === 'available';
+    return '<div class="hol-row"><div class="hol-row-main"><b>' + esc(competenceLabel(m.competence)) + '</b>' +
+      '<small>' + [esc(m.message),
+        available && m.closed_at ? 'Fechado pela empresa em ' + fmtDateTime(m.closed_at) : '',
+        m.employees_total != null ? (m.employees_closed ?? 0) + ' de ' + m.employees_total + ' colaborador(es) fechado(s)' +
+          (m.employees_pending ? ' · ' + m.employees_pending + ' pendente(s)' : '') : '']
+        .filter(Boolean).join(' · ') + '</small></div>' +
+      '<span class="hol-chip ' + (available ? 'ok' : 'warn') + '">' + esc(m.status_label) + '</span>' +
+      (available
+        ? '<div class="hol-actions"><button type="button" class="hol-btn primary" data-mirror="' + esc(m.competence) + '" ' + (state.busyMirror ? 'disabled' : '') + '>' +
+          (state.busyMirror === m.competence ? 'Baixando…' : 'Baixar espelho da equipe (PDF)') + '</button></div>'
+        : (isConsulted ? '' : '<div class="hol-actions"><button type="button" class="hol-btn" data-mirror-period="' + esc(m.competence) + '">Consultar este período</button></div>')) +
+      '</div>' +
+      (available && m.employees.length ? '<div class="hol-files">' + m.employees.map(e =>
         '<div class="hol-file"><div><b>' + esc(e.employee_name) + '</b><small>' +
         [employeeStatusLabel(e.employee_status), e.closed_at ? 'fechado em ' + fmtDateTime(e.closed_at) : ''].filter(Boolean).join(' · ') + '</small></div>' +
-        '<button type="button" data-mirror-employee="' + esc(m.competence) + '|' + esc(e.employee_id) + '" ' + (state.busyMirror ? 'disabled' : '') + '>Baixar individual</button></div>').join('') + '</div>' : '')
-    ).join('') + '</section>';
+        '<button type="button" data-mirror-employee="' + esc(m.competence) + '|' + esc(e.employee_id) + '" ' + (state.busyMirror ? 'disabled' : '') + '>Baixar individual</button></div>').join('') + '</div>' : '');
+  }
+  function drawMirrors() {
+    const head = '<section class="hol-card"><h3>Espelhos de ponto</h3>' +
+      '<p class="hol-muted">Consulte o espelho de <strong>' + esc(companyName()) + '</strong> por período. ' +
+      'Período <strong>disponível</strong> (ponto fechado pela empresa) pode baixar; período ' +
+      '<strong>aguardando fechamento</strong> mostra o motivo e só libera depois que a empresa fecha o ponto daquele mês.</p>' +
+      '<div class="hol-field"><span>Período</span><button type="button" class="hol-pick" data-act="pick-mirror-competence"><span>' +
+      esc(competenceLabel(state.mirrorCompetence)) + '</span><span class="hol-chev" aria-hidden="true">›</span></button></div>';
+    if (state.mirrors === null) return head + loading('Consultando o período…') + '</section>';
+    if (state.mirrors.error) return head + errorBox(state.mirrors.error, 'reload-mirrors') + '</section>';
+    const consulted = state.mirrorPeriod || normalizeMirrorPeriod(null, state.mirrorCompetence);
+    const others = state.mirrors.filter(m => m.competence !== consulted.competence);
+    return head + mirrorRow(consulted, true) +
+      (others.length
+        ? '<h3 class="hol-subhead">Outros períodos</h3>' + others.map(m => mirrorRow(m, false)).join('')
+        : '<p class="hol-muted">Nenhum outro período para mostrar ainda. Consulte outro mês pelo seletor acima.</p>') +
+      '</section>';
   }
   async function downloadMirror(competence, employeeId = '') {
     state.busyMirror = competence; draw();
     try {
       const blob = await client.downloadPath(mirrorsDownloadPath(state.company.id, competence) +
         (employeeId ? '?employee_id=' + encodeURIComponent(employeeId) : ''));
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = 'espelho-ponto-' + competence + '.pdf';
-      a.target = '_blank'; a.rel = 'noopener';
-      document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      saveBlob(blob, 'espelho-ponto-' + competence + '.pdf');
       say('Espelho de ' + competenceLabel(competence) + ' baixado.');
     } catch (e) { say(friendlyError(e), true); }
     state.busyMirror = ''; if (alive()) draw();
@@ -872,6 +1037,7 @@ function mount(root, ctx) {
         else { draw(); setTimeout(focusForm, 60); }
       },
       'reload-mirrors': loadMirrors,
+      'pick-mirror-competence': async () => { const c = await competenceModal(state.mirrorCompetence); if (c) { state.mirrorCompetence = c; loadMirrors(); } },
       'pick-competence': async () => { const c = await competenceModal(state.competence); if (c) { state.competence = c; draw(); } },
       'pick-panel-competence': async () => { const c = await competenceModal(state.panelCompetence); if (c) { state.panelCompetence = c; state.panelShown = PAGE; loadPanel(); } },
       'pick-kind': async () => {
@@ -899,10 +1065,13 @@ function mount(root, ctx) {
       state.lastPayload = null; draw();
     });
     root.querySelectorAll('[data-open-batch]').forEach(b => b.onclick = () => openBatch(b.dataset.openBatch));
+    root.querySelectorAll('[data-preview-item]').forEach(b => b.onclick = () => previewItem(b.dataset.previewItem));
+    root.querySelectorAll('[data-preview-file]').forEach(b => b.onclick = () => previewLocalFile(b.dataset.previewFile));
     root.querySelectorAll('[data-assign]').forEach(b => b.onclick = () => assignItem(b.dataset.assign));
     root.querySelectorAll('[data-discard]').forEach(b => b.onclick = () => discardItem(b.dataset.discard));
     root.querySelectorAll('[data-revoke]').forEach(b => b.onclick = () => revokeAccounting(b.dataset.revoke));
     root.querySelectorAll('[data-mirror]').forEach(b => b.onclick = () => downloadMirror(b.dataset.mirror));
+    root.querySelectorAll('[data-mirror-period]').forEach(b => b.onclick = () => { state.mirrorCompetence = b.dataset.mirrorPeriod; loadMirrors(); });
     root.querySelectorAll('[data-mirror-employee]').forEach(b => b.onclick = () => {
       const [competence, employeeId] = b.dataset.mirrorEmployee.split('|');
       downloadMirror(competence, employeeId);
@@ -946,13 +1115,15 @@ function mountEmployee(root, ctx) {
            : st === 'visualizado' ? 'Você já visualizou'
            : st === 'substituido' ? 'Vale a versão atual deste holerite' : 'Novo'].filter(Boolean).join(' · ') +
         '</small></div><span class="hol-chip ' + chip[1] + '">' + chip[0] + '</span></div>' +
-        '<div class="hol-actions"><button type="button" class="hol-btn" data-open="' + esc(r.id) + '" ' + (state.busyId ? 'disabled' : '') + '>Abrir / baixar PDF</button>' +
+        '<div class="hol-actions"><button type="button" class="hol-btn" data-view-pdf="' + esc(r.id) + '" ' + (state.busyId ? 'disabled' : '') + '>Visualizar</button>' +
+        '<button type="button" class="hol-btn" data-download-pdf="' + esc(r.id) + '" ' + (state.busyId ? 'disabled' : '') + '>Baixar</button>' +
         (st !== 'ciente' && st !== 'substituido' ? '<button type="button" class="hol-btn primary" data-ack="' + esc(r.id) + '" ' + (state.busyId ? 'disabled' : '') + '>Recebi e estou ciente</button>' : '') +
         '</div></article>';
     }).join('');
     root.innerHTML = '<div class="hol"><p class="hol-muted">Só você vê os seus holerites. A ciência confirma que você recebeu e viu o documento.</p>' + body + '</div>';
     root.querySelector('[data-act="reload"]')?.addEventListener('click', load);
-    root.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openPdf(b.dataset.open));
+    root.querySelectorAll('[data-view-pdf]').forEach(b => b.onclick = () => viewPdf(b.dataset.viewPdf));
+    root.querySelectorAll('[data-download-pdf]').forEach(b => b.onclick = () => downloadPdfFile(b.dataset.downloadPdf));
     root.querySelectorAll('[data-ack]').forEach(b => b.onclick = () => ack(b.dataset.ack));
   }
   async function load() {
@@ -963,21 +1134,37 @@ function mountEmployee(root, ctx) {
     } catch (e) { state.rows = { error: friendlyError(e) }; }
     if (alive()) draw();
   }
-  async function openPdf(id) {
+  /* Visualizar: abre no modal, só vê — NÃO baixa o arquivo. Registra a
+     visualização (viewed_at) igual a antes. Baixar é o botão ao lado. */
+  async function viewPdf(id) {
+    const row = (state.rows || []).find(r => String(r.id) === String(id));
+    state.busyId = id; draw();
+    try {
+      await pdfPreviewModal({
+        title: 'Holerite de ' + competenceLabel(row?.competence),
+        subtitle: kindLabel(row?.kind) + (row?.version > 1 ? ' · versão ' + row.version : '') +
+          ' · você está só visualizando, nada foi baixado',
+        downloadName: 'holerite-' + (row?.competence || 'certus') + '-' + (row?.kind || 'mensal') + '.pdf',
+        loadBlob: async () => {
+          await client.request('/api/payslips/' + encodeURIComponent(id) + '/view', { method: 'POST', body: {} }).catch(() => {});
+          const blob = await client.downloadPdf(id, { preview: true });
+          if (row && payslipState(row) === 'novo') row.viewed_at = new Date().toISOString();
+          return blob;
+        },
+      });
+      if (row && payslipState(row) === 'visualizado') say('Confira os valores e, estando certo, toque em “Recebi e estou ciente”.');
+    } finally { state.busyId = ''; if (alive()) draw(); }
+  }
+  /* Baixar: salva o PDF no aparelho, sem abrir a pré-visualização. */
+  async function downloadPdfFile(id) {
     state.busyId = id; draw();
     try {
       await client.request('/api/payslips/' + encodeURIComponent(id) + '/view', { method: 'POST', body: {} }).catch(() => {});
       const blob = await client.downloadPdf(id);
       const row = (state.rows || []).find(r => String(r.id) === String(id));
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'holerite-' + (row?.competence || 'certus') + '-' + (row?.kind || 'mensal') + '.pdf';
-      a.target = '_blank'; a.rel = 'noopener';
-      document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      saveBlob(blob, 'holerite-' + (row?.competence || 'certus') + '-' + (row?.kind || 'mensal') + '.pdf');
       if (row && payslipState(row) === 'novo') row.viewed_at = new Date().toISOString();
-      say('PDF aberto. Confira os valores e, estando certo, toque em “Recebi e estou ciente”.');
+      say('Holerite baixado. Confira os valores e, estando certo, toque em “Recebi e estou ciente”.');
     } catch (e) { say(friendlyError(e), true); }
     state.busyId = ''; if (alive()) draw();
   }

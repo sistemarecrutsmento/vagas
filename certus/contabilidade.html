@@ -5,56 +5,116 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://certus-api.onrender.com; form-action 'self'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#191316">
+<meta name="theme-color" content="#7B0636">
 <meta name="description" content="Certus by VagasIO — acesso da contabilidade, só com e-mail e senha.">
 <title>Contabilidade · Certus by VagasIO</title>
 <link rel="icon" href="./certus-icon-white-192.png">
-<link rel="stylesheet" href="./contabilidade.css?v=contabilidade-20261224-v1">
+<link rel="stylesheet" href="./contabilidade.css?v=contabilidade-20261224-v2">
 </head>
 <body>
 <main class="acc-login">
   <section class="acc-brand" aria-label="Certus by VagasIO">
-    <img class="acc-logo" src="./certus-logo-white.png" alt="Certus by VagasIO">
-    <h1>Acesso da contabilidade</h1>
-    <p>Entre só com seu e-mail e senha. Depois você escolhe a empresa no painel “Minhas empresas” — holerites e espelhos de ponto já fechados, num lugar só.</p>
+    <div class="acc-brand-top">
+      <img class="acc-logo" src="./certus-logo-white.png" alt="Certus by VagasIO">
+      <span class="acc-badge">Acesso da contabilidade</span>
+    </div>
+    <div class="acc-brand-main">
+      <h1>A folha das suas empresas, num lugar só.</h1>
+      <p>Entre só com seu e-mail e senha. As empresas que associaram a sua contabilidade aparecem dentro do painel — sem digitar nome de empresa.</p>
+      <ul class="acc-features">
+        <li>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6M9 8h.01M15 8h.01M9 12h.01M15 12h.01"/></svg>
+          <span><strong>Minhas empresas</strong><small>Cada cliente separado, sem misturar lote de uma empresa com a outra.</small></span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h12v20l-2-1.6L14 22l-2-1.6L10 22l-2-1.6L6 22z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
+          <span><strong>Holerites com conferência</strong><small>Envie o PDF, confira colaborador por colaborador e acompanhe a ciência.</small></span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span><strong>Espelhos de ponto</strong><small>Consulte por período: fechado você baixa; aberto mostra “aguardando fechamento”.</small></span>
+        </li>
+      </ul>
+    </div>
+    <p class="acc-brand-foot">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg>
+      Acesso protegido: sua senha é só sua e a sessão fecha por segurança.
+    </p>
   </section>
-  <section class="acc-card" aria-labelledby="acc-title">
-    <h2 id="acc-title">Entrar</h2>
-    <p class="acc-sub">Sem nome da empresa: sua conta é sua, e as empresas que te associaram aparecem dentro.</p>
-    <div class="acc-message" id="acc-message" role="alert" hidden></div>
-    <form id="acc-login-form" novalidate>
-      <label>E-mail
-        <input name="email" type="email" autocomplete="username" inputmode="email" required placeholder="voce@contabilidade.com.br">
-      </label>
-      <label>Senha
-        <span class="acc-password">
-          <input name="password" type="password" autocomplete="current-password" required placeholder="Sua senha">
-          <button type="button" id="acc-show-password" aria-pressed="false">Mostrar</button>
-        </span>
-      </label>
-      <button class="acc-submit" type="submit" id="acc-submit">Entrar</button>
-      <button class="acc-link" type="button" id="acc-forgot">Esqueci minha senha</button>
-    </form>
-    <form id="acc-reset-form" hidden novalidate>
-      <p class="acc-sub">Informe seu e-mail: enviamos um código para você criar uma senha nova.</p>
-      <label>E-mail
-        <input name="email" type="email" autocomplete="username" inputmode="email" required placeholder="voce@contabilidade.com.br">
-      </label>
-      <button class="acc-submit" type="submit" id="acc-reset-request">Enviar código</button>
-      <div id="acc-reset-confirm" hidden>
-        <label>Código recebido por e-mail
-          <input name="code" type="text" autocomplete="one-time-code" inputmode="text">
-        </label>
-        <label>Nova senha
-          <input name="new_password" type="password" autocomplete="new-password" minlength="14" placeholder="Mínimo de 14 caracteres">
-        </label>
-        <button class="acc-submit" type="submit" id="acc-reset-confirm-btn">Criar senha nova</button>
+
+  <section class="acc-panel" aria-labelledby="acc-title">
+    <div class="acc-card">
+      <p class="acc-eyebrow">Contabilidade</p>
+      <h2 id="acc-title">Entrar na sua conta</h2>
+      <p class="acc-sub">Use o e-mail que a empresa associou no Certus. Primeiro acesso? Use a senha temporária que a empresa te passou — o sistema pede uma senha nova sua.</p>
+      <div class="acc-message" id="acc-message" role="alert" tabindex="-1" hidden></div>
+
+      <form id="acc-login-form" novalidate>
+        <div class="acc-field">
+          <label for="acc-email">E-mail</label>
+          <span class="acc-input">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+            <input id="acc-email" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" required placeholder="voce@contabilidade.com.br">
+          </span>
+        </div>
+        <div class="acc-field">
+          <label for="acc-password">Senha</label>
+          <span class="acc-input">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg>
+            <input id="acc-password" name="password" type="password" autocomplete="current-password" required placeholder="Sua senha">
+            <button type="button" class="acc-toggle" id="acc-show-password" aria-pressed="false" aria-label="Mostrar senha">Mostrar</button>
+          </span>
+          <small class="acc-hint" id="acc-caps" hidden>Atenção: Caps Lock está ligado.</small>
+        </div>
+        <button class="acc-submit" type="submit" id="acc-submit">Entrar</button>
+        <button class="acc-link" type="button" id="acc-forgot">Esqueci minha senha</button>
+      </form>
+
+      <form id="acc-reset-form" hidden novalidate>
+        <ol class="acc-steps" aria-label="Recuperar senha em dois passos">
+          <li id="acc-step-1" aria-current="step"><span>1</span>Receber o código</li>
+          <li id="acc-step-2"><span>2</span>Criar senha nova</li>
+        </ol>
+        <p class="acc-sub">Informe seu e-mail: enviamos um código para você criar uma senha nova.</p>
+        <div class="acc-field">
+          <label for="acc-reset-email">E-mail</label>
+          <span class="acc-input">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+            <input id="acc-reset-email" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" required placeholder="voce@contabilidade.com.br">
+          </span>
+        </div>
+        <button class="acc-submit" type="submit" id="acc-reset-request">Enviar código</button>
+        <div id="acc-reset-confirm" hidden>
+          <div class="acc-field">
+            <label for="acc-reset-code">Código recebido por e-mail</label>
+            <span class="acc-input">
+              <input id="acc-reset-code" name="code" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="Digite o código">
+            </span>
+          </div>
+          <div class="acc-field">
+            <label for="acc-new-password">Nova senha</label>
+            <span class="acc-input">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg>
+              <input id="acc-new-password" name="new_password" type="password" autocomplete="new-password" minlength="14" placeholder="Mínimo de 14 caracteres">
+              <button type="button" class="acc-toggle" id="acc-show-new-password" aria-pressed="false" aria-label="Mostrar senha nova">Mostrar</button>
+            </span>
+            <small class="acc-hint" id="acc-pass-hint">Use pelo menos 14 caracteres. Uma frase que só você sabe funciona bem.</small>
+          </div>
+          <button class="acc-submit" type="submit" id="acc-reset-confirm-btn">Criar senha nova</button>
+          <button class="acc-link" type="button" id="acc-reset-resend">Não chegou? Enviar o código de novo</button>
+        </div>
+        <button class="acc-link" type="button" id="acc-back-login">Voltar para entrar</button>
+      </form>
+
+      <div class="acc-note">
+        <strong>Ainda não tem acesso?</strong>
+        <span>Quem cria é a empresa cliente: peça para a gestão associar a sua contabilidade pelo seu e-mail, em Holerites → Cadastrar contabilidade.</span>
       </div>
-      <button class="acc-link" type="button" id="acc-back-login">Voltar para entrar</button>
-    </form>
-    <p class="acc-other">É da empresa ou colaborador? <a href="./">Entrar pela tela principal</a></p>
+      <p class="acc-other">É da empresa ou colaborador? <a href="./">Entrar pela tela principal</a></p>
+    </div>
+    <p class="acc-foot">Certus by VagasIO · a certeza em cada registro</p>
   </section>
 </main>
-<script src="./contabilidade.js?v=contabilidade-20261224-v1"></script>
+<script src="./contabilidade.js?v=contabilidade-20261224-v2"></script>
 </body>
 </html>

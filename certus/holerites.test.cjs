@@ -124,34 +124,110 @@ test('portal: sem modal/picker nativo, só as 6 cores, menu e service worker lig
   assert.match(js, /X-Certus-Company-Id/);
   assert.match(js, /\/api\/payslips\/employees/);
   assert.doesNotMatch(js, /request\('\/api\/employees/);
-  assert.match(index, /holerites\.js\?v=holerites-20261224-v3/);
-  assert.match(index, /holerites\.css\?v=holerites-20261224-v4/);
+  assert.match(index, /holerites\.js\?v=holerites-20261224-v6/);
+  assert.match(index, /holerites\.css\?v=holerites-20261224-v5/);
   assert.match(index, /company-documents\.js\?v=company-documents-20261224-v6/);
-  assert.match(sw, /certus-static-v213-holerites-visual-20261224-v5/);
-  assert.match(sw, /holerites\.js\?v=holerites-20261224-v3/);
-  assert.match(sw, /holerites\.css\?v=holerites-20261224-v4/);
+  assert.match(sw, /certus-static-v215-contabilidade-holerite-20261224-v3/);
+  assert.match(sw, /holerites\.js\?v=holerites-20261224-v6/);
+  assert.match(sw, /holerites\.css\?v=holerites-20261224-v5/);
   assert.match(sw, /company-documents\.js\?v=company-documents-20261224-v6/);
 });
 
-test('espelhos da contabilidade: só competência fechada, caminho centralizado', () => {
+test('espelhos por período: contrato da API (competence, available x awaiting_closure)', () => {
   const h = loadPure();
+  // Seletor consulta ?competence=AAAA-MM; sem competence, lista padrão.
   assert.equal(h.mirrorsPath('emp 1'), '/api/accounting/companies/emp%201/mirrors');
+  assert.equal(h.mirrorsPath('emp-1', '2026-12'),
+    '/api/accounting/companies/emp-1/mirrors?competence=2026-12');
+  assert.equal(h.mirrorsPeriodPath('emp-1', '2026-12'),
+    '/api/accounting/companies/emp-1/mirrors?competence=2026-12');
   assert.equal(h.mirrorsDownloadPath('emp-1', '2026-11'),
     '/api/accounting/companies/emp-1/mirrors/2026-11/download');
+  // Resposta real {mirrors:[...]} com status/status_label/message/contagens.
   const rows = h.normalizeMirrors({ mirrors: [
-    { competence: '2026-10', closed_at: '2026-11-05T13:00:00Z', employees_total: 2, employees_closed: 2,
-      employees: [{ employee_id: 'e1', employee_name: 'Pessoa Exemplo' }] },
-    { competence: '2026-12', closed_at: null }, // mês aberto: não aparece
-    { competence: '2026-11', closed_at: '2026-12-05T13:00:00Z', employees_total: 3, employees_closed: 3, employees: [] },
-    { competence: 'lixo', closed_at: '2026-12-05T13:00:00Z' },
+    { competence: '2026-11', status: 'available', status_label: 'Disponível', available: true,
+      message: 'Espelho fechado disponível para consulta e download.',
+      closed_at: '2026-12-05T13:00:00Z', employees_total: 2, employees_closed: 2, employees_pending: 0,
+      employees: [{ employee_id: 'e1', employee_name: 'Pessoa Exemplo', employee_status: 'active' }] },
+    { competence: '2026-12', status: 'awaiting_closure', status_label: 'Aguardando fechamento',
+      available: false, reason: 'partially_closed',
+      message: 'O ponto deste período ainda não foi fechado para todos os colaboradores.',
+      closed_at: null, employees_total: 3, employees_closed: 1, employees_pending: 2,
+      employees: [{ employee_id: 'e9', employee_name: 'Não Expõe' }] },
+    { competence: 'lixo', status: 'available' },
   ] });
-  assert.deepEqual(rows.map(r => r.competence), ['2026-11', '2026-10']);
-  assert.equal(rows[1].employees_total, 2);
+  assert.deepEqual(rows.map(r => [r.competence, r.status, r.status_label]),
+    [['2026-12', 'awaiting_closure', 'Aguardando fechamento'], ['2026-11', 'available', 'Disponível']]);
+  assert.equal(rows[1].available, true);
   assert.equal(rows[1].employees[0].employee_name, 'Pessoa Exemplo');
+  // Aguardando: message da API preservada, pendentes, nenhum colaborador/download.
+  assert.equal(rows[0].available, false);
+  assert.match(rows[0].message, /ainda não foi fechado/);
+  assert.equal(rows[0].employees_pending, 2);
+  assert.equal(rows[0].employees.length, 0);
+  assert.equal(rows[0].closed_at, null);
+  // Consulta de um período e ausência = aguardando (nunca libera por ausência).
+  const consulted = h.normalizeMirrorPeriod({ mirrors: [{
+    competence: '2026-12', status: 'awaiting_closure', status_label: 'Aguardando fechamento',
+    message: 'Aguardando o fechamento da empresa.', employees_total: 2, employees_closed: 0,
+    employees_pending: 2, employees: [],
+  }] }, '2026-12');
+  assert.equal(consulted.status, 'awaiting_closure');
+  assert.equal(consulted.message, 'Aguardando o fechamento da empresa.');
+  assert.equal(h.normalizeMirrorPeriod({ mirrors: [] }, '2026-12').status, 'awaiting_closure');
+  assert.equal(h.normalizeMirrorPeriod(null, '2026-12').status_label, 'Aguardando fechamento');
   const js = read('holerites.js');
-  assert.match(js, /Espelhos de ponto fechados/);
-  assert.match(js, /Mês ainda aberto não aparece/);
+  assert.match(js, /\['espelhos', 'Espelhos de ponto'\]/);
+  assert.match(js, /pick-mirror-competence/);
+  // Seletor consulta competence; lista sem query só para os outros períodos.
+  assert.match(js, /mirrorsPath\(state\.company\.id, competence\)/);
+  assert.match(js, /mirrorsPath\(state\.company\.id\)/);
+  assert.doesNotMatch(js, /mirrors\/' \+ encodeURIComponent\(competence\)(?! \+ '\/download')/);
+  // Download (equipe e individual) só com status available; chip/message da API.
+  assert.match(js, /const available = m\.status === 'available'/);
+  assert.match(js, /esc\(m\.status_label\)/);
+  assert.match(js, /esc\(m\.message\)/);
   assert.match(js, /if \(isAccounting\) defs\.push\(\['espelhos'/);
+});
+
+test('pré-visualização: conferir sem baixar, na conferência, no envio e no colaborador', () => {
+  const js = read('holerites.js'), css = read('holerites.css');
+  // Modal próprio com iframe blob (CSP frame-src blob:), baixar separado.
+  assert.match(js, /function pdfPreviewModal/);
+  assert.match(js, /hol-pdf-frame/);
+  assert.match(js, /URL\.createObjectURL/);
+  assert.match(js, />Baixar PDF<\/a>/);
+  assert.match(js, /Abrir em nova aba/);
+  assert.match(css, /\.hol-modal-wide/);
+  assert.match(css, /\.hol-pdf-frame\{[^}]*height:min\(62dvh/);
+  // Conferência/associação: Visualizar PDF por item, antes de publicar.
+  assert.match(js, /data-preview-item/);
+  assert.match(js, /previewItem/);
+  assert.match(js, /visualizar não baixa o arquivo/);
+  // Antes de enviar: Visualizar o arquivo local escolhido.
+  assert.match(js, /data-preview-file/);
+  assert.match(js, /previewLocalFile/);
+  // Colaborador: Visualizar separado de Baixar; nada de "Abrir / baixar".
+  assert.match(js, /data-view-pdf/);
+  assert.match(js, /data-download-pdf/);
+  assert.match(js, />Visualizar<\/button>/);
+  assert.match(js, />Baixar<\/button>/);
+  assert.doesNotMatch(js, /Abrir \/ baixar PDF/);
+  assert.match(js, /você está só visualizando, nada foi baixado/);
+  // Visualização pede preview=1 (auditoria), download não.
+  assert.match(js, /downloadPdf\(id, \{ preview: true \}\)/);
+  assert.match(js, /opts\.preview \? '\?preview=1'/);
+});
+
+test('menu colaborador: ícone em todos os itens; gestão/contabilidade conferidos', () => {
+  const css = read('holerites.css'), operacao = read('operacao-schedules-v2.js');
+  for (const view of ['worker', 'timesheet', 'myPayslips', 'password']) {
+    assert.match(css, new RegExp('employee-layout[^}]*data-view="' + view + '"'), 'sem ícone: ' + view);
+    assert.match(css, new RegExp('data-view="' + view + '"\]::before\{[^}]*mask-image'), 'sem máscara: ' + view);
+  }
+  // Gestão (inclui contabilidade, que só vê Holerites) já tinha o ícone.
+  assert.match(css, /management-layout>\.side nav button\[data-view="holerites"\]::before/);
+  assert.match(operacao, /user\.role==='employee'\?\['worker','timesheet','myPayslips'\]/);
 });
 
 test('cadastrar contabilidade: botão grande no topo, aba renomeada, gestão e suporte Master', () => {
@@ -181,6 +257,20 @@ test('cadastrar contabilidade: botão grande no topo, aba renomeada, gestão e s
   assert.match(js, /<h3>Cadastrar contabilidade<\/h3>/);
   assert.match(js, /id="hol-accounting-form"/);
   assert.match(js, /\/api\/accounting\/users/);
+  // Resposta da associação: message da API mostrada em todos os link_state.
+  for (const link_state of ['created', 'linked', 'already_active', 'reactivated']) {
+    const fb = h.accountingLinkFeedback({ link_state, message: 'Mensagem da API (' + link_state + ').' });
+    assert.equal(fb.link_state, link_state);
+    assert.equal(fb.message, 'Mensagem da API (' + link_state + ').');
+    // Sem message, texto equivalente pelo link_state (nunca genérico errado).
+    assert.ok(h.accountingLinkFeedback({ link_state }).message.length > 20);
+  }
+  assert.match(h.accountingLinkFeedback({ link_state: 'already_active' }).message, /já estava associada/);
+  assert.match(h.accountingLinkFeedback({ link_state: 'reactivated' }).message, /foi reativado/);
+  assert.equal(h.accountingLinkFeedback({ created_account: true }).link_state, 'created');
+  assert.match(js, /const feedback = accountingLinkFeedback\(d\)/);
+  assert.match(js, /esc\(feedback\.message\)/);
+  assert.match(js, /say\(feedback\.message\)/);
   assert.match(css, /\.hol-cta-accounting\{[^}]*border-left:3px solid #7B0636[^}]*background:#fff/);
   // Menu Holerites visível para gestão e sessão suporte; guarda da tela idem.
   assert.match(operacao, /\['company_admin','manager','hr'\]\.includes\(user\.role\)\|\|user\.support_session===true\)\?\['holerites'\]/);
