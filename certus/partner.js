@@ -61,12 +61,12 @@ const REFERRAL_STATUS = {
   cancelled:'Cancelou', conflict:'Conflito de indicação', expired:'Expirou'
 };
 const COMMISSION_STATUS = {predicted:'Prevista', forecast:'Prevista', released:'Liberada', held:'Segurada', paid:'Paga', cancelled:'Cancelada'};
-const CONTRACT_STATUS = {generated:'Aguardando seu aceite', pending_signature:'Aguardando assinatura',
-  accepted:'Aceito por você', signed:'Assinado e selado',
+const CONTRACT_STATUS = {generated:'Aguardando seu aceite', pending_signature:'Aguardando seu aceite',
+  accepted:'Aceito por você', signed:'Assinado',
   superseded:'Substituído por versão nova', not_generated:'Não gerado'};
 const CERTUS_SIGNATURE_STATUS = {not_requested:'Aguardando selo da Certus (SafeID)',
   sealed:'Selado pela Certus (e-CNPJ)',
-  pending_manual:'Aguardando selo da Certus — fila manual'};
+  pending_manual:'Aguardando selo da Certus — fila manual', failed:'Selo da Certus falhou — será tentado de novo'};
 const PARTNER_STATUS = {active:'Ativo', pending_contract:'Contrato pendente de aceite', suspended:'Parceria suspensa', ended:'Parceria encerrada'};
 /* Nenhum código interno cru na tela. */
 const label = (map, v, fallback = 'Situação a confirmar') => map[v] || fallback;
@@ -87,7 +87,7 @@ const MOVEMENT_LABEL = {
   'partner.password_reset.requested':'Redefinição de senha solicitada',
   'partner.rule.changed':'Regra de comissão atualizada',
   'partner.suspended':'Parceria suspensa', 'partner.reactivated':'Parceria reativada',
-  'partner.contract.signed':'Contrato assinado e selado',
+  'partner.contract.signed':'Contrato assinado',
   'partner.contract.accepted':'Contrato aceito por você',
   'partner.contract.sealed':'Contrato selado pela Certus (e-CNPJ)',
   'partner.contract.seal_queued':'Selo da Certus aguardando fila manual',
@@ -122,7 +122,7 @@ function contractState(c) {
   if (c.status === 'superseded')
     return {key:'superseded', label:'Substituído por versão nova', canAccept:false,
       detail:'Esta versão não vale mais. Recarregue a página para ver a versão atual do contrato.'};
-  if (c.status === 'generated' || c.status === 'pending_signature')
+  if ((c.status === 'generated' || c.status === 'pending_signature') && !c.accepted_at && !c.signed_at && !c.has_signed_pdf)
     return {key:'awaiting_acceptance', label:'Aguardando seu aceite', canAccept:true,
       detail:'Leia o texto completo abaixo e confirme o aceite no fim da página. '
         + 'Depois do seu aceite, a Certus sela o contrato com o e-CNPJ dela (SafeID).'};
@@ -139,9 +139,15 @@ function contractState(c) {
   if (c.status === 'signed' && (seal === 'pending_manual' || seal === 'not_requested'))
     return {key:'accepted_pending_manual', label:'Aceito — aguardando selo da Certus (fila manual)', canAccept:false,
       detail:'Seu aceite já está registrado. O selo e-CNPJ da Certus está na fila manual.'};
-  if (c.status === 'signed')
+  if (c.status === 'signed' && seal === 'sealed')
     return {key:'sealed', label:'Assinado e selado pela Certus (e-CNPJ)', canAccept:false,
       detail:'Contrato aceito e selado. Baixe o PDF quando precisar.'};
+  if (c.status === 'signed')
+    return {key:'signed_no_seal', label:'Assinado — sem selo e-CNPJ registrado', canAccept:false,
+      detail:'Contrato assinado. O selo e-CNPJ da Certus ainda não consta; baixe o PDF quando precisar.'};
+  if (seal === 'failed')
+    return {key:'seal_failed', label:'Aceito — selo da Certus falhou e será tentado de novo', canAccept:false,
+      detail:'Seu aceite vale desde o aceite. A Certus vai aplicar o selo novamente; você não precisa fazer nada.'};
   return {key:'unknown', label:'Situação do contrato a confirmar', canAccept:false,
     detail:'Não foi possível confirmar a situação do contrato. Recarregue a página; se continuar, fale com a Certus.'};
 }
