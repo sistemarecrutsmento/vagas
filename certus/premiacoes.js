@@ -14,6 +14,25 @@ const STATUS = {
 };
 const statusLabel = s => STATUS[s] || s;
 
+/* Ícone presente do menu (Gestão: Premiações; colaborador: Meus benefícios).
+   Sem isto o menu cai no ícone genérico quadrado. */
+(function menuIcon() {
+  if (document.getElementById('prm-menu-icon')) return;
+  const st = document.createElement('style'); st.id = 'prm-menu-icon';
+  st.textContent = `
+.layout.management-layout>.side nav button[data-view="premiacoes"]::before,
+.layout.employee-layout>.side nav button[data-view="myBenefits"]::before{
+  -webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%228%22%20width%3D%2218%22%20height%3D%224%22%2F%3E%3Cpath%20d%3D%22M5%2012v9h14v-9M12%208v13M12%208H7.5a2.5%202.5%200%201%201%202.5-2.5V8Zm0%200h4.5A2.5%202.5%200%201%200%2014%205.5V8Z%22%2F%3E%3C%2Fsvg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%228%22%20width%3D%2218%22%20height%3D%224%22%2F%3E%3Cpath%20d%3D%22M5%2012v9h14v-9M12%208v13M12%208H7.5a2.5%202.5%200%201%201%202.5-2.5V8Zm0%200h4.5A2.5%202.5%200%201%200%2014%205.5V8Z%22%2F%3E%3C%2Fsvg%3E");
+}
+.layout.employee-layout>.side nav button[data-view="myBenefits"]{display:flex;align-items:center;gap:11px}
+.layout.employee-layout>.side nav button[data-view="myBenefits"]::before{
+  content:"";flex:0 0 18px;width:18px;height:18px;background:currentColor;opacity:.9;
+  -webkit-mask-repeat:no-repeat;-webkit-mask-position:center;-webkit-mask-size:contain;
+  mask-repeat:no-repeat;mask-position:center;mask-size:contain;
+}`;
+  document.head.appendChild(st);
+})();
+
 const CSS = `
 .prm{max-width:980px;margin:0 auto;padding:4px 2px 40px;color:#191316}
 .prm h2{font-size:24px;margin:0 0 4px}.prm .sub{color:#343137;margin:0 0 18px;line-height:1.5}
