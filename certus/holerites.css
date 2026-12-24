@@ -1,0 +1,125 @@
+/* CERTUS — Holerites (gestão, contabilidade e colaborador).
+   Somente as 6 cores oficiais: Vinho #7B0636 (predominante), Preto #191316,
+   Grafite #343137, Rosa queimado #C77B9C (só apoio), Gelo #F6F5F6, Branco.
+   Nenhum componente nativo de seleção: seletores, confirmações e modais são
+   próprios do sistema (ver holerites.js). Celular 390px sem rolagem lateral. */
+
+/* Ícone identificável do menu: recibo/holerite com linhas e picote inferior.
+   Gestão já tem ::before com máscara (operacao.css); aqui só a imagem.
+   Colaborador não tinha ícone: define base só para "Meus holerites". */
+.layout.management-layout>.side nav button[data-view="holerites"]::before,
+.layout.employee-layout>.side nav button[data-view="myPayslips"]::before{
+  -webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%202h12v20l-2-1.6L14%2022l-2-1.6L10%2022l-2-1.6L6%2022z%22%2F%3E%3Cpath%20d%3D%22M9%207h6M9%2011h6M9%2015h4%22%2F%3E%3C%2Fsvg%3E");
+  mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%202h12v20l-2-1.6L14%2022l-2-1.6L10%2022l-2-1.6L6%2022z%22%2F%3E%3Cpath%20d%3D%22M9%207h6M9%2011h6M9%2015h4%22%2F%3E%3C%2Fsvg%3E");
+}
+.layout.employee-layout>.side nav button[data-view="myPayslips"]{display:flex;align-items:center;gap:11px}
+.layout.employee-layout>.side nav button[data-view="myPayslips"]::before{
+  content:"";flex:0 0 18px;width:18px;height:18px;background:currentColor;opacity:.9;
+  -webkit-mask-repeat:no-repeat;-webkit-mask-position:center;-webkit-mask-size:contain;
+  mask-repeat:no-repeat;mask-position:center;mask-size:contain;
+}
+
+.hol{box-sizing:border-box;max-width:100%;color:#191316}
+.hol *,.hol *::before,.hol *::after{box-sizing:border-box}
+.hol h2{font-size:20px;line-height:1.25;margin:0 0 6px;color:#191316}
+.hol h3{font-size:16px;line-height:1.3;margin:0 0 6px;color:#191316}
+.hol p{margin:0 0 10px;line-height:1.55;color:#343137}
+.hol .hol-muted{color:#343137;font-size:14px}
+.hol .hol-card{background:#FFFFFF;border:1px solid #F6F5F6;border-radius:16px;padding:18px;margin:0 0 14px;box-shadow:0 3px 12px rgba(25,19,22,.06);max-width:100%}
+.hol .hol-empty{background:#F6F5F6;border-radius:16px;padding:22px 18px;text-align:center;margin:0 0 14px}
+.hol .hol-empty strong{display:block;font-size:16px;margin-bottom:6px;color:#191316}
+.hol .hol-error{background:#FFFFFF;border:1.5px solid #7B0636;border-radius:16px;padding:18px;margin:0 0 14px}
+.hol .hol-error strong{color:#7B0636;display:block;margin-bottom:6px}
+.hol .hol-loading{background:#FFFFFF;border-radius:16px;padding:22px 18px;text-align:center;color:#343137;margin:0 0 14px}
+.hol .hol-spinner{display:inline-block;width:22px;height:22px;border-radius:50%;border:3px solid #F6F5F6;border-top-color:#7B0636;animation:hol-spin .8s linear infinite;vertical-align:-5px;margin-right:10px}
+@keyframes hol-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.hol .hol-spinner{animation:none}}
+
+/* Empresa em destaque (contabilidade nunca sobe lote sem ver a empresa) */
+.hol .hol-company{position:sticky;top:0;z-index:5;background:#7B0636;color:#FFFFFF;border-radius:16px;padding:16px 18px;margin:0 0 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.hol .hol-company small{display:block;font-size:11px;letter-spacing:.12em;font-weight:700;color:#F6F5F6}
+.hol .hol-company b{display:block;font-size:19px;line-height:1.25;overflow-wrap:anywhere}
+.hol .hol-company .hol-btn{background:#FFFFFF;color:#7B0636;border-color:#FFFFFF;flex:0 1 auto}
+
+.hol .hol-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.hol .hol-tab{flex:1 1 120px;min-height:48px;border-radius:12px;border:1.5px solid #C77B9C;background:#FFFFFF;color:#343137;font:inherit;font-size:15px;font-weight:700;cursor:pointer;padding:10px 12px}
+.hol .hol-tab[aria-selected="true"]{background:#7B0636;border-color:#7B0636;color:#FFFFFF}
+
+.hol .hol-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px;border:1.5px solid #343137;background:#FFFFFF;color:#191316;font:inherit;font-size:15px;font-weight:700;cursor:pointer;padding:11px 16px;text-align:center;overflow-wrap:anywhere}
+.hol .hol-btn.primary{background:#7B0636;border-color:#7B0636;color:#FFFFFF}
+.hol .hol-btn.ghost{border-color:#C77B9C;color:#7B0636}
+.hol .hol-btn[disabled]{opacity:.45;cursor:not-allowed}
+.hol .hol-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.hol .hol-actions .hol-btn{flex:1 1 160px}
+.hol .hol-block-reason{font-size:14px;color:#7B0636;font-weight:600;margin-top:8px}
+
+.hol .hol-field{margin:0 0 14px}
+.hol .hol-field>span,.hol .hol-field>label{display:block;font-size:13px;font-weight:700;color:#343137;margin-bottom:6px}
+.hol .hol-input{width:100%;min-height:50px;border:1.5px solid #C77B9C;border-radius:12px;padding:12px 14px;font:inherit;font-size:16px;color:#191316;background:#FFFFFF}
+.hol .hol-input:focus{outline:3px solid #F6F5F6;border-color:#7B0636}
+.hol .hol-pick{width:100%;min-height:50px;display:flex;align-items:center;justify-content:space-between;gap:10px;border:1.5px solid #C77B9C;border-radius:12px;padding:12px 14px;background:#FFFFFF;color:#191316;font:inherit;font-size:16px;font-weight:600;cursor:pointer;text-align:left}
+.hol .hol-pick .hol-chev{flex:none;color:#7B0636;font-weight:800}
+.hol .hol-hint{font-size:13px;color:#343137;margin-top:6px;line-height:1.45}
+
+.hol .hol-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px}
+.hol .hol-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:13px 0;border-bottom:1px solid #F6F5F6}
+.hol .hol-row:last-child{border-bottom:0}
+.hol .hol-row-main{min-width:0;flex:1 1 200px}
+.hol .hol-row-main b{display:block;overflow-wrap:anywhere;line-height:1.35}
+.hol .hol-row-main small{display:block;color:#343137;line-height:1.45;overflow-wrap:anywhere}
+.hol .hol-row .hol-actions{margin-top:0;flex:1 1 220px}
+.hol .hol-chip{display:inline-block;border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:800;line-height:1.35;background:#F6F5F6;color:#343137;white-space:normal;text-align:center}
+.hol .hol-chip.ok{background:#7B0636;color:#FFFFFF}
+.hol .hol-chip.warn{background:#FFFFFF;border:1.5px solid #C77B9C;color:#7B0636}
+.hol .hol-chip.dark{background:#191316;color:#FFFFFF}
+.hol .hol-summary{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.hol .hol-summary .hol-chip{font-size:13.5px;padding:7px 13px}
+.hol .hol-filter{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.hol .hol-filter .hol-tab{flex:1 1 100px;min-height:44px;font-size:14px}
+
+.hol .hol-files{margin:0 0 6px}
+.hol .hol-file{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#F6F5F6;border-radius:12px;padding:11px 13px;margin-bottom:8px}
+.hol .hol-file b{overflow-wrap:anywhere;line-height:1.35;font-size:14.5px}
+.hol .hol-file small{display:block;color:#343137}
+.hol .hol-file button{flex:none;min-height:44px;border:0;background:transparent;color:#7B0636;font:inherit;font-weight:800;cursor:pointer;padding:8px}
+.hol .hol-progress{height:12px;border-radius:999px;background:#F6F5F6;overflow:hidden;margin:10px 0 6px}
+.hol .hol-progress>div{height:100%;background:#7B0636;border-radius:999px;transition:width .25s ease}
+.hol .hol-notice{background:#F6F5F6;border-left:5px solid #C77B9C;border-radius:12px;padding:13px 15px;margin:0 0 14px;line-height:1.55;color:#191316}
+.hol .hol-notice strong{color:#7B0636}
+.hol .hol-temp-pass{font-size:20px;font-weight:800;letter-spacing:.04em;background:#F6F5F6;border-radius:12px;padding:14px;text-align:center;overflow-wrap:anywhere;color:#191316;margin:10px 0}
+
+/* Modal próprio (nunca o do navegador/Android) */
+.hol-overlay{position:fixed;inset:0;z-index:2147482000;background:rgba(25,19,22,.62);display:flex;align-items:flex-end;justify-content:center;padding:14px;box-sizing:border-box}
+.hol-modal{background:#FFFFFF;color:#191316;border-radius:18px;padding:20px;width:100%;max-width:480px;max-height:calc(100dvh - 28px);overflow:auto;box-shadow:0 24px 60px rgba(25,19,22,.35);box-sizing:border-box;font-family:inherit}
+.hol-modal h2{font-size:19px;line-height:1.25;margin:0 0 8px}
+.hol-modal p{line-height:1.55;color:#343137;margin:0 0 10px}
+.hol-modal .hol-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.hol-modal .hol-actions .hol-btn{flex:1 1 140px;min-height:50px}
+.hol-modal .hol-input{width:100%;min-height:50px;border:1.5px solid #C77B9C;border-radius:12px;padding:12px 14px;font:inherit;font-size:16px;color:#191316;background:#FFFFFF;box-sizing:border-box}
+.hol-modal .hol-input:focus{outline:3px solid #F6F5F6;border-color:#7B0636}
+.hol-modal .hol-field-error{display:none;margin-top:8px;font-size:14px;color:#7B0636;font-weight:700;line-height:1.45}
+.hol-modal .hol-field-error.show{display:block}
+.hol-modal .hol-opt{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;min-height:52px;border:1.5px solid #F6F5F6;background:#FFFFFF;border-radius:12px;padding:11px 14px;margin-bottom:8px;font:inherit;font-size:15.5px;font-weight:600;color:#191316;cursor:pointer;text-align:left;box-sizing:border-box}
+.hol-modal .hol-opt small{display:block;color:#343137;font-weight:400;font-size:13.5px}
+.hol-modal .hol-opt[aria-selected="true"]{border-color:#7B0636;background:#F6F5F6}
+.hol-modal .hol-months{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.hol-modal .hol-month{min-height:50px;border-radius:12px;border:1.5px solid #C77B9C;background:#FFFFFF;font:inherit;font-size:15px;font-weight:700;color:#343137;cursor:pointer;padding:8px 4px}
+.hol-modal .hol-month[aria-selected="true"]{background:#7B0636;border-color:#7B0636;color:#FFFFFF}
+.hol-modal .hol-year{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hol-modal .hol-year b{font-size:19px}
+.hol-modal .hol-year button{width:52px;min-height:50px;border-radius:12px;border:1.5px solid #343137;background:#FFFFFF;font:inherit;font-size:20px;font-weight:800;color:#7B0636;cursor:pointer}
+.hol-modal .hol-list{max-height:46dvh;overflow:auto;margin-top:10px;-webkit-overflow-scrolling:touch}
+@media (min-width:761px){.hol-overlay{align-items:center}}
+
+@media (max-width:520px){
+  .hol .hol-card{padding:15px}
+  .hol .hol-actions .hol-btn{flex:1 1 100%;width:100%}
+  .hol .hol-row .hol-actions{flex:1 1 100%}
+  .hol .hol-company .hol-btn{flex:1 1 100%;width:100%}
+  .hol .hol-tab{flex:1 1 calc(50% - 8px)}
+  .hol-modal{padding:17px}
+  .hol-modal .hol-actions{flex-direction:column-reverse}
+  .hol-modal .hol-actions .hol-btn{flex:1 1 100%;width:100%}
+}
+/* Contabilidade só vê Holerites: sem sino de avisos da gestão. */
+.layout.accounting-layout .header-notification-button{display:none}
