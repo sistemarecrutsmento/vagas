@@ -122,12 +122,12 @@ test('portal: sem modal/picker nativo, só as 6 cores, menu e service worker lig
   assert.match(js, /X-Certus-Company-Id/);
   assert.match(js, /\/api\/payslips\/employees/);
   assert.doesNotMatch(js, /request\('\/api\/employees/);
-  assert.match(index, /holerites\.js\?v=holerites-20261224-v2/);
-  assert.match(index, /holerites\.css\?v=holerites-20261224-v2/);
+  assert.match(index, /holerites\.js\?v=holerites-20261224-v3/);
+  assert.match(index, /holerites\.css\?v=holerites-20261224-v3/);
   assert.match(index, /company-documents\.js\?v=company-documents-20261224-v6/);
-  assert.match(sw, /certus-static-v210-holerites-20261224-v1/);
-  assert.match(sw, /holerites\.js\?v=holerites-20261224-v2/);
-  assert.match(sw, /holerites\.css\?v=holerites-20261224-v2/);
+  assert.match(sw, /certus-static-v211-holerites-cadastrar-contabilidade-20261224-v3/);
+  assert.match(sw, /holerites\.js\?v=holerites-20261224-v3/);
+  assert.match(sw, /holerites\.css\?v=holerites-20261224-v3/);
   assert.match(sw, /company-documents\.js\?v=company-documents-20261224-v6/);
 });
 
@@ -150,4 +150,37 @@ test('espelhos da contabilidade: só competência fechada, caminho centralizado'
   assert.match(js, /Espelhos de ponto fechados/);
   assert.match(js, /Mês ainda aberto não aparece/);
   assert.match(js, /if \(isAccounting\) defs\.push\(\['espelhos'/);
+});
+
+test('cadastrar contabilidade: botão grande no topo, aba renomeada, gestão e suporte Master', () => {
+  const h = loadPure();
+  // Gestão/RH cadastra; suporte Master autorizado também, mesmo fora dos 3 papéis.
+  assert.equal(h.canManageAccountingUser({ role: 'company_admin' }), true);
+  assert.equal(h.canManageAccountingUser({ role: 'manager' }), true);
+  assert.equal(h.canManageAccountingUser({ role: 'hr' }), true);
+  assert.equal(h.canManageAccountingUser({ role: 'supervisor', support_session: true }), true);
+  assert.equal(h.canManageAccountingUser({ role: 'company_admin', support_session: true }), true);
+  // Sem autorização: supervisor comum, colaborador e a própria contabilidade não cadastram.
+  assert.equal(h.canManageAccountingUser({ role: 'supervisor' }), false);
+  assert.equal(h.canManageAccountingUser({ role: 'employee', support_session: true }), false);
+  assert.equal(h.canManageAccountingUser({ role: 'accounting', support_session: true }), false);
+  assert.equal(h.canManageAccountingUser(null), false);
+
+  const js = read('holerites.js'), css = read('holerites.css'), operacao = read('operacao-schedules-v2.js');
+  // Aba renomeada (não é mais só "Contabilidade") e botão grande no topo da tela.
+  assert.match(js, /\['contabilidade', 'Cadastrar contabilidade'\]/);
+  assert.doesNotMatch(js, /\['contabilidade', 'Contabilidade'\]/);
+  assert.match(js, /class="hol-cta-accounting" data-act="open-accounting"/);
+  assert.match(js, /hol-cta-title">Cadastrar contabilidade</);
+  assert.match(js, /companyBanner\(\) \+ accountingCta\(\) \+ tabs\(\)/);
+  assert.match(js, /'open-accounting':/);
+  assert.match(js, /state\.tab = 'contabilidade'/);
+  // Formulário de associação existente, com o mesmo nome que o Fábio procura.
+  assert.match(js, /<h3>Cadastrar contabilidade<\/h3>/);
+  assert.match(js, /id="hol-accounting-form"/);
+  assert.match(js, /\/api\/accounting\/users/);
+  assert.match(css, /\.hol-cta-accounting\{[^}]*width:100%[^}]*min-height:68px[^}]*background:#7B0636/);
+  // Menu Holerites visível para gestão e sessão suporte; guarda da tela idem.
+  assert.match(operacao, /\['company_admin','manager','hr'\]\.includes\(user\.role\)\|\|user\.support_session===true\)\?\['holerites'\]/);
+  assert.match(operacao, /v==='holerites'&&!\[.*'accounting'\]\.includes\(user\.role\)&&user\.support_session!==true/);
 });

@@ -133,6 +133,15 @@ function batchSummary(items) {
   return { total: list.length, matched, unmatched, discarded, published };
 }
 const PUBLISH_ROLES = new Set(['company_admin', 'manager', 'hr']);
+/* Quem cadastra/associa a contabilidade: gestão/RH da empresa e a sessão
+   de suporte autorizada do Master (support_session), mesmo se o papel dela
+   não for um dos três acima. Colaborador e a própria contabilidade, nunca. */
+function canManageAccountingUser(user) {
+  if (!user) return false;
+  if (typeof user === 'string') return PUBLISH_ROLES.has(user);
+  if (user.role === 'employee' || user.role === 'accounting') return false;
+  return PUBLISH_ROLES.has(user.role) || user.support_session === true;
+}
 function canPublish(role, batch, items) {
   if (role === 'accounting') return { ok: false, reason: 'Quem publica é o RH/gestão da empresa. Avise a empresa que o lote está pronto para conferência.' };
   if (!PUBLISH_ROLES.has(role)) return { ok: false, reason: 'Seu perfil não publica holerites.' };
@@ -199,7 +208,7 @@ const pure = Object.freeze({
   KINDS, kindLabel, MONTHS_SHORT, validCompetence, competenceLabel, currentCompetence,
   fmtBytes, fmtDateTime, maskCpfDisplay, validateFilesMeta, isPdfMagic,
   buildBatchPayload, companyHeaders, accountingLoginBody, normalizeCompanies,
-  batchSummary, canPublish, payslipState, isNewVersion, panelSummary, friendlyError,
+  batchSummary, canPublish, canManageAccountingUser, payslipState, isNewVersion, panelSummary, friendlyError,
   employeeStatusLabel,
   MAX_FILE_BYTES, MAX_TOTAL_BYTES, MAX_FILES, COMPANY_HEADER, mirrorsPath, mirrorsDownloadPath, normalizeMirrors,
 });
@@ -379,7 +388,7 @@ function mount(root, ctx) {
   const client = makeClient(ctx);
   const role = ctx.user?.role || '';
   const isAccounting = role === 'accounting';
-  const canManageAccounting = PUBLISH_ROLES.has(role);
+  const canManageAccounting = canManageAccountingUser(ctx.user);
   const state = {
     tab: 'enviar', companies: null, company: null, // contabilidade
     competence: currentCompetence(), kind: 'mensal', files: [], // {file,name,size}
@@ -400,9 +409,17 @@ function mount(root, ctx) {
   function tabs() {
     const defs = [['enviar', 'Enviar lote'], ['lotes', 'Lotes'], ['ciencia', 'Ciência dos colaboradores']];
     if (isAccounting) defs.push(['espelhos', 'Espelhos de ponto fechados']);
-    if (canManageAccounting) defs.push(['contabilidade', 'Contabilidade']);
+    if (canManageAccounting) defs.push(['contabilidade', 'Cadastrar contabilidade']);
     return '<div class="hol-tabs" role="tablist" aria-label="Holerites">' + defs.map(([k, label]) =>
       '<button type="button" role="tab" class="hol-tab" data-tab="' + k + '" aria-selected="' + (state.tab === k) + '">' + label + '</button>').join('') + '</div>';
+  }
+  /* Botão grande no topo: cadastrar a contabilidade não pode ficar escondido
+     numa aba no fim da lista. Abre o formulário de associação existente. */
+  function accountingCta() {
+    if (!canManageAccounting) return '';
+    return '<button type="button" class="hol-cta-accounting" data-act="open-accounting">' +
+      '<span class="hol-cta-title">Cadastrar contabilidade</span>' +
+      '<span class="hol-cta-sub">Associe a contabilidade desta empresa pelo nome e e-mail. Ela entra com login próprio e envia os holerites.</span></button>';
   }
   function loading(text) { return '<div class="hol-loading"><span class="hol-spinner" aria-hidden="true"></span>' + esc(text) + '</div>'; }
   function errorBox(msg, retryAct) {
@@ -726,14 +743,14 @@ function mount(root, ctx) {
         '<span class="hol-chip ' + (revoked ? 'dark' : 'ok') + '">' + (revoked ? 'Vínculo revogado' : 'Vinculada') + '</span>' +
         (!revoked ? '<div class="hol-actions"><button type="button" class="hol-btn ghost" data-revoke="' + esc(u.id) + '">Revogar vínculo</button></div>' : '') + '</div>';
     }).join('');
-    return '<section class="hol-card"><h3>Contabilidade da empresa</h3>' +
+    return '<section class="hol-card" id="hol-accounting-card"><h3>Cadastrar contabilidade</h3>' +
       '<p class="hol-muted">A contabilidade tem login próprio, sem precisar do identificador da empresa. Ela envia os holerites e acompanha a ciência; quem publica continua sendo a gestão/RH. Revogar corta o acesso desta empresa na hora, sem mexer nas outras empresas dela.</p>' +
       '<form id="hol-accounting-form"><div class="hol-field"><label for="hol-acc-name">Nome da contabilidade ou do contador</label>' +
       '<input class="hol-input" id="hol-acc-name" name="name" autocomplete="organization" placeholder="Ex.: Contabilidade Exemplo" required></div>' +
       '<div class="hol-field"><label for="hol-acc-email">E-mail de acesso</label>' +
       '<input class="hol-input" id="hol-acc-email" name="email" type="email" autocomplete="email" placeholder="contato@contabilidade.com.br" required>' +
       '<p class="hol-hint">Se esse e-mail já tiver conta de contabilidade no Certus, só vinculamos a esta empresa — nenhuma senha nova é criada.</p></div>' +
-      '<div class="hol-actions"><button type="submit" class="hol-btn primary" ' + (state.busy ? 'disabled' : '') + '>Associar contabilidade</button></div></form>' +
+      '<div class="hol-actions"><button type="submit" class="hol-btn primary" ' + (state.busy ? 'disabled' : '') + '>Cadastrar contabilidade</button></div></form>' +
       '<h3 style="margin-top:20px">Vinculadas a ' + esc(companyName()) + '</h3>' + list + '</section>';
   }
   async function associateAccounting(form) {
@@ -827,7 +844,7 @@ function mount(root, ctx) {
       : state.tab === 'ciencia' ? drawPanel()
       : state.tab === 'espelhos' ? drawMirrors()
       : drawAccounting();
-    root.innerHTML = '<div class="hol">' + companyBanner() + tabs() + body + '</div>';
+    root.innerHTML = '<div class="hol">' + companyBanner() + accountingCta() + tabs() + body + '</div>';
     bindCommon();
   }
   function bindCommon() {
@@ -845,6 +862,15 @@ function mount(root, ctx) {
       'reload-batches': () => { state.batch = null; loadBatches(); },
       'reload-panel': loadPanel,
       'reload-accounting': loadAccountingUsers,
+      'open-accounting': () => {
+        state.tab = 'contabilidade';
+        const focusForm = () => {
+          const input = root.querySelector('#hol-acc-name');
+          if (input) { input.scrollIntoView({ block: 'center' }); input.focus({ preventScroll: true }); }
+        };
+        if (state.accountingUsers === null) { loadAccountingUsers().then(() => setTimeout(focusForm, 60)); }
+        else { draw(); setTimeout(focusForm, 60); }
+      },
       'reload-mirrors': loadMirrors,
       'pick-competence': async () => { const c = await competenceModal(state.competence); if (c) { state.competence = c; draw(); } },
       'pick-panel-competence': async () => { const c = await competenceModal(state.panelCompetence); if (c) { state.panelCompetence = c; state.panelShown = PAGE; loadPanel(); } },

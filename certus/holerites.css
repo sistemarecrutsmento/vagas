@@ -123,3 +123,9 @@
 }
 /* Contabilidade só vê Holerites: sem sino de avisos da gestão. */
 .layout.accounting-layout .header-notification-button{display:none}
+
+/* Botão grande no topo de Holerites: cadastrar a contabilidade sem procurar aba. */
+.hol .hol-cta-accounting{display:block;width:100%;min-height:68px;border:2px solid #7B0636;border-radius:16px;background:#7B0636;color:#FFFFFF;font:inherit;text-align:left;cursor:pointer;padding:16px 18px;margin:0 0 14px;box-shadow:0 6px 18px rgba(123,6,54,.28)}
+.hol .hol-cta-accounting:active{background:#191316;border-color:#191316}
+.hol .hol-cta-title{display:block;font-size:19px;font-weight:800;line-height:1.25}
+.hol .hol-cta-sub{display:block;font-size:14px;line-height:1.45;color:#F6F5F6;margin-top:4px}
