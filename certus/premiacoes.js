@@ -388,9 +388,9 @@ async function mountEmployee(root, ctx) {
     ${items.length ? items.map((a) => `
     <section class="prm-card">
       ${creative({ company: data.company, amount: a.amount, brandName: a.mode === 'pix_free' ? 'Saldo livre via Pix' : a.brand?.name || 'Vale-presente para escolher', personName: ctx.user?.name || '', reason: a.reason || a.title, validity: a.mode === 'pix_free' ? 'depósito em até 24h da solicitação' : a.brand?.validity || 'conforme a marca escolhida' })}
-      <p><span class="prm-badge">${esc(statusLabel(a.status))}</span></p>
+      <p><span class="prm-badge">${a.campaign_status === 'awaiting_payment' ? 'Aguardando liberação' : esc(statusLabel(a.status))}</span></p>
       ${a.message ? `<p>${esc(a.message)}</p>` : ''}
-      ${a.mode === 'pix_free' ? `
+      ${a.campaign_status === 'awaiting_payment' ? '<p><strong>Sua empresa criou este prêmio.</strong> Ele fica disponível para você usar assim que o pagamento for confirmado. Você não precisa fazer nada agora.</p>' : a.mode === 'pix_free' ? `
         ${a.pix?.reject_reason && a.status === 'awaiting_choice' ? `<p style="background:#F6F5F6;border:1px solid #C77B9C;border-radius:12px;padding:12px"><strong>Confira sua chave Pix:</strong> ${esc(a.pix.reject_reason)}</p>` : ''}
         ${a.status === 'awaiting_choice' ? `
           <p>Saldo livre de <strong>${esc(brl(a.amount))}</strong> direto na sua conta Pix, em até <strong>24 horas</strong> depois que você solicitar.</p>
