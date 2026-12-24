@@ -34,7 +34,7 @@ const MONTHS_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 's
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = v => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-const asArray = d => Array.isArray(d) ? d : (Array.isArray(d?.items) ? d.items : (Array.isArray(d?.companies) ? d.companies : (Array.isArray(d?.batches) ? d.batches : (Array.isArray(d?.mirrors) ? d.mirrors : (Array.isArray(d?.rows) ? d.rows : [])))));
+const asArray = d => Array.isArray(d) ? d : (Array.isArray(d?.items) ? d.items : (Array.isArray(d?.companies) ? d.companies : (Array.isArray(d?.batches) ? d.batches : (Array.isArray(d?.mirrors) ? d.mirrors : (Array.isArray(d?.periods) ? d.periods : (Array.isArray(d?.rows) ? d.rows : []))))));
 
 function validCompetence(c) {
   const m = String(c || '').match(/^(\d{4})-(0[1-9]|1[0-2])$/);
@@ -142,6 +142,22 @@ function canManageAccountingUser(user) {
   if (user.role === 'employee' || user.role === 'accounting') return false;
   return PUBLISH_ROLES.has(user.role) || user.support_session === true;
 }
+/* Resposta da associação (API): message pronta + link_state
+   created|linked|already_active|reactivated. A tela mostra a message da
+   API; sem ela (API antiga), cai para o texto equivalente pelo link_state
+   ou pelo created_account. */
+const ACCOUNTING_LINK_MESSAGES = Object.freeze({
+  created: 'Contabilidade criada e associada a esta empresa. Entregue a senha temporária a ela: no primeiro acesso ela cria a senha definitiva.',
+  linked: 'Esta contabilidade já tinha acesso à Certus e foi associada a esta empresa. A senha atual dela continua a mesma — nenhuma senha nova foi criada.',
+  already_active: 'Esta contabilidade já estava associada a esta empresa. Nada foi alterado e a senha dela continua a mesma.',
+  reactivated: 'O vínculo desta contabilidade com esta empresa foi reativado. A senha atual dela continua a mesma — nenhuma senha nova foi criada.',
+});
+function accountingLinkFeedback(data) {
+  const linkState = ACCOUNTING_LINK_MESSAGES[data?.link_state] ? data.link_state
+    : (data?.created_account ? 'created' : 'linked');
+  const message = String(data?.message || '').trim() || ACCOUNTING_LINK_MESSAGES[linkState];
+  return { link_state: linkState, message };
+}
 function canPublish(role, batch, items) {
   if (role === 'accounting') return { ok: false, reason: 'Quem publica é o RH/gestão da empresa. Avise a empresa que o lote está pronto para conferência.' };
   if (!PUBLISH_ROLES.has(role)) return { ok: false, reason: 'Seu perfil não publica holerites.' };
@@ -176,44 +192,53 @@ function panelSummary(rows, counters) {
 }
 const EMPLOYEE_STATUS_LABELS = { active: 'Ativo', leave: 'Afastado', inactive: 'Desligado' };
 const employeeStatusLabel = status => EMPLOYEE_STATUS_LABELS[status] || '';
-/* Espelhos de ponto da contabilidade, consulta POR PERÍODO (regra do
-   Fábio): período fechado pela empresa fica disponível para baixar;
-   período ainda aberto aparece como "aguardando fechamento", sem download.
-   Contrato consumido (API em paralelo; leitura defensiva de nomes):
-   - GET .../companies/:companyId/mirrors -> {mirrors:[{competence,
-     status:'closed'|'open'|'partial' (ou fully_closed/is_closed),
-     employees_total, employees_closed, closed_at,
-     employees:[{employee_id,employee_name,...}]}]}
-   - GET .../companies/:companyId/mirrors/:competence -> um período no
-     mesmo formato (aceita {mirror:{...}}, {period:{...}} ou o objeto).
-     Se essa rota ainda não existir (404/405), a tela cai para a lista:
-     período fora da lista de fechados = aguardando fechamento.
-   - Download autenticado (só fechado):
-     GET .../mirrors/:competence/download[?employee_id=] (PDF, sem header).
-   API antiga (só fechados na lista, sem status) continua funcionando:
-   item com closed_at e todos fechados = fechado. */
-const mirrorsPath = companyId => '/api/accounting/companies/' + encodeURIComponent(companyId) + '/mirrors';
-const mirrorsPeriodPath = (companyId, competence) => mirrorsPath(companyId) + '/' + encodeURIComponent(competence);
-const mirrorsDownloadPath = (companyId, competence) => mirrorsPeriodPath(companyId, competence) + '/download';
+/* Espelhos de ponto da contabilidade, consulta POR PERÍODO (contrato da
+   API, PR certus-api #310):
+   - GET .../companies/:companyId/mirrors?competence=AAAA-MM -> {mirrors:[
+     um período]}. Sem query: competências com fechamento + mês atual
+     (lista de outros períodos). Também aceita ?from=AAAA-MM&to=AAAA-MM.
+   - Cada período: {competence, status:'available'|'awaiting_closure',
+     status_label:'Disponível'|'Aguardando fechamento', available, reason,
+     message, employees_total, employees_closed, employees_pending,
+     closed_at, employees:[{employee_id,employee_name,...}]}.
+   - Aguardando fechamento: employees [], closed_at null e NENHUM download
+     (a API responde 403). Download só com status 'available':
+     GET .../mirrors/:competence/download[?employee_id=] (PDF, sem header). */
+const mirrorsPath = (companyId, competence) =>
+  '/api/accounting/companies/' + encodeURIComponent(companyId) + '/mirrors' +
+  (validCompetence(competence) ? '?competence=' + encodeURIComponent(competence) : '');
+const mirrorsPeriodPath = mirrorsPath;
+const mirrorsDownloadPath = (companyId, competence) =>
+  '/api/accounting/companies/' + encodeURIComponent(companyId) + '/mirrors/' +
+  encodeURIComponent(competence) + '/download';
 function mirrorStatus(m) {
-  const raw = String(m?.status ?? m?.state ?? '').toLowerCase();
-  if (['closed', 'fechado', 'available', 'disponivel', 'disponível'].includes(raw)) return 'fechado';
-  if (['open', 'aberto', 'partial', 'parcial', 'pending', 'aguardando', 'aguardando_fechamento'].includes(raw)) return 'aguardando';
-  if (m?.fully_closed === true || m?.is_closed === true || m?.closed === true) return 'fechado';
-  if (m?.fully_closed === false || m?.is_closed === false || m?.closed === false) return 'aguardando';
-  const total = m?.employees_total, closed = m?.employees_closed;
-  if (m?.closed_at && (total == null || closed == null || Number(closed) >= Number(total))) return 'fechado';
-  return 'aguardando';
+  if (m?.status === 'available' || m?.available === true) return 'available';
+  return 'awaiting_closure';
 }
 function normalizeMirror(m) {
   if (!validCompetence(m?.competence)) return null;
   const status = mirrorStatus(m);
+  const available = status === 'available';
+  const total = m.employees_total ?? null, closed = m.employees_closed ?? null;
+  const pending = m.employees_pending ?? (total != null && closed != null
+    ? Math.max(0, Number(total) - Number(closed)) : null);
   return {
-    competence: m.competence, status, closed: status === 'fechado',
-    closed_at: status === 'fechado' ? (m.closed_at || null) : null,
-    employees_total: m.employees_total ?? null,
-    employees_closed: m.employees_closed ?? null,
-    employees: status === 'fechado' && Array.isArray(m.employees) ? m.employees : [],
+    competence: m.competence, status, available, closed: available,
+    status_label: String(m.status_label || '').trim() ||
+      (available ? 'Disponível' : 'Aguardando fechamento'),
+    message: String(m.message || '').trim() || (available
+      ? 'Espelho fechado disponível para consulta e download.'
+      : 'A empresa ainda não fechou o ponto deste período. Assim que fechar, o espelho fica disponível aqui.'),
+    reason: m.reason || null,
+    closed_at: available ? (m.closed_at || null) : null,
+    employees_total: total, employees_closed: closed, employees_pending: pending,
+    // Aguardando nunca expõe colaborador nem download individual.
+    employees: available && Array.isArray(m.employees) ? m.employees.map(e => ({
+      employee_id: e?.employee_id ?? e?.id ?? '',
+      employee_name: e?.employee_name ?? e?.name ?? '',
+      employee_status: e?.employee_status ?? e?.status ?? '',
+      closed_at: e?.closed_at || null,
+    })).filter(e => e.employee_id !== '') : [],
   };
 }
 function normalizeMirrors(data) {
@@ -223,14 +248,13 @@ function normalizeMirrors(data) {
     seen.add(m.competence); return true;
   }).sort((a, b) => b.competence.localeCompare(a.competence));
 }
-/* Um período consultado: aceita {mirror}, {period}, {item}, objeto direto
-   ou lista com o período dentro. Sem registro = aguardando fechamento. */
+/* Período consultado dentro da resposta {mirrors:[...]}. Sem o período na
+   resposta = aguardando fechamento (nunca libera download por ausência). */
 function normalizeMirrorPeriod(data, competence) {
-  const candidates = [data?.mirror, data?.period, data?.item, data, ...asArray(data)];
-  for (const c of candidates) {
-    if (c && validCompetence(c.competence) && c.competence === competence) return normalizeMirror(c);
-  }
-  return normalizeMirror({ competence, status: 'open' });
+  const found = normalizeMirrors(data).find(m => m.competence === competence)
+    || normalizeMirror(data?.mirror || data?.period || data);
+  if (found && found.competence === competence) return found;
+  return normalizeMirror({ competence, status: 'awaiting_closure' });
 }
 function friendlyError(err) {
   const msg = String(err?.message || err || '');
@@ -246,7 +270,7 @@ const pure = Object.freeze({
   KINDS, kindLabel, MONTHS_SHORT, validCompetence, competenceLabel, currentCompetence,
   fmtBytes, fmtDateTime, maskCpfDisplay, validateFilesMeta, isPdfMagic,
   buildBatchPayload, companyHeaders, accountingLoginBody, normalizeCompanies,
-  batchSummary, canPublish, canManageAccountingUser, payslipState, isNewVersion, panelSummary, friendlyError,
+  batchSummary, canPublish, canManageAccountingUser, accountingLinkFeedback, payslipState, isNewVersion, panelSummary, friendlyError,
   employeeStatusLabel,
   MAX_FILE_BYTES, MAX_TOTAL_BYTES, MAX_FILES, COMPANY_HEADER, mirrorsPath, mirrorsPeriodPath, mirrorsDownloadPath, mirrorStatus, normalizeMirror, normalizeMirrors, normalizeMirrorPeriod,
 });
@@ -876,9 +900,10 @@ function mount(root, ctx) {
     try {
       const d = await client.request('/api/accounting/users', { method: 'POST', body: { name, email } });
       state.busy = false;
+      const feedback = accountingLinkFeedback(d);
       if (d?.temporary_password && d?.show_once) {
         await openModal((card, close) => {
-          card.innerHTML = '<h2>Contabilidade associada</h2><p>Criamos o acesso de <strong>' + esc(email) + '</strong>. Passe esta senha temporária para a contabilidade por um canal seguro — ela aparece só agora:</p>' +
+          card.innerHTML = '<h2>Contabilidade associada</h2><p>' + esc(feedback.message) + '</p><p>Acesso de <strong>' + esc(email) + '</strong>. Passe esta senha temporária para a contabilidade por um canal seguro — ela aparece só agora:</p>' +
             '<div class="hol-temp-pass">' + esc(d.temporary_password) + '</div>' +
             '<p>Ela entra com e-mail e essa senha (sem identificador da empresa) e troca a senha no primeiro acesso.</p>' +
             '<div class="hol-actions"><button type="button" class="hol-btn" data-copy>Copiar senha</button>' +
@@ -890,7 +915,7 @@ function mount(root, ctx) {
           card.querySelector('[data-ok]').onclick = () => close(true);
         });
       } else {
-        say(d?.created_account ? 'Contabilidade associada.' : 'Contabilidade associada. Esse e-mail já tinha conta, então só vinculamos a esta empresa — a senha dela não foi alterada.');
+        say(feedback.message);
       }
       await loadAccountingUsers();
     } catch (e) { state.busy = false; say(friendlyError(e), true); if (alive()) draw(); }
@@ -909,53 +934,41 @@ function mount(root, ctx) {
   }
 
   /* ---------- Contabilidade: espelhos de ponto por período ----------
-     Fechado pela empresa = disponível para baixar. Ainda aberto =
-     "aguardando fechamento", sem download (a API também nega o download
-     direto de período aberto). A consulta é por período escolhido, e a
-     lista de períodos recentes vem junto quando a API a devolve. */
+     status 'available' = baixar liberado. 'awaiting_closure' mostra a
+     message da API, sem download (a API também nega com 403). O seletor
+     consulta ?competence=AAAA-MM; a lista sem query traz os outros. */
   async function loadMirrors() {
     state.mirrors = null; state.mirrorPeriod = null; draw();
     const competence = state.mirrorCompetence;
     try {
-      // 1) Rota do período, quando a API a tiver.
-      try {
-        const d = await client.request(mirrorsPeriodPath(state.company.id, competence), { skipCompany: true });
-        state.mirrorPeriod = normalizeMirrorPeriod(d, competence);
-      } catch (e) {
-        if (!/404|405|não encontrad|not found/i.test(String(e?.message || e))) throw e;
-        state.mirrorPeriod = null; // rota ainda não existe: usa a lista
-      }
-      // 2) Lista de períodos (fechados e, na API nova, também os abertos).
+      // Período escolhido no seletor: consulta direta por competence.
+      const d = await client.request(mirrorsPath(state.company.id, competence), { skipCompany: true });
+      state.mirrorPeriod = normalizeMirrorPeriod(d, competence);
+      // Outros períodos: lista padrão da API (fechamentos + mês atual).
+      // Se ela falhar, o período consultado continua valendo sozinho.
       try {
         state.mirrors = normalizeMirrors(await client.request(mirrorsPath(state.company.id), { skipCompany: true }));
-      } catch (e) {
-        if (!state.mirrorPeriod) throw e;
-        state.mirrors = [];
-      }
-      if (!state.mirrorPeriod) {
-        state.mirrorPeriod = state.mirrors.find(m => m.competence === competence)
-          || normalizeMirrorPeriod(null, competence);
-      }
+      } catch { state.mirrors = [state.mirrorPeriod]; }
     } catch (e) {
       state.mirrors = { error: friendlyError(e) }; state.mirrorPeriod = null;
     }
     if (alive()) draw();
   }
   function mirrorRow(m, isConsulted) {
-    const closed = m.status === 'fechado';
+    const available = m.status === 'available';
     return '<div class="hol-row"><div class="hol-row-main"><b>' + esc(competenceLabel(m.competence)) + '</b>' +
-      '<small>' + [closed && m.closed_at ? 'Fechado pela empresa em ' + fmtDateTime(m.closed_at) : '',
-        m.employees_total != null ? (m.employees_closed ?? 0) + ' de ' + m.employees_total + ' colaborador(es) fechado(s)' : '',
-        closed ? 'Disponível para a contabilidade baixar.'
-          : 'A empresa ainda não fechou o ponto deste período. Assim que fechar, o espelho fica disponível aqui.']
+      '<small>' + [esc(m.message),
+        available && m.closed_at ? 'Fechado pela empresa em ' + fmtDateTime(m.closed_at) : '',
+        m.employees_total != null ? (m.employees_closed ?? 0) + ' de ' + m.employees_total + ' colaborador(es) fechado(s)' +
+          (m.employees_pending ? ' · ' + m.employees_pending + ' pendente(s)' : '') : '']
         .filter(Boolean).join(' · ') + '</small></div>' +
-      '<span class="hol-chip ' + (closed ? 'ok' : 'warn') + '">' + (closed ? 'Fechado' : 'Aguardando fechamento') + '</span>' +
-      (closed
+      '<span class="hol-chip ' + (available ? 'ok' : 'warn') + '">' + esc(m.status_label) + '</span>' +
+      (available
         ? '<div class="hol-actions"><button type="button" class="hol-btn primary" data-mirror="' + esc(m.competence) + '" ' + (state.busyMirror ? 'disabled' : '') + '>' +
           (state.busyMirror === m.competence ? 'Baixando…' : 'Baixar espelho da equipe (PDF)') + '</button></div>'
         : (isConsulted ? '' : '<div class="hol-actions"><button type="button" class="hol-btn" data-mirror-period="' + esc(m.competence) + '">Consultar este período</button></div>')) +
       '</div>' +
-      (closed && m.employees.length ? '<div class="hol-files">' + m.employees.map(e =>
+      (available && m.employees.length ? '<div class="hol-files">' + m.employees.map(e =>
         '<div class="hol-file"><div><b>' + esc(e.employee_name) + '</b><small>' +
         [employeeStatusLabel(e.employee_status), e.closed_at ? 'fechado em ' + fmtDateTime(e.closed_at) : ''].filter(Boolean).join(' · ') + '</small></div>' +
         '<button type="button" data-mirror-employee="' + esc(m.competence) + '|' + esc(e.employee_id) + '" ' + (state.busyMirror ? 'disabled' : '') + '>Baixar individual</button></div>').join('') + '</div>' : '');
@@ -963,8 +976,8 @@ function mount(root, ctx) {
   function drawMirrors() {
     const head = '<section class="hol-card"><h3>Espelhos de ponto</h3>' +
       '<p class="hol-muted">Consulte o espelho de <strong>' + esc(companyName()) + '</strong> por período. ' +
-      'Período <strong>fechado</strong> pela empresa fica disponível para baixar; período ainda aberto aparece como ' +
-      '<strong>aguardando fechamento</strong> e só libera depois que a empresa fecha o ponto daquele mês.</p>' +
+      'Período <strong>disponível</strong> (ponto fechado pela empresa) pode baixar; período ' +
+      '<strong>aguardando fechamento</strong> mostra o motivo e só libera depois que a empresa fecha o ponto daquele mês.</p>' +
       '<div class="hol-field"><span>Período</span><button type="button" class="hol-pick" data-act="pick-mirror-competence"><span>' +
       esc(competenceLabel(state.mirrorCompetence)) + '</span><span class="hol-chev" aria-hidden="true">›</span></button></div>';
     if (state.mirrors === null) return head + loading('Consultando o período…') + '</section>';
@@ -974,7 +987,7 @@ function mount(root, ctx) {
     return head + mirrorRow(consulted, true) +
       (others.length
         ? '<h3 class="hol-subhead">Outros períodos</h3>' + others.map(m => mirrorRow(m, false)).join('')
-        : '<p class="hol-muted">Nenhum outro período fechado para mostrar ainda. Quando a empresa fechar um mês, ele aparece aqui.</p>') +
+        : '<p class="hol-muted">Nenhum outro período para mostrar ainda. Consulte outro mês pelo seletor acima.</p>') +
       '</section>';
   }
   async function downloadMirror(competence, employeeId = '') {
