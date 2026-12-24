@@ -64,7 +64,7 @@ function companyRow(c) {
     </button>
     ${expanded ? `<div style="border-top:1px solid #e7e1e5;padding:12px">
       <div class="sub">Aguardando pagamento: ${c.awaiting_payment} · fila de emissão: ${c.queue} · limite por campanha: ${esc(brl(c.max_campaign_amount))}</div>
-      <form class="prm-master-company" data-id="${esc(c.id)}" data-enabled="${c.enabled ? '1' : '0'}">
+      <form class="prm-master-company" data-id="${esc(c.id)}" data-name="${esc(c.name)}" data-enabled="${c.enabled ? '1' : '0'}">
         <label class="label">Justificativa<input name="note" minlength="4" maxlength="500" required placeholder="Ex.: empresa pediu premiação de fim de ano"></label>
         <label class="label">Limite por campanha (R$)<input name="max_campaign_amount" type="number" min="1" max="100000" step="0.01" value="${esc(c.max_campaign_amount)}"></label>
         <label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="checkbox" name="allow_adult_brands" ${c.allow_adult_brands ? 'checked' : ''}> Permitir marcas 18+ (Zé Delivery)</label>
@@ -115,14 +115,22 @@ function bindCompanyList() {
       const note = form.querySelector('[name=note]').value.trim();
       if (note.length < 4) { await alertMsg('Informe a justificativa.'); return; }
       const code = await askTotp(); if (!code) return;
+      const buttons = form.querySelectorAll('button');
+      buttons.forEach((b) => { b.disabled = true; });
       try {
         await ctxRef.apiWrite('/api/master/rewards/companies/' + encodeURIComponent(form.dataset.id), 'PUT', {
           enabled, note, code,
           allow_adult_brands: form.querySelector('[name=allow_adult_brands]').checked,
           max_campaign_amount: Number(form.querySelector('[name=max_campaign_amount]').value),
         });
+        await alertMsg(enabled
+          ? `Premiações liberado para ${form.dataset.name}.`
+          : `Premiações desligado para ${form.dataset.name}. Prêmios já emitidos continuam com os colaboradores.`);
         await ctxRef.refresh();
-      } catch (e) { await alertMsg(e.message); }
+      } catch (e) {
+        buttons.forEach((b) => { b.disabled = false; });
+        await alertMsg(e.message || 'Não foi possível salvar. Nada foi alterado; tente novamente.');
+      }
     };
     form.addEventListener('submit', (e) => { e.preventDefault(); submit(true); });
     form.querySelector('[data-disable]')?.addEventListener('click', () => submit(false));
