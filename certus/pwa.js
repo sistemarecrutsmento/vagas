@@ -1,6 +1,22 @@
 (()=>{'use strict';
 const errors=window.__certusBootErrors||(window.__certusBootErrors=[]);
-if('serviceWorker'in navigator&&location.protocol==='https:'){let reloaded=false;const hadController=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded||!hadController)return;reloaded=true;location.reload()});navigator.serviceWorker.register('./service-worker.js',{updateViaCache:'none'}).then(r=>r.update()).catch(e=>errors.push('Não foi possível ativar o modo offline: '+String(e?.message||e)));}
+if('serviceWorker'in navigator&&location.protocol==='https:'){
+ const hadController=!!navigator.serviceWorker.controller;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(!hadController||document.getElementById('certus-update-available'))return;
+  // Nunca recarregar sozinho: atualização no meio de formulário/modal/seletor
+  // de arquivo apagava o que a pessoa estava fazendo. A pessoa atualiza
+  // quando terminar, tocando no aviso.
+  const btn=document.createElement('button');
+  btn.id='certus-update-available';btn.type='button';
+  btn.textContent='Atualização disponível — toque para atualizar';
+  btn.setAttribute('aria-label','Atualização disponível. Toque para atualizar quando terminar o que está fazendo.');
+  btn.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;z-index:10000;padding:14px 16px;border:0;border-radius:999px;background:#7B0636;color:#fff;font:700 14px system-ui;box-shadow:0 8px 24px #18000a33;cursor:pointer';
+  btn.addEventListener('click',()=>location.reload());
+  document.body.append(btn);
+ });
+ navigator.serviceWorker.register('./service-worker.js',{updateViaCache:'none'}).then(r=>r.update()).catch(e=>errors.push('Não foi possível ativar o modo offline: '+String(e?.message||e)));
+}
 window.addEventListener('error',e=>errors.push(e.message||e.target?.src||'erro no script'));
 window.addEventListener('unhandledrejection',e=>errors.push(String(e.reason?.stack||e.reason||'promise rejeitada')));
 setTimeout(()=>{

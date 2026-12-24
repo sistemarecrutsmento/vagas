@@ -175,6 +175,7 @@ async function load(ctx) {
   ${(queue.awaiting_payment || []).map((c) => `<div style="border-top:1px solid #e7e1e5;padding:14px 0">
     <strong>${esc(c.company_name)}</strong> · ${esc(c.title)}<br>
     ${c.people} pessoa(s) × ${esc(brl(c.amount_per_person))} = <strong>${esc(brl(c.total_amount))}</strong>
+    ${c.release_at ? `<br><span class="sub">Programada: aparece ao colaborador em ${esc(new Date(c.release_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }))}</span>` : ''}
     <div><button type="button" class="demo-button primary" data-pay="${esc(c.id)}">Confirmar pagamento recebido</button></div>
   </div>`).join('') || '<p>Nenhuma campanha aguardando pagamento.</p>'}
   </article>
