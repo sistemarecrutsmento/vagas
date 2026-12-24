@@ -84,17 +84,40 @@
       + '<p data-doc-queue-message role="status"></p></section>';
   }
 
+  /* Cota mensal SafeID (item 10): usados/restantes do mês, com alerta
+     perto do limite e quando esgota. Automático para na cota; o botão
+     manual continua como emergência consciente. */
+  function renderSafeIdQuota(quota) {
+    if (!quota) return '';
+    if (!quota.available) {
+      return '<p><strong>Cota mensal do SafeID: contador indisponível</strong> '
+        + '(tabela de uso ainda não migrada ou banco indisponível) — confira antes de assinar em lote.</p>';
+    }
+    const base = `Cota mensal do SafeID (${esc(quota.period)}): <strong>${esc(quota.used)} de ${esc(quota.limit)} usadas · ${esc(quota.remaining)} restantes</strong>`
+      + ` (${esc(quota.succeeded ?? 0)} assinadas, ${esc(quota.failed ?? 0)} falhas; teto de ${esc(quota.auto_max_attempts_per_document ?? 8)} tentativas automáticas por documento).`;
+    if (quota.state === 'exhausted') {
+      return `<p role="alert"><strong>⚠ ${base} COTA ESGOTADA:</strong> a assinatura automática está parada até o próximo mês; só o botão manual assina, em emergência.</p>`;
+    }
+    if (quota.state === 'near_limit') {
+      return `<p role="alert"><strong>⚠ ${base} Perto do limite:</strong> priorize os contratos essenciais e avalie ampliar o plano do SafeID.</p>`;
+    }
+    return `<p>${base}</p>`;
+  }
+
   function renderSafeId(safeid) {
+    const quota = renderSafeIdQuota(safeid?.quota);
     if (!safeid?.configured) {
-      return '<p>Contrato com SafeID (e-CNPJ em nuvem): <strong>não configurado no servidor</strong> — contratos aceitos pelo cliente aguardam até cadastrar a aplicação SafeID e as variáveis no Render.</p>';
+      return '<p>Contrato com SafeID (e-CNPJ em nuvem): <strong>não configurado no servidor</strong> — contratos aceitos pelo cliente aguardam até cadastrar a aplicação SafeID e as variáveis no Render.</p>' + quota;
     }
     if (safeid.connected) {
       return `<p>Contrato com SafeID (e-CNPJ em nuvem): <strong>sessão ativa até ${esc(date(safeid.expires_at))}</strong> — contratos aguardando a Certus são assinados automaticamente.</p>`
+        + quota
         + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">'
         + '<button type="button" data-safeid-authorize>Renovar autorização SafeID</button>'
         + '<button type="button" data-safeid-revoke>Revogar sessão SafeID</button></div>';
     }
     return '<p>Contrato com SafeID (e-CNPJ em nuvem): <strong>sem sessão válida</strong> — autorize uma vez (até 30 dias) para os contratos serem assinados automaticamente.</p>'
+      + quota
       + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">'
       + '<button type="button" data-safeid-authorize>Autorizar SafeID</button></div>';
   }

@@ -122,15 +122,18 @@ test('portal: sem modal/picker nativo, só as 6 cores, menu e service worker lig
   assert.match(operacao, /\/api\/accounting\/initial-password/);
   assert.doesNotMatch(js, /company_id=|account_type/);
   assert.match(js, /X-Certus-Company-Id/);
+  assert.match(js, /invite_email_status/);
+  assert.match(js, /E-MAIL DO CONVITE NÃO ENVIADO/);
+  assert.match(js, /data-resend-invite/);
   assert.match(js, /\/api\/payslips\/employees/);
   assert.doesNotMatch(js, /request\('\/api\/employees/);
-  assert.match(index, /holerites\.js\?v=holerites-20261224-v7/);
+  assert.match(index, /holerites\.js\?v=holerites-20261224-v8/);
   assert.match(index, /holerites\.css\?v=holerites-20261224-v6/);
-  assert.match(index, /company-documents\.js\?v=company-documents-20261224-v7/);
-  assert.match(sw, /certus-static-v217-reconciliacao-1256-20261224-v1/);
-  assert.match(sw, /holerites\.js\?v=holerites-20261224-v7/);
+  assert.match(index, /company-documents\.js\?v=company-documents-20261224-v8-item3/);
+  assert.match(sw, /certus-static-v219-seguranca-10-11-20261224-v1/);
+  assert.match(sw, /holerites\.js\?v=holerites-20261224-v8/);
   assert.match(sw, /holerites\.css\?v=holerites-20261224-v6/);
-  assert.match(sw, /company-documents\.js\?v=company-documents-20261224-v7/);
+  assert.match(sw, /company-documents\.js\?v=company-documents-20261224-v8-item3/);
 });
 
 test('espelhos por período: contrato da API (competence, available x awaiting_closure)', () => {
