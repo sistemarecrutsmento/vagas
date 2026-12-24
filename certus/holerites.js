@@ -951,15 +951,25 @@ function mount(root, ctx) {
     else if (!state.accountingUsers.length) list = '<div class="hol-empty"><strong>Nenhuma contabilidade vinculada</strong><p>Convide pelo e-mail abaixo. Ela confirma pelo link, define a própria senha e entra com login próprio, vendo apenas as empresas que confirmou.</p></div>';
     else list = state.accountingUsers.map(u => {
       const link = accountingLinkState(u);
-      const detail = link.key === 'pending'
+      /* Item 11: e-mail do convite que não saiu fica VISÍVEL, com
+         reenvio — nunca parece que foi enviado. */
+      const emailFailed = link.key === 'pending'
+        && (u.invite_email_status === 'failed' || u.invite_email_status === 'not_sent');
+      const detail = emailFailed
+        ? 'E-MAIL DO CONVITE NÃO ENVIADO — ela não recebeu o link; toque em Reenviar convite'
+        : link.key === 'pending'
         ? 'convite aguardando a confirmação dela no e-mail — ainda sem acesso a esta empresa'
         : link.key === 'active' ? 'vínculo confirmado por ela'
         : 'acesso a esta empresa cortado';
       return '<div class="hol-row"><div class="hol-row-main"><b>' + esc(u.name || 'Contabilidade') + '</b><small>' + esc(u.email || '') +
         (u.created_at ? ' · convite em ' + esc(fmtDateTime(u.created_at)) : '') +
         ' · ' + detail + '</small></div>' +
-        '<span class="hol-chip ' + link.chip + '">' + esc(link.label) + '</span>' +
-        (link.key !== 'revoked' ? '<div class="hol-actions"><button type="button" class="hol-btn ghost" data-revoke="' + esc(u.id) + '">' +
+        '<span class="hol-chip ' + (emailFailed ? 'warn' : link.chip) + '">' +
+        esc(emailFailed ? 'E-mail não enviado' : link.label) + '</span>' +
+        (link.key !== 'revoked' ? '<div class="hol-actions">' +
+          (link.key === 'pending'
+            ? '<button type="button" class="hol-btn ghost" data-resend-invite="' + esc(u.id) + '">Reenviar convite</button>' : '') +
+          '<button type="button" class="hol-btn ghost" data-revoke="' + esc(u.id) + '">' +
           (link.key === 'pending' ? 'Cancelar convite' : 'Revogar vínculo') + '</button></div>' : '') + '</div>';
     }).join('');
     return '<section class="hol-card" id="hol-accounting-card"><h3>Cadastrar contabilidade</h3>' +
@@ -983,7 +993,30 @@ function mount(root, ctx) {
          da API nem qualquer senha — nada aqui revela conta existente. */
       say(accountingLinkFeedback().message);
       await loadAccountingUsers();
-    } catch (e) { state.busy = false; say(accountingError(e), true); if (alive()) draw(); }
+    } catch (e) {
+      state.busy = false;
+      /* Erro do envio é visível e a lista recarrega mostrando
+         "E-mail não enviado" com botão de reenviar (item 11). */
+      say(accountingError(e), true);
+      await loadAccountingUsers();
+    }
+  }
+  async function resendAccountingInvite(id) {
+    const u = (state.accountingUsers || []).find(x => String(x.id) === String(id));
+    if (!u?.email) return;
+    state.busy = true; draw();
+    try {
+      await client.request('/api/accounting/users', {
+        method: 'POST', body: { name: u.name || 'Contabilidade', email: u.email },
+      });
+      state.busy = false;
+      say('Convite reenviado para ' + u.email + '. O link anterior deixou de valer.');
+      await loadAccountingUsers();
+    } catch (e) {
+      state.busy = false;
+      say(accountingError(e), true);
+      await loadAccountingUsers();
+    }
   }
   async function revokeAccounting(id) {
     const u = (state.accountingUsers || []).find(x => String(x.id) === String(id));
@@ -1142,6 +1175,7 @@ function mount(root, ctx) {
     root.querySelectorAll('[data-assign]').forEach(b => b.onclick = () => assignItem(b.dataset.assign));
     root.querySelectorAll('[data-discard]').forEach(b => b.onclick = () => discardItem(b.dataset.discard));
     root.querySelectorAll('[data-revoke]').forEach(b => b.onclick = () => revokeAccounting(b.dataset.revoke));
+    root.querySelectorAll('[data-resend-invite]').forEach(b => b.onclick = () => resendAccountingInvite(b.dataset.resendInvite));
     root.querySelectorAll('[data-mirror]').forEach(b => b.onclick = () => downloadMirror(b.dataset.mirror));
     root.querySelectorAll('[data-mirror-period]').forEach(b => b.onclick = () => { state.mirrorCompetence = b.dataset.mirrorPeriod; loadMirrors(); });
     root.querySelectorAll('[data-mirror-employee]').forEach(b => b.onclick = () => {
