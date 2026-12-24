@@ -112,6 +112,8 @@ test('portal: sem modal/picker nativo, só as 6 cores, menu e service worker lig
   assert.match(css, /data-view="holerites"/);
   assert.match(css, /data-view="myPayslips"/);
   assert.match(operacao, /holerites:'Holerites',myPayslips:'Meus holerites'/);
+  assert.match(operacao, /function bind\(\)\{bindHolerites\(\);/); // sem isto a tela fica em 'Carregando holerites…'
+  assert.match(index, /holerites=20261224-v4/);
   assert.match(operacao, /user\.role==='accounting'\?\['holerites'\]|accounting.*holerites/);
   assert.match(operacao, /Sou da contabilidade/);
   assert.match(operacao, /\/api\/accounting\/login/);
@@ -125,7 +127,7 @@ test('portal: sem modal/picker nativo, só as 6 cores, menu e service worker lig
   assert.match(index, /holerites\.js\?v=holerites-20261224-v3/);
   assert.match(index, /holerites\.css\?v=holerites-20261224-v3/);
   assert.match(index, /company-documents\.js\?v=company-documents-20261224-v6/);
-  assert.match(sw, /certus-static-v211-holerites-cadastrar-contabilidade-20261224-v3/);
+  assert.match(sw, /certus-static-v212-holerites-loading-fix-20261224-v4/);
   assert.match(sw, /holerites\.js\?v=holerites-20261224-v3/);
   assert.match(sw, /holerites\.css\?v=holerites-20261224-v3/);
   assert.match(sw, /company-documents\.js\?v=company-documents-20261224-v6/);
