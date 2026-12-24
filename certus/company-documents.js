@@ -1,4 +1,7 @@
-/* CERTUS Gestão — Documentos da empresa: contrato e Atestados REP-P/PTRP.
+/* CERTUS Gestão — Documentos da empresa: contrato (item 3, 24/12/2026:
+   os Atestados REP-P/PTRP saíram daqui para não duplicar — o lugar
+   único deles é Configurações → Conformidade REP-P, aberto a todas
+   as empresas; aqui fica só o apontamento).
    A empresa é sempre a da sessão (o servidor ignora qualquer empresa vinda
    do cliente); aqui só exibimos status, download e histórico devolvidos
    pela API. Nenhum dado de empresa real vive neste arquivo público.
@@ -142,6 +145,9 @@
     }
     if (status === 402) {
       return (server || 'A assinatura da empresa precisa ser regularizada para continuar.') + suffix;
+    }
+    if (code === 'legal_documents_not_enabled') {
+      return 'A área de documentos legais ainda não foi liberada para a sua empresa. Se precisar do contrato, fale com a Certus. Os atestados REP-P/PTRP ficam em Configurações → Conformidade REP-P.' + suffix;
     }
     if (status === 403) {
       return (server || 'Só o administrador titular da empresa pode assinar o contrato. '
@@ -332,7 +338,14 @@
       headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, cache: 'no-store',
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || 'Não foi possível consultar os documentos da empresa.');
+    if (!response.ok) {
+      const error = new Error(data.code === 'legal_documents_not_enabled'
+        ? 'A área de documentos legais ainda não foi liberada para a sua empresa. Se precisar do contrato, fale com a Certus. Os atestados REP-P/PTRP ficam em Configurações → Conformidade REP-P.'
+        : (data.error || 'Não foi possível consultar os documentos da empresa.'));
+      error.code = data.code || '';
+      error.status = response.status;
+      throw error;
+    }
     if (!Array.isArray(data.items)) throw new Error('Resposta inválida.');
     return {
       role,
@@ -382,36 +395,28 @@
       + `<p class="legal-document-message" data-company-contract-message="${id}" role="status"></p></div>`;
   }
 
-  /* Três documentos diferentes, cada um na sua seção (24/12/2026):
-     o contrato é o acordo do serviço; os dois atestados são exigências
-     distintas da Portaria 671 — REP-P trata do registro das marcações e
-     PTRP do tratamento/apuração desses registros. Um não substitui o
-     outro, por isso cada seção explica para que serve antes do download. */
+  /* Um documento aqui: o contrato (item 3, 24/12/2026). Os atestados
+     REP-P/PTRP estavam duplicados nesta tela e em Configurações →
+     Conformidade REP-P; como atestado é para todas as empresas e esta
+     área é liberada por empresa no Master, o lugar principal (único
+     download) é Configurações → Conformidade REP-P. Aqui fica só o
+     apontamento, sem segunda tela fazendo a mesma coisa. */
   const SECTIONS = [
     ['contrato', 'Contrato',
       'É o acordo de prestação do serviço Certus entre a sua empresa e a Certus. '
       + 'Leia o PDF, assine aqui na plataforma quando ele estiver aguardando a sua '
       + 'assinatura e baixe a via final depois de concluído.'],
-    ['atestado_rep_p', 'Atestado REP-P',
-      'Atestado Técnico e Termo de Responsabilidade do REP-P (Registrador '
-      + 'Eletrônico de Ponto via Programa): comprova que o sistema que registra '
-      + 'as marcações de ponto atende aos requisitos exigidos. Guarde o PDF '
-      + 'assinado para apresentar à Inspeção do Trabalho quando for pedido.'],
-    ['atestado_ptrp', 'Atestado PTRP',
-      'Atestado do PTRP (Programa de Tratamento de Registro de Ponto): comprova '
-      + 'o programa que trata e apura os registros de ponto (jornada, horas e '
-      + 'fechamento). É um documento diferente do REP-P — os dois são exigidos e '
-      + 'um não substitui o outro. Guarde o PDF assinado junto com o do REP-P.'],
   ];
+  const ATESTADOS_POINTER = '<section class="legal-document-section" data-document-section="atestados">'
+    + '<h3 class="legal-document-section-title">Atestados REP-P e PTRP</h3>'
+    + '<p class="muted legal-document-section-help">Os atestados assinados ficam em um '
+    + 'lugar só: <strong>Configurações → Conformidade REP-P</strong>. Lá todas as empresas '
+    + 'baixam o Atestado REP-P e o Atestado PTRP (PDF assinado), mesmo sem esta área '
+    + 'liberada. Guarde os dois para apresentação à Inspeção do Trabalho.</p></section>';
 
   function render({ items, role }) {
     const current = items.filter(item => item.status !== 'substituido');
     const history = items.filter(item => item.status === 'substituido');
-    const downloadLabel = item => (item.kind === 'contrato'
-      ? 'Baixar contrato (PDF)'
-      : item.kind === 'atestado_rep_p'
-        ? 'Baixar atestado REP-P (PDF)'
-        : 'Baixar atestado PTRP (PDF)');
     const card = item => {
       const awaitingClient = item.kind === 'contrato'
         && item.status === 'aguardando_assinatura_cliente';
@@ -431,7 +436,7 @@
         + '</div>'
         // Contrato: antes do aceite só "Visualizar minuta" (modal, sem
         // download); download só do contrato assinado, depois do aceite
-        // com selfie + assinatura da Certus. Atestado só após assinar.
+        // com selfie + assinatura da Certus.
         + '<div class="legal-document-actions">'
         + (item.kind === 'contrato' && contractAction(item) === 'view-minuta'
           ? `<button class="secondary" type="button" data-company-document-minuta data-id="${esc(item.id)}">Visualizar minuta</button>`
@@ -441,11 +446,7 @@
             ? `<button class="secondary" type="button" disabled style="${SUBMIT_DISABLED_STYLE}">Baixar contrato assinado (PDF)</button>`
               + '<span class="muted legal-document-download-note">Aceite registrado. '
               + 'A Certus está concluindo a assinatura dela; o download libera aqui assim que ficar pronto.</span>'
-            : item.kind === 'contrato'
-              ? `<button class="secondary" type="button" data-company-document-download data-id="${esc(item.id)}" data-kind="${esc(item.kind)}">Baixar contrato assinado (PDF)</button>`
-              : item.downloadable
-                ? `<button class="secondary" type="button" data-company-document-download data-id="${esc(item.id)}" data-kind="${esc(item.kind)}">${downloadLabel(item)}</button>`
-                : '<span class="muted legal-document-download-note">Download liberado após a assinatura.</span>')
+            : `<button class="secondary" type="button" data-company-document-download data-id="${esc(item.id)}" data-kind="${esc(item.kind)}">Baixar contrato assinado (PDF)</button>`)
         + `<button class="secondary" type="button" data-company-document-history data-id="${esc(item.id)}">Histórico</button>`
         + '</div>'
         + (awaitingClient && (!role || role === 'company_admin') ? acceptBlock(item)
@@ -473,10 +474,10 @@
     const historyRows = SECTIONS.flatMap(([kind]) => history.filter(item => item.kind === kind));
     return '<section class="legal-documents-page company-documents-page">'
       + '<h2>Documentos da empresa</h2>'
-      + '<p class="muted">São três documentos diferentes: o contrato do serviço e os dois '
-      + 'atestados exigidos (REP-P e PTRP). Eles são da sua empresa matriz e valem para as '
-      + 'filiais. Guarde os atestados assinados para apresentação à Inspeção do Trabalho.</p>'
+      + '<p class="muted">Aqui fica o contrato do serviço da sua empresa matriz, válido '
+      + 'também para as filiais.</p>'
       + SECTIONS.map(section).join('')
+      + ATESTADOS_POINTER
       + (historyRows.length
         ? '<section class="legal-document-section" data-document-section="historico">'
           + '<h3 class="legal-document-section-title">Histórico</h3>'
