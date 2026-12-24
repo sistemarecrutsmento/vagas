@@ -1,0 +1,35 @@
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#F6F5F6;color:#191316;min-height:100dvh}
+.acc-login{display:grid;grid-template-columns:1fr 1fr;min-height:100dvh}
+.acc-brand{background:#191316;color:#FFFFFF;padding:48px clamp(24px,6vw,72px);display:flex;flex-direction:column;justify-content:center;gap:18px;border-right:6px solid #7B0636}
+.acc-logo{width:min(240px,70%);height:auto;display:block}
+.acc-brand h1{margin:0;font-size:clamp(28px,4vw,44px);line-height:1.12}
+.acc-brand p{margin:0;color:#F6F5F6;font-size:17px;line-height:1.55;max-width:46ch}
+.acc-card{align-self:center;width:min(440px,calc(100% - 32px));margin:32px auto;background:#FFFFFF;border:1px solid #F6F5F6;border-radius:16px;padding:32px 28px;box-shadow:0 12px 36px rgba(25,19,22,.10)}
+.acc-card h2{margin:0 0 6px;font-size:26px;color:#7B0636}
+.acc-sub{margin:0 0 20px;color:#343137;line-height:1.5;font-size:15px}
+.acc-message{border-radius:10px;padding:12px 14px;margin:0 0 16px;font-size:15px;line-height:1.45;background:#F6F5F6;color:#7B0636;border:1px solid #C77B9C}
+.acc-message.ok{color:#191316;border-color:#343137}
+form{display:flex;flex-direction:column;gap:16px}
+label{display:flex;flex-direction:column;gap:7px;font-weight:600;font-size:15px;color:#343137}
+input{width:100%;min-height:52px;border:1.5px solid #343137;border-radius:10px;padding:12px 14px;font-size:16px;background:#FFFFFF;color:#191316}
+input:focus{outline:3px solid #C77B9C;outline-offset:1px;border-color:#7B0636}
+.acc-password{display:flex;gap:8px}
+.acc-password input{flex:1;min-width:0}
+.acc-password button{min-height:52px;padding:0 14px;border:1.5px solid #343137;border-radius:10px;background:#F6F5F6;color:#343137;font-size:14px;font-weight:600;cursor:pointer}
+.acc-submit{min-height:54px;border:0;border-radius:10px;background:#7B0636;color:#FFFFFF;font-size:17px;font-weight:700;cursor:pointer}
+.acc-submit:disabled{opacity:.55;cursor:wait}
+.acc-link{align-self:center;border:0;background:none;color:#7B0636;font-size:15px;font-weight:600;cursor:pointer;padding:8px;min-height:44px}
+.acc-other{margin:22px 0 0;padding-top:18px;border-top:1px solid #F6F5F6;color:#343137;font-size:15px;text-align:center}
+.acc-other a{color:#7B0636;font-weight:700}
+#acc-reset-confirm{display:flex;flex-direction:column;gap:16px}
+#acc-reset-confirm[hidden]{display:none}
+@media (max-width:760px){
+  .acc-login{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .acc-brand{padding:28px 22px 22px;border-right:0;border-bottom:6px solid #7B0636;gap:10px}
+  .acc-logo{width:170px}
+  .acc-brand h1{font-size:26px}
+  .acc-brand p{font-size:15px}
+  .acc-card{margin:20px auto 32px;padding:26px 20px}
+}
