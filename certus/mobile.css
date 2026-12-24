@@ -272,3 +272,58 @@
     width:100%;min-height:48px;justify-self:stretch;justify-content:center}
   .legal-document-field input{min-height:48px}
 }
+
+/* ===== Correção 24/12/2026 (fix24): ícone Documentos legais + reforço
+   mobile dos documentos + opções de selfie (câmera/galeria).
+   Ícone: o menu lateral desenha cada item com ::before de fundo
+   currentColor + mask-image por data-view (operacao.css). Não havia
+   regra para data-view="documents", então o ::before ficava sem máscara
+   e aparecia como um quadrado cheio genérico. Abaixo a máscara de
+   documento com assinatura, no mesmo padrão (SVG 24px, traço 2,
+   currentColor) dos outros itens. Vale em qualquer largura.
+   Reforço mobile: os seletores da página de documentos ganham o
+   prefixo #content (onde a tela é montada de verdade) para nenhuma
+   regra genérica de card/botão voltar a espremer ou sobrepor os cards
+   em 360–430px, mesmo com cache de CSS antigo misturado.
+   Só as seis cores do grupo: Vinho #7B0636, Preto #191316,
+   Grafite #343137, Rosa queimado #C77B9C, Gelo #F6F5F6, Branco #FFFFFF. */
+.layout.management-layout>.side nav button[data-view="documents"]::before{
+  -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 2v6h6'/%3E%3Cpath d='M8 16c1.2-2.6 2.6-2.6 3.2-.2.5 1.9 1.7 1.9 2.6-.1.7-1.5 1.4-1.7 2.2-1.2'/%3E%3C/svg%3E");
+  mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 2v6h6'/%3E%3Cpath d='M8 16c1.2-2.6 2.6-2.6 3.2-.2.5 1.9 1.7 1.9 2.6-.1.7-1.5 1.4-1.7 2.2-1.2'/%3E%3C/svg%3E");
+  -webkit-mask-size:contain;-webkit-mask-repeat:no-repeat;-webkit-mask-position:center;
+  mask-size:contain;mask-repeat:no-repeat;mask-position:center}
+#content .legal-documents-page{width:100%;max-width:100%;min-width:0;overflow-x:clip}
+#content .legal-documents-page *{box-sizing:border-box;min-width:0}
+#content .legal-document-section,
+#content .legal-documents-list{width:100%;max-width:100%}
+#content .legal-document-card{max-width:100%}
+#content .legal-document-accept{grid-template-columns:minmax(0,1fr);width:100%}
+.legal-document-selfie-options{display:grid;gap:10px;
+  grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));width:100%}
+.legal-document-selfie-options .legal-document-selfie{display:flex;align-items:center;
+  justify-content:center;min-height:48px;padding:11px 15px;border-radius:9px;
+  text-align:center;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+#content .legal-document-preview{display:grid;gap:6px;justify-items:start}
+#content .legal-document-preview img{display:block;width:auto;height:auto;
+  max-width:min(220px,100%);border-radius:12px}
+#content .legal-document-message{line-height:1.55;overflow-wrap:anywhere}
+@media (max-width:760px){
+  #content .legal-documents-page{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+  #content .legal-document-section{display:grid;grid-template-columns:minmax(0,1fr)}
+  #content .legal-documents-list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+  #content .legal-document-card{display:flex;flex-direction:column;align-items:stretch;
+    justify-content:flex-start;gap:12px;width:100%;max-width:100%;padding:16px}
+  #content .legal-document-main{flex:none;width:100%}
+  #content .legal-document-actions{display:grid;grid-template-columns:minmax(0,1fr);
+    gap:10px;width:100%}
+  #content .legal-document-actions button{width:100%;min-height:48px;height:auto;
+    white-space:normal;text-align:center;justify-content:center}
+  #content .legal-document-accept{width:100%;padding:14px}
+  #content .legal-document-selfie-options{grid-template-columns:minmax(0,1fr)}
+  #content .legal-document-selfie-options .legal-document-selfie,
+  #content .legal-document-submit{width:100%;min-height:48px;justify-self:stretch;
+    justify-content:center;white-space:normal;text-align:center}
+  #content .legal-document-field input{width:100%;min-height:48px}
+  #content .legal-document-check{align-items:flex-start}
+  #content .legal-document-preview img{max-width:min(220px,100%)}
+}
