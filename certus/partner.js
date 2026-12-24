@@ -5,8 +5,9 @@
    com certus_signature_status not_requested|pending_manual|sealed|failed|null e aceite em
    POST /api/partner/contract/accept {accept:true, sha256, current_password,
    selfie_base64, selfie_content_type, device_model} (reauth: senha atual
-   obrigatória no aceite, Fábio 22/12, e selfie obrigatória JPEG/PNG/WebP
-   até 2 MB; senha e selfie nunca são guardadas em storage — a selfie vive
+   obrigatória no aceite, Fábio 22/12, e selfie obrigatória — a foto da
+   câmera/galeria é reduzida no aparelho para JPEG leve antes do envio,
+   teto de 2 MB da API; senha e selfie nunca são guardadas em storage — a selfie vive
    só na memória até o envio e a trilha completa fica só no Master); troca de senha
    exige a senha atual e nova com 14+ caracteres e devolve token novo.
    Segurança: arquivo público sem dado real/segredo; esc() em todo dado do
@@ -164,13 +165,145 @@ const contractReady = c => !!c && !!contractState(c)?.canAccept
   && /^[a-f0-9]{64}$/i.test(String(c.sha256 || ''));
 const SELFIE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const SELFIE_MAX_BYTES = 2 * 1024 * 1024; // mesmo limite da API (413 acima disso)
+/* Correção 24/12/2026 (mesma do aceite da empresa em company-documents.js):
+   a foto da câmera chega com 3–12 MB e o código antigo REJEITAVA acima de
+   2 MB sem comprimir — e, quando passava, guardava o arquivo inteiro em
+   base64 (+33%) junto da prévia do original, estourando a memória do
+   aparelho. Agora a foto é reduzida no cliente ANTES de qualquer base64:
+   lado maior de no máximo 1024px, JPEG qualidade 0,8 (baixando se
+   precisar), alvo abaixo de 500 KB. Só a versão reduzida vive na memória
+   e vai para a API (o teto de 2 MB continua valendo como limite final). */
+const SELFIE_MAX_DIMENSION = 1024;
+const SELFIE_TARGET_BYTES = 500 * 1024;
+const SELFIE_INPUT_MAX_BYTES = 25 * 1024 * 1024; // teto de entrada p/ não decodificar arquivo absurdo
+const SELFIE_HEIC_MIMES = new Set(['image/heic', 'image/heif',
+  'image/heic-sequence', 'image/heif-sequence']);
+function isHeicSelfie(file) {
+  return SELFIE_HEIC_MIMES.has(String(file?.type || '').toLowerCase())
+    || /\.(heic|heif)$/i.test(String(file?.name || ''));
+}
+/* Pré-checagem síncrona (compatibilidade): foto grande NÃO é mais
+   rejeitada aqui — quem reduz é prepareSelfie. */
 function selfieFileError(file) {
   if (!file) return 'Tire a selfie para aceitar o contrato.';
-  if (!SELFIE_MIMES.has(file.type))
-    return 'A selfie precisa ser uma foto (JPG, PNG ou WebP). Tire a foto pela câmera do aparelho e tente de novo.';
-  if (file.size > SELFIE_MAX_BYTES)
-    return 'A foto ficou grande demais (limite de 2 MB). Tire a selfie de novo, sem zoom e com a câmera na qualidade padrão, e tente outra vez.';
+  const type = String(file.type || '').toLowerCase();
+  if (type && !type.startsWith('image/'))
+    return 'O arquivo escolhido não é uma foto. Tire a selfie pela câmera ou envie uma foto da galeria.';
+  if (file.size > SELFIE_INPUT_MAX_BYTES)
+    return 'Esta foto é grande demais para preparar neste aparelho. Tire a selfie pela câmera aqui na tela e tente de novo.';
   return '';
+}
+function selfieTargetSize(width, height, maxDimension = SELFIE_MAX_DIMENSION) {
+  const w = Math.max(1, Math.round(Number(width) || 0));
+  const h = Math.max(1, Math.round(Number(height) || 0));
+  const scale = Math.min(1, maxDimension / Math.max(w, h));
+  return {width: Math.max(1, Math.round(w * scale)),
+    height: Math.max(1, Math.round(h * scale))};
+}
+function selfieError(code) {
+  const error = new Error(code);
+  error.code = code;
+  return error;
+}
+function selfieErrorText(error) {
+  switch (error?.code) {
+    case 'heic':
+      return 'Este aparelho não conseguiu abrir esta foto (formato HEIC/HEIF). '
+        + 'Tire a selfie pela câmera aqui na tela ou envie da galeria uma foto JPG ou PNG.';
+    case 'not-image':
+      return 'O arquivo escolhido não é uma foto. Tire a selfie pela câmera '
+        + 'ou envie uma foto da galeria.';
+    case 'input-too-large':
+      return 'Esta foto é grande demais para preparar neste aparelho. '
+        + 'Tire a selfie pela câmera aqui na tela e tente de novo.';
+    case 'too-large':
+      return 'Não foi possível reduzir a foto o suficiente neste aparelho. '
+        + 'Tire a selfie de novo, de frente e sem zoom, e tente outra vez.';
+    default:
+      return 'Não foi possível ler a foto neste aparelho. Tire a selfie de novo '
+        + 'ou envie uma foto da galeria.';
+  }
+}
+/* Decodifica sem guardar base64: createImageBitmap (com orientação EXIF)
+   e, se o navegador não tiver, <img> via object URL — sempre liberando
+   bitmap/URL no cleanup. */
+async function decodeSelfie(file) {
+  if (typeof createImageBitmap === 'function') {
+    let bitmap = null;
+    try { bitmap = await createImageBitmap(file, {imageOrientation:'from-image'}); }
+    catch { try { bitmap = await createImageBitmap(file); } catch { bitmap = null; } }
+    if (bitmap) {
+      return {source:bitmap, width:bitmap.width, height:bitmap.height,
+        cleanup:() => { try { bitmap.close?.(); } catch { /* já liberado */ } }};
+    }
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.decoding = 'async';
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('decode-timeout')), 15000);
+      img.onload = () => { clearTimeout(timer); resolve(); };
+      img.onerror = error => { clearTimeout(timer); reject(error); };
+      img.src = url;
+    });
+    return {source:img, width:img.naturalWidth, height:img.naturalHeight,
+      cleanup:() => URL.revokeObjectURL(url)};
+  } catch (error) {
+    URL.revokeObjectURL(url);
+    throw error;
+  }
+}
+function canvasToJpeg(canvas, quality) {
+  return new Promise(resolve => {
+    try { canvas.toBlob(blob => resolve(blob), 'image/jpeg', quality); }
+    catch { resolve(null); }
+  });
+}
+/* Reduz a foto da câmera/galeria para JPEG leve. Devolve também o blob
+   reduzido (para a prévia) — o arquivo original nunca vira base64 nem
+   fica guardado. Erros vêm com .code para a tela explicar:
+   'not-image' | 'input-too-large' | 'heic' | 'decode' | 'too-large'. */
+async function prepareSelfie(file) {
+  if (!file) throw selfieError('decode');
+  if (file.size > SELFIE_INPUT_MAX_BYTES) throw selfieError('input-too-large');
+  const type = String(file.type || '').toLowerCase();
+  if (type && !type.startsWith('image/')) throw selfieError('not-image');
+  let decoded;
+  try {
+    decoded = await decodeSelfie(file);
+  } catch {
+    throw selfieError(isHeicSelfie(file) ? 'heic' : 'decode');
+  }
+  const canvas = document.createElement('canvas');
+  try {
+    if (!decoded.width || !decoded.height)
+      throw selfieError(isHeicSelfie(file) ? 'heic' : 'decode');
+    const steps = [[SELFIE_MAX_DIMENSION, 0.8], [SELFIE_MAX_DIMENSION, 0.65],
+      [800, 0.6], [640, 0.55]];
+    let blob = null;
+    let size = selfieTargetSize(decoded.width, decoded.height);
+    for (const [maxDimension, quality] of steps) {
+      size = selfieTargetSize(decoded.width, decoded.height, maxDimension);
+      canvas.width = size.width;
+      canvas.height = size.height;
+      const context = canvas.getContext('2d');
+      if (!context) throw selfieError('decode');
+      context.fillStyle = '#FFFFFF'; // PNG transparente não vira fundo preto no JPEG
+      context.fillRect(0, 0, size.width, size.height);
+      context.drawImage(decoded.source, 0, 0, size.width, size.height);
+      blob = await canvasToJpeg(canvas, quality);
+      if (blob && blob.size <= SELFIE_TARGET_BYTES) break;
+    }
+    if (!blob || blob.size > SELFIE_MAX_BYTES) throw selfieError('too-large');
+    const base64 = bytesToBase64(new Uint8Array(await blob.arrayBuffer()));
+    return {base64, mime:'image/jpeg', blob, bytes:blob.size,
+      width:size.width, height:size.height};
+  } finally {
+    decoded.cleanup();
+    canvas.width = 0; // libera o buffer do canvas na hora
+    canvas.height = 0;
+  }
 }
 function validSelfie(selfie) {
   const mime = selfie?.mime || selfie?.content_type || selfie?.contentType || '';
@@ -196,7 +329,7 @@ async function acceptContract(write, c, readConfirmed, currentPassword, selfie, 
     : !String(currentPassword || '')
       ? 'Informe sua senha atual para confirmar o aceite do contrato.'
       : !validSelfie(selfie)
-        ? 'Tire a selfie (foto JPG, PNG ou WebP de até 2 MB) para aceitar o contrato.'
+        ? 'Tire a selfie para aceitar o contrato — a foto é reduzida automaticamente neste aparelho.'
         : 'Confirme que leu o contrato completo antes de aceitar.');
   return write('/api/partner/contract/accept', 'POST', payload);
 }
@@ -717,11 +850,16 @@ function contractHtml(c) {
         ${canAccept ? `<form id="contract-accept-form">
           <label class="accept-check"><input type="checkbox" id="contract-read">
             <span>Li o contrato completo acima e aceito as condições da parceria.</span></label>
-          <label class="label">Sua selfie (obrigatória para aceitar)
-            <input type="file" id="contract-selfie" accept="image/jpeg,image/png,image/webp" capture="user" required>
-            <small>Tire uma selfie sua, de frente, com o rosto bem visível (JPG, PNG ou WebP, até 2 MB).
-              Ela faz parte da trilha de prova do aceite, visível só para a Certus, e não fica guardada neste aparelho.</small></label>
+          <div class="label">Sua selfie (obrigatória para aceitar)
+            <small>Tire uma selfie sua, de frente, com o rosto bem visível — a foto é reduzida
+              automaticamente aqui no aparelho, não precisa se preocupar com o tamanho.
+              Ela faz parte da trilha de prova do aceite, visível só para a Certus, e não fica guardada neste aparelho.</small>
+            <div class="actions">
+              <label class="btn">Tirar selfie<input type="file" id="contract-selfie" accept="image/*" capture="user" hidden></label>
+              <label class="btn">Enviar foto da galeria<input type="file" id="contract-selfie-gallery" accept="image/*" hidden></label>
+            </div></div>
           <div id="contract-selfie-preview"></div>
+          <p class="sub" id="contract-selfie-status" role="status"></p>
           <label class="label">Sua senha atual (para confirmar o aceite)
             <input type="password" id="contract-password" name="current_password"
               autocomplete="current-password" required>
@@ -856,51 +994,64 @@ function bindView() {
   const acceptBtn = $('#contract-accept-btn');
   const passwordBox = $('#contract-password');
   const selfieInput = $('#contract-selfie');
+  const selfieGalleryInput = $('#contract-selfie-gallery');
   const selfiePreview = $('#contract-selfie-preview');
+  const selfieStatus = $('#contract-selfie-status');
   /* A selfie vive só nesta memória até o envio: nunca vai para
-     localStorage/sessionStorage nem fica na tela depois do aceite. */
+     localStorage/sessionStorage nem fica na tela depois do aceite.
+     Só a versão reduzida (JPEG leve) fica guardada; o arquivo original
+     da câmera/galeria é solto assim que a redução termina. */
   let contractSelfie = null;
   let selfiePreviewUrl = '';
+  let selfiePreparing = false;
+  let selfieToken = 0; // descarta resultado de foto trocada no meio
   const clearContractSelfie = () => {
     contractSelfie = null;
     if (selfieInput) selfieInput.value = '';
+    if (selfieGalleryInput) selfieGalleryInput.value = '';
     if (selfiePreview) selfiePreview.innerHTML = '';
     if (selfiePreviewUrl) URL.revokeObjectURL(selfiePreviewUrl);
     selfiePreviewUrl = '';
   };
   const syncAcceptBtn = () => {
-    if (acceptBtn) acceptBtn.disabled = !(readBox?.checked && passwordBox?.value && contractSelfie);
+    if (acceptBtn) acceptBtn.disabled = selfiePreparing
+      || !(readBox?.checked && passwordBox?.value && contractSelfie);
   };
   readBox?.addEventListener('change', syncAcceptBtn);
   passwordBox?.addEventListener('input', syncAcceptBtn);
-  selfieInput?.addEventListener('change', async () => {
-    const file = selfieInput.files?.[0];
-    const errBox = $('#contract-error');
-    if (!file) return;
-    const fileError = selfieFileError(file);
-    if (fileError) {
-      clearContractSelfie();
-      if (errBox) { errBox.hidden = false; errBox.textContent = fileError; }
-      syncAcceptBtn();
-      return;
-    }
+  const handleSelfieFile = async input => {
+    const file = input.files?.[0];
+    if (!file) return; // cancelou a câmera/galeria: mantém a foto anterior
+    const token = ++selfieToken;
+    selfiePreparing = true;
+    if (selfieStatus) selfieStatus.textContent = 'Preparando a foto…';
+    syncAcceptBtn();
     try {
-      contractSelfie = {base64: bytesToBase64(new Uint8Array(await file.arrayBuffer())), mime: file.type};
+      const prepared = await prepareSelfie(file);
+      if (token !== selfieToken) return; // trocou de foto enquanto preparava
+      contractSelfie = {base64: prepared.base64, mime: prepared.mime};
       if (selfiePreviewUrl) URL.revokeObjectURL(selfiePreviewUrl);
-      selfiePreviewUrl = URL.createObjectURL(file);
+      selfiePreviewUrl = URL.createObjectURL(prepared.blob); // prévia da versão leve
       if (selfiePreview) selfiePreview.innerHTML =
         `<img alt="Prévia da sua selfie" src="${esc(selfiePreviewUrl)}" `
         + 'style="max-width:180px;border-radius:12px;display:block;margin:8px 0">'
         + '<span class="sub">Confira se é você, de frente e com o rosto visível. '
-        + 'Se não estiver boa, escolha a selfie de novo.</span>';
+        + 'Se não estiver boa, tire ou envie outra foto.</span>';
+      if (selfieStatus) selfieStatus.textContent = '';
+      const errBox = $('#contract-error');
       if (errBox) errBox.hidden = true;
-    } catch {
+    } catch (error) {
+      if (token !== selfieToken) return;
       clearContractSelfie();
-      if (errBox) { errBox.hidden = false;
-        errBox.textContent = 'Não foi possível ler a foto neste aparelho. Tire a selfie de novo.'; }
+      if (selfieStatus) selfieStatus.textContent = selfieErrorText(error);
+    } finally {
+      input.value = ''; // solta o arquivo original; escolher o mesmo de novo funciona
+      if (token === selfieToken) selfiePreparing = false;
+      syncAcceptBtn();
     }
-    syncAcceptBtn();
-  });
+  };
+  selfieInput?.addEventListener('change', () => handleSelfieFile(selfieInput));
+  selfieGalleryInput?.addEventListener('change', () => handleSelfieFile(selfieGalleryInput));
   $('#contract-accept-form')?.addEventListener('submit', async e => {
     e.preventDefault();
     const errBox = $('#contract-error');
@@ -915,9 +1066,14 @@ function bindView() {
       passwordBox?.focus();
       return;
     }
+    if (selfiePreparing) {
+      errBox.hidden = false;
+      errBox.textContent = 'Aguarde a foto terminar de preparar e tente de novo.';
+      return;
+    }
     if (!contractSelfie) {
       errBox.hidden = false;
-      errBox.textContent = 'Tire a selfie (foto JPG, PNG ou WebP de até 2 MB) para aceitar o contrato.';
+      errBox.textContent = 'Tire a selfie para aceitar o contrato — a foto é reduzida automaticamente neste aparelho.';
       selfieInput?.focus();
       return;
     }
@@ -1023,7 +1179,8 @@ if (DEMO) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {ruleText, money, moneyCents, esc, referralLink, movementLabel, filterReferrals, label,
     contractState, buildAcceptPayload, acceptContract, contractHtml, pixCard, maskDocument, maskPix,
-    selfieFileError, validSelfie, SELFIE_MAX_BYTES,
+    selfieFileError, validSelfie, SELFIE_MAX_BYTES, prepareSelfie, selfieTargetSize,
+    selfieErrorText, SELFIE_MAX_DIMENSION, SELFIE_TARGET_BYTES, SELFIE_INPUT_MAX_BYTES,
     maskedPixOf, maskedDocumentOf, isPartnerSessionKey, clearSessionKeys, revokeSession, LOGOUT_PATH,
     CONTRACT_STATUS, CERTUS_SIGNATURE_STATUS, COMMISSION_STATUS, REFERRAL_STATUS, PARTNER_STATUS};
 }
