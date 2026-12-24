@@ -8,7 +8,10 @@
    assinado. A trilha de prova (quem, data/hora, texto+hash, IP, aparelho,
    navegador e selfie) fica guardada no servidor e só aparece no Master;
    nesta tela o cliente nunca vê a própria selfie depois do aceite.
-   Documentos já assinados pelo fluxo antigo seguem no histórico/download. */
+   Documentos já assinados pelo fluxo antigo seguem no histórico/download.
+   Fluxo (Fábio, 24/12/2026): antes do aceite só existe "Visualizar
+   minuta" em modal (sem download); o download é do contrato ASSINADO,
+   liberado depois do aceite com selfie e da assinatura da Certus. */
 (() => {
   'use strict';
   const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -80,6 +83,75 @@
     return missing.length
       ? `Para liberar “Assinar e aceitar”, falta: ${missing.join('; ')}.`
       : 'Tudo pronto: toque em “Assinar e aceitar” para registrar a assinatura.';
+  }
+
+  /* Câmera (Fábio, 24/12/2026): no Android dele o input com
+     capture="user" não abria nada (a galeria, sem capture, abria) —
+     o intent de câmera do capture falha em silêncio em parte dos
+     aparelhos/navegadores/PWA. "Tirar selfie" agora abre a câmera
+     DENTRO da plataforma (getUserMedia, mesmo caminho do
+     reconhecimento facial do portal), com captura no modal; se a
+     permissão for negada ou não houver câmera, a tela explica e
+     oferece o seletor do aparelho (sem capture, o que já funciona). */
+  function cameraErrorText(error) {
+    switch (error?.name) {
+      case 'NotAllowedError':
+      case 'SecurityError':
+        return 'A câmera foi bloqueada para este site neste aparelho. '
+          + 'Libere a câmera nas permissões do navegador ou use '
+          + '“Abrir câmera ou galeria do aparelho” abaixo.';
+      case 'NotFoundError':
+      case 'OverconstrainedError':
+        return 'Nenhuma câmera foi encontrada neste aparelho. '
+          + 'Use “Abrir câmera ou galeria do aparelho” abaixo.';
+      case 'NotReadableError':
+      case 'AbortError':
+        return 'A câmera está ocupada por outro aplicativo. Feche o outro '
+          + 'aplicativo e tente de novo, ou use o seletor do aparelho abaixo.';
+      default:
+        return 'Não foi possível abrir a câmera aqui na plataforma. '
+          + 'Use “Abrir câmera ou galeria do aparelho” abaixo.';
+    }
+  }
+
+  /* Erro do aceite nunca genérico (24/12/2026): cada status vira uma
+     explicação do que fazer, com o código para o suporte identificar.
+     A mensagem específica da API, quando existe, é mantida. */
+  function acceptErrorText(status, data) {
+    const server = String(data?.error || '').trim();
+    const code = String(data?.code || '').trim();
+    const suffix = status ? ` (código ${status}${code ? `/${code}` : ''})` : '';
+    if (status === 401) {
+      return 'Sua sessão expirou. Entre novamente e assine o contrato — nada foi assinado ainda.' + suffix;
+    }
+    if (status === 402) {
+      return (server || 'A assinatura da empresa precisa ser regularizada para continuar.') + suffix;
+    }
+    if (status === 403) {
+      return 'Só o administrador titular da empresa pode assinar o contrato. '
+        + 'Entre com o acesso do administrador titular e tente de novo — nada foi assinado ainda.' + suffix;
+    }
+    if (status === 409) {
+      return (server || 'O contrato foi atualizado. Recarregue a tela, leia a minuta atual e aceite novamente.') + suffix;
+    }
+    if (status === 413 || status === 415 || status === 400) {
+      return (server || 'Confira o nome, a leitura e a selfie e tente de novo.') + suffix;
+    }
+    if (status >= 500) {
+      return 'Erro interno ao registrar a assinatura — nada foi assinado ainda. '
+        + 'Tente de novo; se repetir, informe este código ao suporte Certus.' + suffix;
+    }
+    return (server || 'Não foi possível registrar sua assinatura agora. '
+      + 'Confira a conexão e tente de novo — nada foi assinado ainda.') + suffix;
+  }
+
+  /* Ação do contrato por etapa (minuta x assinado): antes do aceite
+     só visualizar a minuta; download só do PDF assinado. */
+  function contractAction(item) {
+    if (item?.kind !== 'contrato') return 'download';
+    if (item.signed || item.status === 'concluido') return 'download-signed';
+    if (item.status === 'aguardando_assinatura_certus') return 'awaiting-certus';
+    return 'view-minuta';
   }
 
   /* Disabled visivelmente distinto do botão liberado (vinho .primary):
@@ -244,6 +316,7 @@
     if (!response.ok) throw new Error(data.error || 'Não foi possível consultar os documentos da empresa.');
     if (!Array.isArray(data.items)) throw new Error('Resposta inválida.');
     return {
+      role,
       items: data.items.filter(item => item && uuid.test(item.id) && kinds.has(item.kind)
         && typeof item.title === 'string' && typeof item.status_label === 'string'),
     };
@@ -254,7 +327,7 @@
     const hash = documentSha256(item);
     return `<div class="legal-document-accept" data-company-contract-accept-box="${id}" data-company-contract-sha256="${esc(hash)}">`
       + '<h4>Assinar o contrato aqui na plataforma</h4>'
-      + '<p class="muted">1. Baixe e leia o contrato inteiro. '
+      + '<p class="muted">1. Toque em “Visualizar minuta” e leia o contrato inteiro. '
       + '2. Confirme a leitura abaixo. 3. Tire uma selfie sua, de frente, '
       + 'com o rosto bem visível — a foto é reduzida automaticamente aqui '
       + 'no aparelho. 4. Toque em “Assinar e aceitar”.</p>'
@@ -270,7 +343,7 @@
       + `<label class="legal-document-check"><input type="checkbox" data-company-contract-read="${id}"> `
       + '<span>Li o contrato integralmente e concordo com todos os termos.</span></label>'
       + '<div class="legal-document-selfie-options">'
-      + `<label class="secondary legal-document-selfie">Tirar selfie<input type="file" accept="image/*" capture="user" hidden data-company-contract-selfie="${id}"></label>`
+      + `<button class="secondary legal-document-selfie" type="button" data-company-contract-camera="${id}">Tirar selfie</button>`
       + `<label class="secondary legal-document-selfie">Enviar foto da galeria<input type="file" accept="image/*" hidden data-company-contract-selfie-gallery="${id}"></label>`
       + '</div>'
       + `<div class="legal-document-preview" data-company-contract-preview="${id}"></div>`
@@ -305,7 +378,7 @@
       + 'um não substitui o outro. Guarde o PDF assinado junto com o do REP-P.'],
   ];
 
-  function render({ items }) {
+  function render({ items, role }) {
     const current = items.filter(item => item.status !== 'substituido');
     const history = items.filter(item => item.status === 'substituido');
     const downloadLabel = item => (item.kind === 'contrato'
@@ -330,15 +403,31 @@
           ? `<ul class="muted legal-document-meta">${meta.map(line => `<li>${line}</li>`).join('')}</ul>`
           : '')
         + '</div>'
-        // Contrato aguardando o cliente já pode ser lido/baixado antes do
-        // aceite (a API entrega o PDF gerado); atestado só após assinar.
+        // Contrato: antes do aceite só "Visualizar minuta" (modal, sem
+        // download); download só do contrato assinado, depois do aceite
+        // com selfie + assinatura da Certus. Atestado só após assinar.
         + '<div class="legal-document-actions">'
-        + (item.downloadable || awaitingClient
-          ? `<button class="secondary" type="button" data-company-document-download data-id="${esc(item.id)}" data-kind="${esc(item.kind)}">${awaitingClient ? 'Ver / baixar contrato (PDF)' : downloadLabel(item)}</button>`
-          : '<span class="muted legal-document-download-note">Download liberado após a assinatura.</span>')
+        + (item.kind === 'contrato' && contractAction(item) === 'view-minuta'
+          ? `<button class="secondary" type="button" data-company-document-minuta data-id="${esc(item.id)}">Visualizar minuta</button>`
+            + '<span class="muted legal-document-download-note">Minuta para leitura. '
+            + 'O download do contrato assinado libera depois do aceite com selfie.</span>'
+          : item.kind === 'contrato' && contractAction(item) === 'awaiting-certus'
+            ? `<button class="secondary" type="button" disabled style="${SUBMIT_DISABLED_STYLE}">Baixar contrato assinado (PDF)</button>`
+              + '<span class="muted legal-document-download-note">Aceite registrado. '
+              + 'A Certus está concluindo a assinatura dela; o download libera aqui assim que ficar pronto.</span>'
+            : item.kind === 'contrato'
+              ? `<button class="secondary" type="button" data-company-document-download data-id="${esc(item.id)}" data-kind="${esc(item.kind)}">Baixar contrato assinado (PDF)</button>`
+              : item.downloadable
+                ? `<button class="secondary" type="button" data-company-document-download data-id="${esc(item.id)}" data-kind="${esc(item.kind)}">${downloadLabel(item)}</button>`
+                : '<span class="muted legal-document-download-note">Download liberado após a assinatura.</span>')
         + `<button class="secondary" type="button" data-company-document-history data-id="${esc(item.id)}">Histórico</button>`
         + '</div>'
-        + (awaitingClient ? acceptBlock(item) : '')
+        + (awaitingClient && (!role || role === 'company_admin') ? acceptBlock(item)
+          : awaitingClient
+            ? '<p class="muted legal-document-note">O contrato está aguardando assinatura. '
+              + 'Só o administrador titular da empresa assina aqui na plataforma, com selfie; '
+              + 'você pode visualizar a minuta acima.</p>'
+            : '')
         + (item.kind === 'contrato' && item.status === 'aguardando_assinatura_certus'
           ? '<p class="muted legal-document-note">Seu aceite foi registrado. Agora falta a assinatura da Certus para concluir o contrato.</p>'
           : '')
@@ -371,26 +460,179 @@
       + '</section>';
   }
 
-  async function download({ apiBase, token, id, kind, fetchImpl = fetch }) {
-    const response = await fetchImpl(`${apiBase}/api/company/documents/${encodeURIComponent(id)}/pdf`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/pdf' }, cache: 'no-store',
-    });
-    if (!response.ok || !String(response.headers.get('content-type')).includes('application/pdf')) {
+  async function fetchPdf({ apiBase, token, id, view = '', fetchImpl = fetch }) {
+    const query = view ? `?view=${encodeURIComponent(view)}` : '';
+    const response = await fetchImpl(
+      `${apiBase}/api/company/documents/${encodeURIComponent(id)}/pdf${query}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/pdf' },
+        cache: 'no-store',
+      });
+    if (!response.ok
+      || !String(response.headers.get('content-type')).includes('application/pdf')) {
       const data = await response.json().catch(() => ({}));
-      throw new Error(data.error || 'PDF indisponível.');
+      throw new Error(acceptErrorText(response.status, data));
     }
     const blob = await response.blob();
     const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))]
       .map(x => x.toString(16).padStart(2, '0')).join('');
-    if (hash !== response.headers.get('X-Document-SHA256')) throw new Error('Não foi possível confirmar a integridade do PDF.');
+    if (hash !== response.headers.get('X-Document-SHA256')) {
+      throw new Error('Não foi possível confirmar a integridade do PDF.');
+    }
+    return blob;
+  }
+
+  async function download({ apiBase, token, id, kind, fetchImpl = fetch }) {
+    const blob = await fetchPdf({ apiBase, token, id, fetchImpl });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `certus-${kind}.pdf`;
+    a.download = kind === 'contrato' ? 'certus-contrato-assinado.pdf' : `certus-${kind}.pdf`;
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
+  /* Modal próprio Certus (sem modal nativo do navegador): fundo
+     grafite translúcido, cartão branco arredondado, título vinho.
+     Só as seis cores do grupo, em estilo inline para não depender de
+     CSS externo nem de outra folha. */
+  function openModal({ title, bodyHtml }) {
+    const overlay = document.createElement('div');
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', title);
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;'
+      + 'align-items:center;justify-content:center;padding:16px;box-sizing:border-box;'
+      + 'background:rgba(25,19,22,.72)';
+    overlay.innerHTML = '<div style="background:#FFFFFF;color:#191316;border-radius:18px;'
+      + 'width:min(920px,100%);max-height:calc(100dvh - 32px);display:flex;'
+      + 'flex-direction:column;gap:12px;padding:18px;box-sizing:border-box;'
+      + 'box-shadow:0 18px 50px rgba(25,19,22,.35)">'
+      + `<h3 style="margin:0;color:#7B0636;font-size:1.15rem;line-height:1.3">${esc(title)}</h3>`
+      + bodyHtml
+      + '</div>';
+    document.body.append(overlay);
+    return overlay;
+  }
+
+  const MODAL_PRIMARY = 'min-height:48px;padding:12px 18px;border:0;border-radius:12px;'
+    + 'background:#7B0636;color:#FFFFFF;font-weight:700;cursor:pointer';
+  const MODAL_SECONDARY = 'min-height:48px;padding:12px 18px;border-radius:12px;'
+    + 'background:#F6F5F6;color:#343137;border:1px solid #343137;font-weight:600;cursor:pointer';
+
+  /* Minuta só para leitura, em modal: sem botão de download. O PDF
+     vem da rota ?view=minuta (inline) e a integridade é conferida
+     pelo hash, igual ao download. */
+  async function viewMinuta({ apiBase, token, id, fetchImpl = fetch }) {
+    const blob = await fetchPdf({ apiBase, token, id, view: 'minuta', fetchImpl });
+    const url = URL.createObjectURL(blob);
+    const overlay = openModal({
+      title: 'Minuta do contrato — para leitura',
+      bodyHtml: '<p style="margin:0;color:#343137;line-height:1.5">Esta é a minuta '
+        + 'que será aceita com a sua selfie. O download do contrato assinado '
+        + 'libera nesta tela depois do aceite.</p>'
+        + `<iframe title="Minuta do contrato" src="${esc(url)}#toolbar=0&navpanes=0" `
+        + 'style="width:100%;height:min(68dvh,720px);border:1px solid #343137;'
+        + 'border-radius:12px;background:#F6F5F6"></iframe>'
+        + '<p style="margin:0;color:#343137;line-height:1.5" data-minuta-fallback>'
+        + 'Se a minuta não aparecer neste aparelho, feche e toque em '
+        + '“Visualizar minuta” de novo.</p>'
+        + '<div style="display:flex;gap:10px;flex-wrap:wrap">'
+        + `<button type="button" data-minuta-close style="${MODAL_PRIMARY}">Fechar</button>`
+        + '</div>',
+    });
+    const close = () => { overlay.remove(); URL.revokeObjectURL(url); };
+    overlay.querySelector('[data-minuta-close]').onclick = close;
+    overlay.addEventListener('click', event => { if (event.target === overlay) close(); });
+    overlay.querySelector('[data-minuta-close]').focus();
+    return overlay;
+  }
+
+  /* Câmera dentro da plataforma: vídeo ao vivo + capturar. Devolve o
+     blob JPEG capturado, ou null se a pessoa cancelar. Falha de
+     permissão/câmera mostra o motivo e o botão do seletor do
+     aparelho (onFallback), que é o caminho que já funciona. */
+  async function captureSelfieWithCamera({ onFallback = () => {} } = {}) {
+    const overlay = openModal({
+      title: 'Tirar selfie',
+      bodyHtml: '<p style="margin:0;color:#343137;line-height:1.5">De frente, '
+        + 'com o rosto bem visível. A foto é reduzida automaticamente aqui '
+        + 'no aparelho e só é enviada quando você tocar em “Assinar e aceitar”.</p>'
+        + '<video playsinline muted autoplay '
+        + 'style="width:100%;max-height:min(58dvh,560px);border-radius:12px;'
+        + 'background:#191316;object-fit:cover"></video>'
+        + '<p style="margin:0;color:#343137;line-height:1.5" role="status" '
+        + 'data-camera-status>Abrindo a câmera…</p>'
+        + '<div style="display:flex;gap:10px;flex-wrap:wrap">'
+        + `<button type="button" data-camera-capture disabled style="${MODAL_PRIMARY}">Capturar foto</button>`
+        + `<button type="button" data-camera-fallback hidden style="${MODAL_SECONDARY}">Abrir câmera ou galeria do aparelho</button>`
+        + `<button type="button" data-camera-cancel style="${MODAL_SECONDARY}">Cancelar</button>`
+        + '</div>',
+    });
+    const video = overlay.querySelector('video');
+    const status = overlay.querySelector('[data-camera-status]');
+    const captureButton = overlay.querySelector('[data-camera-capture]');
+    const fallbackButton = overlay.querySelector('[data-camera-fallback]');
+    const cancelButton = overlay.querySelector('[data-camera-cancel]');
+    let stream = null;
+    const stop = () => {
+      stream?.getTracks?.().forEach(track => { try { track.stop(); } catch { /* já parada */ } });
+      stream = null;
+      overlay.remove();
+    };
+    return new Promise(resolve => {
+      let settled = false;
+      const finish = value => { if (!settled) { settled = true; stop(); resolve(value); } };
+      cancelButton.onclick = () => finish(null);
+      fallbackButton.onclick = () => { finish(null); onFallback(); };
+      captureButton.onclick = async () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = video.videoWidth || 720;
+          canvas.height = video.videoHeight || 720;
+          const context = canvas.getContext('2d');
+          if (!context) throw new Error('canvas');
+          context.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const blob = await canvasToJpeg(canvas, 0.92);
+          canvas.width = 0; canvas.height = 0;
+          if (!blob) throw new Error('capture');
+          finish(blob);
+        } catch {
+          status.textContent = 'Não foi possível capturar a foto. Tente de novo '
+            + 'ou use “Abrir câmera ou galeria do aparelho”.';
+          fallbackButton.hidden = false;
+        }
+      };
+      (async () => {
+        try {
+          if (!navigator.mediaDevices?.getUserMedia) {
+            throw Object.assign(new Error('unsupported'), { name: 'NotFoundError' });
+          }
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: { ideal: 'user' },
+                width: { ideal: 1280 }, height: { ideal: 1280 } },
+              audio: false,
+            });
+          } catch (error) {
+            if (error?.name !== 'OverconstrainedError') throw error;
+            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          }
+          if (settled) { stop(); return; }
+          video.srcObject = stream;
+          await video.play().catch(() => {});
+          status.textContent = 'Câmera aberta. Posicione o rosto e toque em “Capturar foto”.';
+          captureButton.disabled = false;
+          captureButton.focus();
+        } catch (error) {
+          if (settled) return;
+          status.textContent = cameraErrorText(error);
+          fallbackButton.hidden = false;
+          fallbackButton.focus();
+        }
+      })();
+    });
   }
 
   function bindAccept(root, { apiBase, token, onReload, fetchImpl }) {
@@ -400,13 +642,13 @@
       const readBox = box.querySelector(`[data-company-contract-read="${id}"]`);
       const signerInput = box.querySelector(`[data-company-contract-signer-name="${id}"]`);
       const documentHash = documentSha256(box.dataset.companyContractSha256 || '');
-      const selfieInput = box.querySelector(`[data-company-contract-selfie="${id}"]`);
+      const cameraButton = box.querySelector(`[data-company-contract-camera="${id}"]`);
       const galleryInput = box.querySelector(`[data-company-contract-selfie-gallery="${id}"]`);
       const preview = box.querySelector(`[data-company-contract-preview="${id}"]`);
       const submit = box.querySelector(`[data-company-contract-submit="${id}"]`);
       const hint = box.querySelector(`[data-company-contract-hint="${id}"]`);
       const message = box.querySelector(`[data-company-contract-message="${id}"]`);
-      if (!readBox || !signerInput || !selfieInput || !preview || !submit || !message) return;
+      if (!readBox || !signerInput || !cameraButton || !galleryInput || !preview || !submit || !message) return;
       // A selfie vive só nesta memória até o envio: nunca vai para
       // localStorage/sessionStorage nem fica na tela depois do aceite.
       let selfie = null; // só a versão reduzida { base64, mime }
@@ -431,7 +673,6 @@
       const clearSelfie = () => {
         selfieToken += 1;
         selfie = null;
-        selfieInput.value = '';
         if (galleryInput) galleryInput.value = '';
         preview.innerHTML = '';
         if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -458,7 +699,7 @@
         }
       };
       const handleSelfieFile = async (input) => {
-        const file = input.files?.[0];
+        const file = input?.files ? input.files[0] : input;
         if (!file) return; // cancelou a câmera/galeria: mantém a foto anterior
         const token = ++selfieToken;
         preparing = true;
@@ -479,14 +720,19 @@
           clearSelfie();
           say(selfieErrorText(error));
         } finally {
-          input.value = ''; // solta o arquivo original; escolher o mesmo de novo funciona
+          if (input?.files) input.value = ''; // solta o arquivo original; escolher o mesmo de novo funciona
           if (token === selfieToken) preparing = false;
           sync();
         }
       };
       readBox.onchange = sync;
       signerInput.oninput = sync;
-      selfieInput.onchange = () => handleSelfieFile(selfieInput);
+      cameraButton.onclick = async () => {
+        const blob = await captureSelfieWithCamera({
+          onFallback: () => galleryInput.click(),
+        });
+        if (blob) await handleSelfieFile(blob);
+      };
       if (galleryInput) galleryInput.onchange = () => handleSelfieFile(galleryInput);
       sync(); // estado inicial: botão travado distinto + motivo visível
       submit.onclick = async () => {
@@ -505,6 +751,21 @@
         sync();
         submit.textContent = 'Registrando assinatura…';
         try {
+          // Confere a versão vigente antes de assinar: se a minuta foi
+          // regenerada desde que a tela abriu, avisa em vez de enviar
+          // um hash velho e receber erro.
+          const current = await fetchAvailable({
+            apiBase, token, role: 'company_admin', fetchImpl,
+          }).catch(() => null);
+          const currentItem = current?.items.find(item => item.id === id);
+          if (current && (!currentItem
+            || currentItem.status !== 'aguardando_assinatura_cliente'
+            || documentSha256(currentItem) !== documentHash)) {
+            throw Object.assign(new Error(
+              'O contrato foi atualizado desde que esta tela abriu. '
+              + 'Recarregue a tela, leia a minuta atual e aceite novamente — nada foi assinado ainda.'),
+            { reload: true });
+          }
           const response = await fetchImpl(`${apiBase}${contractAcceptPath(id)}`, {
             method: 'POST',
             headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -513,8 +774,8 @@
           });
           const data = await response.json().catch(() => ({}));
           if (!response.ok) {
-            throw new Error(data.error
-              || 'Não foi possível registrar sua assinatura agora. Confira a conexão e tente de novo — nada foi assinado ainda.');
+            throw Object.assign(new Error(acceptErrorText(response.status, data)),
+              { status: response.status });
           }
           submitting = false;
           accepted = true;
@@ -523,15 +784,24 @@
           readBox.checked = false;
           sync();
           submit.textContent = 'Assinar e aceitar';
-          say('Contrato assinado e aceito com sucesso. Obrigado! '
-            + 'A Certus conclui a assinatura dela e o contrato final fica disponível para download nesta tela.');
+          say(data.item?.status === 'concluido'
+            || data.safeid_signing === 'assinado_safeid_e_concluido'
+            ? 'Contrato assinado e aceito com sucesso. Obrigado! '
+              + 'O contrato assinado já está disponível para download nesta tela.'
+            : 'Aceite registrado com sucesso. Obrigado! '
+              + 'A Certus está concluindo a assinatura dela; o download do contrato '
+              + 'assinado libera nesta tela assim que ficar pronto.');
           setTimeout(() => onReload(), 1500);
         } catch (error) {
           // Mantém leitura e selfie para tentar de novo sem refazer tudo.
           submitting = false;
-          say(error.message);
+          say(error?.reload || error?.status ? error.message
+            : 'Sem conexão com o servidor ao registrar a assinatura — nada foi '
+              + 'assinado ainda. Confira a internet do aparelho e toque de novo; '
+              + 'sua selfie e a confirmação de leitura continuam aqui.');
           submit.textContent = 'Assinar e aceitar';
           sync();
+          if (error?.reload) setTimeout(() => onReload(), 2500);
         }
       };
     });
@@ -545,6 +815,15 @@
         button.disabled = true;
         try { await download({ apiBase, token, id: button.dataset.id, kind: button.dataset.kind, fetchImpl }); }
         catch (error) { onError(error.message); } finally { button.disabled = false; }
+      };
+    });
+    root.querySelectorAll('[data-company-document-minuta]').forEach(button => {
+      button.onclick = async () => {
+        if (!uuid.test(button.dataset.id)) return;
+        button.disabled = true;
+        try {
+          await viewMinuta({ apiBase, token, id: button.dataset.id, fetchImpl });
+        } catch (error) { onError(error.message); } finally { button.disabled = false; }
       };
     });
     root.querySelectorAll('[data-company-document-history]').forEach(button => {
@@ -567,7 +846,8 @@
   }
 
   window.CertusCompanyDocuments = Object.freeze({ fetchAvailable, render, bind, buildAcceptPayload,
-    documentSha256, acceptMissing, acceptHintText,
+    documentSha256, acceptMissing, acceptHintText, cameraErrorText, acceptErrorText,
+    contractAction, viewMinuta, captureSelfieWithCamera,
     prepareSelfie, selfieTargetSize, isHeicSelfie,
     SELFIE_MAX_BYTES, SELFIE_MAX_DIMENSION, SELFIE_TARGET_BYTES });
 })();
