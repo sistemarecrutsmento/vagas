@@ -129,3 +129,53 @@
 .hol .hol-cta-accounting:active{background:#191316;border-color:#191316}
 .hol .hol-cta-title{display:block;font-size:19px;font-weight:800;line-height:1.25}
 .hol .hol-cta-sub{display:block;font-size:14px;line-height:1.45;color:#F6F5F6;margin-top:4px}
+
+/* Padrão visual da Gestão (24/12): mesmos painéis brancos, raio, borda,
+   tipografia compacta e botões das demais telas — sem blocos vinho grandes. */
+.hol{font-size:14px;color:#191316}
+.hol h2{font-size:16px;font-weight:700;letter-spacing:-.01em}
+.hol h3{font-size:14px;font-weight:700}
+.hol p{font-size:13px;line-height:1.5;color:#343137}
+.hol .hol-muted{font-size:12.5px;color:#343137}
+.hol .hol-card,.hol .hol-loading{background:#fff;border:1px solid #F6F5F6;border-radius:10px;padding:16px;margin-bottom:12px;box-shadow:0 2px 8px rgba(36,21,27,.03)}
+.hol .hol-empty{background:#fff;border:1px dashed #F6F5F6;border-radius:10px;padding:24px 16px}
+.hol .hol-empty strong{font-size:14px}
+.hol .hol-error{border:1px solid #F6F5F6;border-left:3px solid #7B0636;border-radius:10px;padding:14px 16px}
+.hol .hol-company{position:static;background:#fff;color:#191316;border:1px solid #F6F5F6;border-left:3px solid #7B0636;border-radius:10px;padding:12px 16px;margin-bottom:12px;box-shadow:0 2px 8px rgba(36,21,27,.03)}
+.hol .hol-company small{font-size:9.5px;letter-spacing:.1em;color:#7B0636}
+.hol .hol-company b{font-size:15px;font-weight:700}
+.hol .hol-company .hol-btn{background:#fff;color:#7B0636;border-color:#F6F5F6}
+.hol .hol-cta-accounting{min-height:0;border:1px solid #F6F5F6;border-left:3px solid #7B0636;border-radius:10px;background:#fff;color:#191316;padding:12px 16px;margin-bottom:12px;box-shadow:0 2px 8px rgba(36,21,27,.03)}
+.hol .hol-cta-accounting:active{background:#F6F5F6;border-color:#F6F5F6;border-left-color:#7B0636}
+.hol .hol-cta-title{font-size:14px;font-weight:700;color:#7B0636}
+.hol .hol-cta-sub{font-size:12.5px;color:#343137;margin-top:2px}
+.hol .hol-tabs{gap:4px;background:#F6F5F6;border:1px solid #F6F5F6;border-radius:10px;padding:4px;margin-bottom:12px}
+.hol .hol-tab{flex:1 1 auto;min-height:40px;border:0;border-radius:7px;background:transparent;color:#343137;font-size:13px;font-weight:600;padding:8px 10px}
+.hol .hol-tab[aria-selected="true"]{background:#fff;border:0;color:#7B0636;font-weight:700;box-shadow:0 1px 4px rgba(36,21,27,.10)}
+.hol .hol-btn{min-height:42px;border:1px solid #F6F5F6;border-radius:8px;color:#343137;font-size:13px;font-weight:650;padding:9px 14px}
+.hol .hol-btn.primary{background:#7B0636;border-color:#7B0636;color:#fff}
+.hol .hol-btn.ghost{border-color:#F6F5F6;background:#F6F5F6;color:#7B0636}
+.hol .hol-field>span,.hol .hol-field>label{font-size:12px;font-weight:650;color:#343137}
+.hol .hol-input,.hol .hol-pick,.hol-modal .hol-input{min-height:44px;border:1px solid #C77B9C;border-radius:8px;padding:10px 12px;font-size:14px}
+.hol .hol-input:focus,.hol-modal .hol-input:focus{outline:none;border-color:#C77B9C;box-shadow:0 0 0 3px rgba(80,0,31,.08)}
+.hol .hol-pick{font-size:14px;font-weight:600}
+.hol .hol-hint{font-size:12px;color:#343137}
+.hol .hol-row{border-bottom-color:#F6F5F6;padding:11px 0}
+.hol .hol-chip{background:#F6F5F6;color:#343137;font-size:11.5px;font-weight:650;padding:4px 9px}
+.hol .hol-chip.ok{background:#F6F5F6;color:#7B0636}
+.hol .hol-chip.warn{background:#F6F5F6;border:0;color:#7B0636}
+.hol .hol-chip.dark{background:#F6F5F6;color:#7B0636}
+.hol .hol-file{background:#F6F5F6;border:1px solid #F6F5F6;border-radius:8px}
+.hol .hol-notice{background:#F6F5F6;border:1px solid #F6F5F6;border-left:3px solid #C77B9C;border-radius:8px;font-size:13px}
+.hol .hol-notice strong{color:#7B0636}
+.hol-modal{border-radius:12px;padding:20px}
+.hol-modal h2{font-size:16px}
+.hol-modal .hol-opt{border-color:#F6F5F6;border-radius:8px;font-size:14px}
+.hol-modal .hol-opt[aria-selected="true"]{border-color:#7B0636;background:#F6F5F6}
+.hol-modal .hol-month{border:1px solid #C77B9C;border-radius:8px;font-size:14px}
+.hol-modal .hol-month[aria-selected="true"]{background:#7B0636;border-color:#7B0636}
+@media (max-width:520px){
+  .hol .hol-card{padding:14px}
+  .hol .hol-tab{flex:1 1 calc(50% - 4px)}
+  .hol .hol-actions .hol-btn{flex:1 1 100%}
+}

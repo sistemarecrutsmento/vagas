@@ -125,11 +125,11 @@ test('portal: sem modal/picker nativo, só as 6 cores, menu e service worker lig
   assert.match(js, /\/api\/payslips\/employees/);
   assert.doesNotMatch(js, /request\('\/api\/employees/);
   assert.match(index, /holerites\.js\?v=holerites-20261224-v3/);
-  assert.match(index, /holerites\.css\?v=holerites-20261224-v3/);
+  assert.match(index, /holerites\.css\?v=holerites-20261224-v4/);
   assert.match(index, /company-documents\.js\?v=company-documents-20261224-v6/);
-  assert.match(sw, /certus-static-v212-holerites-loading-fix-20261224-v4/);
+  assert.match(sw, /certus-static-v213-holerites-visual-20261224-v5/);
   assert.match(sw, /holerites\.js\?v=holerites-20261224-v3/);
-  assert.match(sw, /holerites\.css\?v=holerites-20261224-v3/);
+  assert.match(sw, /holerites\.css\?v=holerites-20261224-v4/);
   assert.match(sw, /company-documents\.js\?v=company-documents-20261224-v6/);
 });
 
@@ -181,7 +181,7 @@ test('cadastrar contabilidade: botão grande no topo, aba renomeada, gestão e s
   assert.match(js, /<h3>Cadastrar contabilidade<\/h3>/);
   assert.match(js, /id="hol-accounting-form"/);
   assert.match(js, /\/api\/accounting\/users/);
-  assert.match(css, /\.hol-cta-accounting\{[^}]*width:100%[^}]*min-height:68px[^}]*background:#7B0636/);
+  assert.match(css, /\.hol-cta-accounting\{[^}]*border-left:3px solid #7B0636[^}]*background:#fff/);
   // Menu Holerites visível para gestão e sessão suporte; guarda da tela idem.
   assert.match(operacao, /\['company_admin','manager','hr'\]\.includes\(user\.role\)\|\|user\.support_session===true\)\?\['holerites'\]/);
   assert.match(operacao, /v==='holerites'&&!\[.*'accounting'\]\.includes\(user\.role\)&&user\.support_session!==true/);
