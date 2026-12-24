@@ -124,13 +124,13 @@ test('portal: sem modal/picker nativo, só as 6 cores, menu e service worker lig
   assert.match(js, /X-Certus-Company-Id/);
   assert.match(js, /\/api\/payslips\/employees/);
   assert.doesNotMatch(js, /request\('\/api\/employees/);
-  assert.match(index, /holerites\.js\?v=holerites-20261224-v6/);
-  assert.match(index, /holerites\.css\?v=holerites-20261224-v5/);
-  assert.match(index, /company-documents\.js\?v=company-documents-20261224-v6/);
-  assert.match(sw, /certus-static-v215-contabilidade-holerite-20261224-v3/);
-  assert.match(sw, /holerites\.js\?v=holerites-20261224-v6/);
-  assert.match(sw, /holerites\.css\?v=holerites-20261224-v5/);
-  assert.match(sw, /company-documents\.js\?v=company-documents-20261224-v6/);
+  assert.match(index, /holerites\.js\?v=holerites-20261224-v7/);
+  assert.match(index, /holerites\.css\?v=holerites-20261224-v6/);
+  assert.match(index, /company-documents\.js\?v=company-documents-20261224-v7/);
+  assert.match(sw, /certus-static-v216-seguranca-1256-20261224-v1/);
+  assert.match(sw, /holerites\.js\?v=holerites-20261224-v7/);
+  assert.match(sw, /holerites\.css\?v=holerites-20261224-v6/);
+  assert.match(sw, /company-documents\.js\?v=company-documents-20261224-v7/);
 });
 
 test('espelhos por período: contrato da API (competence, available x awaiting_closure)', () => {
@@ -196,7 +196,13 @@ test('pré-visualização: conferir sem baixar, na conferência, no envio e no c
   assert.match(js, /function pdfPreviewModal/);
   assert.match(js, /hol-pdf-frame/);
   assert.match(js, /URL\.createObjectURL/);
-  assert.match(js, />Baixar PDF<\/a>/);
+  assert.match(js, /downloadLink\.textContent = 'Baixar PDF'/);
+  // Título/nome de arquivo por textContent, nunca innerHTML (achado 6).
+  assert.match(js, /\[data-pdf-title\]'\).textContent/);
+  assert.doesNotMatch(js, /hol-pdf-head[^;]*esc\(title\)/);
+  // Nome do arquivo escapado na conferência.
+  assert.match(js, /i\.source_file_name \? esc\(i\.source_file_name\)/);
+  assert.doesNotMatch(js, /, i\.source_file_name \|\| '',/);
   assert.match(js, /Abrir em nova aba/);
   assert.match(css, /\.hol-modal-wide/);
   assert.match(css, /\.hol-pdf-frame\{[^}]*height:min\(62dvh/);
@@ -214,9 +220,15 @@ test('pré-visualização: conferir sem baixar, na conferência, no envio e no c
   assert.match(js, />Baixar<\/button>/);
   assert.doesNotMatch(js, /Abrir \/ baixar PDF/);
   assert.match(js, /você está só visualizando, nada foi baixado/);
-  // Visualização pede preview=1 (auditoria), download não.
+  // Colaborador: visualização pede preview=1 (auditoria), download não.
   assert.match(js, /downloadPdf\(id, \{ preview: true \}\)/);
   assert.match(js, /opts\.preview \? '\?preview=1'/);
+  // Conferência do lote: rota de preview DO ITEM, não a do publicado.
+  const h = loadPure();
+  assert.equal(h.batchItemPreviewPath('lote 1', 'item/2'),
+    '/api/payslips/batches/lote%201/items/item%2F2/preview');
+  assert.match(js, /client\.previewBatchItem\(state\.batch\?\.id, itemId\)/);
+  assert.doesNotMatch(js, /loadBlob: \(\) => client\.downloadPdf\(itemId/);
 });
 
 test('menu colaborador: ícone em todos os itens; gestão/contabilidade conferidos', () => {
@@ -230,22 +242,23 @@ test('menu colaborador: ícone em todos os itens; gestão/contabilidade conferid
   assert.match(operacao, /user\.role==='employee'\?\['worker','timesheet','myPayslips'\]/);
 });
 
-test('cadastrar contabilidade: botão grande no topo, aba renomeada, gestão e suporte Master', () => {
+test('cadastrar contabilidade: só titular, convite por e-mail, resposta genérica', () => {
   const h = loadPure();
-  // Gestão/RH cadastra; suporte Master autorizado também, mesmo fora dos 3 papéis.
+  // Só o administrador titular vê/usa (achado 1): gerente, RH, supervisor,
+  // colaborador, contabilidade e sessão de suporte ficam de fora.
   assert.equal(h.canManageAccountingUser({ role: 'company_admin' }), true);
-  assert.equal(h.canManageAccountingUser({ role: 'manager' }), true);
-  assert.equal(h.canManageAccountingUser({ role: 'hr' }), true);
-  assert.equal(h.canManageAccountingUser({ role: 'supervisor', support_session: true }), true);
-  assert.equal(h.canManageAccountingUser({ role: 'company_admin', support_session: true }), true);
-  // Sem autorização: supervisor comum, colaborador e a própria contabilidade não cadastram.
-  assert.equal(h.canManageAccountingUser({ role: 'supervisor' }), false);
-  assert.equal(h.canManageAccountingUser({ role: 'employee', support_session: true }), false);
-  assert.equal(h.canManageAccountingUser({ role: 'accounting', support_session: true }), false);
+  assert.equal(h.canManageAccountingUser('company_admin'), true);
+  assert.equal(h.canManageAccountingUser({ role: 'manager' }), false);
+  assert.equal(h.canManageAccountingUser({ role: 'hr' }), false);
+  assert.equal(h.canManageAccountingUser({ role: 'supervisor', support_session: true }), false);
+  assert.equal(h.canManageAccountingUser({ role: 'company_admin', support_session: true }), false);
+  assert.equal(h.canManageAccountingUser({ role: 'employee' }), false);
+  assert.equal(h.canManageAccountingUser({ role: 'accounting' }), false);
   assert.equal(h.canManageAccountingUser(null), false);
+  assert.match(h.ACCOUNTING_OWNER_ONLY_MESSAGE, /administrador titular/);
 
   const js = read('holerites.js'), css = read('holerites.css'), operacao = read('operacao-schedules-v2.js');
-  // Aba renomeada (não é mais só "Contabilidade") e botão grande no topo da tela.
+  // Aba e botão grande no topo continuam com o nome que o Fábio procura.
   assert.match(js, /\['contabilidade', 'Cadastrar contabilidade'\]/);
   assert.doesNotMatch(js, /\['contabilidade', 'Contabilidade'\]/);
   assert.match(js, /class="hol-cta-accounting" data-act="open-accounting"/);
@@ -253,24 +266,39 @@ test('cadastrar contabilidade: botão grande no topo, aba renomeada, gestão e s
   assert.match(js, /companyBanner\(\) \+ accountingCta\(\) \+ tabs\(\)/);
   assert.match(js, /'open-accounting':/);
   assert.match(js, /state\.tab = 'contabilidade'/);
-  // Formulário de associação existente, com o mesmo nome que o Fábio procura.
   assert.match(js, /<h3>Cadastrar contabilidade<\/h3>/);
   assert.match(js, /id="hol-accounting-form"/);
   assert.match(js, /\/api\/accounting\/users/);
-  // Resposta da associação: message da API mostrada em todos os link_state.
-  for (const link_state of ['created', 'linked', 'already_active', 'reactivated']) {
-    const fb = h.accountingLinkFeedback({ link_state, message: 'Mensagem da API (' + link_state + ').' });
-    assert.equal(fb.link_state, link_state);
-    assert.equal(fb.message, 'Mensagem da API (' + link_state + ').');
-    // Sem message, texto equivalente pelo link_state (nunca genérico errado).
-    assert.ok(h.accountingLinkFeedback({ link_state }).message.length > 20);
+  // Sem campo de senha e sem senha temporária em lugar nenhum da tela.
+  assert.doesNotMatch(js, /temporary_password|senha temporária|hol-temp-pass/);
+  assert.doesNotMatch(css, /hol-temp-pass/);
+  assert.match(js, /ela define a própria senha pelo link/);
+  assert.match(js, /só ativa depois que ela confirmar/);
+  assert.match(js, /Enviar convite à contabilidade/);
+  // Resposta sempre genérica: não revela conta existente nem mostra a
+  // message/link_state da API.
+  for (const data of [undefined, {}, { link_state: 'created', message: 'Conta criada.' },
+    { link_state: 'linked', message: 'Já tinha conta.' },
+    { link_state: 'already_active' }, { created_account: true }]) {
+    const fb = h.accountingLinkFeedback(data);
+    assert.equal(fb.message, h.ACCOUNTING_INVITE_MESSAGE);
+    assert.match(fb.message, /enviamos um convite/);
+    assert.doesNotMatch(fb.message, /já tinha|já estava|criada e associada/);
   }
-  assert.match(h.accountingLinkFeedback({ link_state: 'already_active' }).message, /já estava associada/);
-  assert.match(h.accountingLinkFeedback({ link_state: 'reactivated' }).message, /foi reativado/);
-  assert.equal(h.accountingLinkFeedback({ created_account: true }).link_state, 'created');
-  assert.match(js, /const feedback = accountingLinkFeedback\(d\)/);
-  assert.match(js, /esc\(feedback\.message\)/);
-  assert.match(js, /say\(feedback\.message\)/);
+  assert.match(js, /say\(accountingLinkFeedback\(\)\.message\)/);
+  // 403 da API vira explicação de titular, não erro genérico de perfil.
+  assert.match(js, /e\?\.status === 403/);
+  assert.match(js, /ACCOUNTING_OWNER_ONLY_MESSAGE/);
+  // Lista mostra pendente x ativa x revogada conforme a API devolver.
+  assert.equal(h.accountingLinkState({ status: 'pending' }).key, 'pending');
+  assert.match(h.accountingLinkState({ status: 'pending' }).label, /Pendente/);
+  assert.equal(h.accountingLinkState({ link_status: 'pending_confirmation' }).key, 'pending');
+  assert.equal(h.accountingLinkState({ must_change_password: true }).key, 'pending');
+  assert.equal(h.accountingLinkState({ status: 'active' }).label, 'Ativa');
+  assert.equal(h.accountingLinkState({}).label, 'Ativa');
+  assert.equal(h.accountingLinkState({ status: 'revoked' }).key, 'revoked');
+  assert.match(js, /accountingLinkState\(u\)/);
+  assert.match(js, /Cancelar convite/);
   assert.match(css, /\.hol-cta-accounting\{[^}]*border-left:3px solid #7B0636[^}]*background:#fff/);
   // Menu Holerites visível para gestão e sessão suporte; guarda da tela idem.
   assert.match(operacao, /\['company_admin','manager','hr'\]\.includes\(user\.role\)\|\|user\.support_session===true\)\?\['holerites'\]/);

@@ -9,7 +9,7 @@
 <meta name="description" content="Certus by VagasIO — acesso da contabilidade, só com e-mail e senha.">
 <title>Contabilidade · Certus by VagasIO</title>
 <link rel="icon" href="./certus-icon-white-192.png">
-<link rel="stylesheet" href="./contabilidade.css?v=contabilidade-20261224-v2">
+<link rel="stylesheet" href="./contabilidade.css?v=contabilidade-20261224-v3">
 </head>
 <body>
 <main class="acc-login">
@@ -46,7 +46,7 @@
     <div class="acc-card">
       <p class="acc-eyebrow">Contabilidade</p>
       <h2 id="acc-title">Entrar na sua conta</h2>
-      <p class="acc-sub">Use o e-mail que a empresa associou no Certus. Primeiro acesso? Use a senha temporária que a empresa te passou — o sistema pede uma senha nova sua.</p>
+      <p class="acc-sub" id="acc-sub">Use o e-mail que a empresa convidou no Certus e a senha que você mesmo definiu pelo link do convite. Depois da senha, pedimos o código do seu aplicativo autenticador.</p>
       <div class="acc-message" id="acc-message" role="alert" tabindex="-1" hidden></div>
 
       <form id="acc-login-form" novalidate>
@@ -106,15 +106,95 @@
         <button class="acc-link" type="button" id="acc-back-login">Voltar para entrar</button>
       </form>
 
+
+      <form id="acc-totp-form" hidden novalidate>
+        <p class="acc-sub">Senha conferida. Agora informe o código de 6 dígitos do seu aplicativo autenticador para terminar de entrar.</p>
+        <div class="acc-field">
+          <label for="acc-totp-code">Código do autenticador</label>
+          <span class="acc-input">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/><path d="m9 12 2 2 4-4"/></svg>
+            <input id="acc-totp-code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000" class="acc-code">
+          </span>
+          <small class="acc-hint">O código muda a cada 30 segundos. Se não conferir, espere o próximo e tente de novo.</small>
+        </div>
+        <button class="acc-submit" type="submit" id="acc-totp-submit">Confirmar código e entrar</button>
+        <button class="acc-link" type="button" id="acc-totp-back">Voltar e entrar de novo</button>
+      </form>
+
+      <form id="acc-setup-form" hidden novalidate>
+        <p class="acc-sub">Para proteger os holerites das suas empresas, o acesso da contabilidade tem verificação em duas etapas obrigatória. Escaneie o QR Code com seu aplicativo autenticador (Google Authenticator, Microsoft Authenticator ou outro) ou adicione a chave manualmente. Depois informe o código de 6 dígitos para ativar.</p>
+        <div class="acc-qr" id="acc-qr" aria-label="QR Code para ativar o autenticador"></div>
+        <div class="acc-field">
+          <label for="acc-secret">Chave manual (se não conseguir escanear)</label>
+          <div class="acc-secret-row">
+            <code class="acc-secret" id="acc-secret"></code>
+            <button type="button" class="acc-toggle" id="acc-secret-copy">Copiar</button>
+          </div>
+          <small class="acc-hint">Guarde essa chave só para você. Ela não aparece de novo depois da ativação.</small>
+        </div>
+        <div class="acc-field">
+          <label for="acc-setup-code">Código de 6 dígitos do aplicativo</label>
+          <span class="acc-input">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/><path d="m9 12 2 2 4-4"/></svg>
+            <input id="acc-setup-code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000" class="acc-code">
+          </span>
+        </div>
+        <button class="acc-submit" type="submit" id="acc-setup-submit">Ativar verificação e continuar</button>
+        <button class="acc-link" type="button" id="acc-setup-back">Voltar para entrar</button>
+      </form>
+
+      <form id="acc-invite-form" hidden novalidate>
+        <p class="acc-sub">Você foi convidado para acessar o Certus como contabilidade. Crie a sua senha — só você sabe ela, a empresa não tem acesso. Depois você ativa a verificação em duas etapas e o vínculo com a empresa passa a valer.</p>
+        <div class="acc-field">
+          <label for="acc-invite-password">Crie sua senha</label>
+          <span class="acc-input">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg>
+            <input id="acc-invite-password" name="password" type="password" autocomplete="new-password" minlength="14" placeholder="Mínimo de 14 caracteres">
+            <button type="button" class="acc-toggle" data-toggle-for="acc-invite-password" aria-pressed="false" aria-label="Mostrar senha">Mostrar</button>
+          </span>
+          <small class="acc-hint" id="acc-invite-hint">Use pelo menos 14 caracteres. Uma frase que só você sabe funciona bem.</small>
+        </div>
+        <div class="acc-field">
+          <label for="acc-invite-confirm">Repita a senha</label>
+          <span class="acc-input">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg>
+            <input id="acc-invite-confirm" name="confirm" type="password" autocomplete="new-password" minlength="14" placeholder="Digite a senha de novo">
+            <button type="button" class="acc-toggle" data-toggle-for="acc-invite-confirm" aria-pressed="false" aria-label="Mostrar senha repetida">Mostrar</button>
+          </span>
+        </div>
+        <button class="acc-submit" type="submit" id="acc-invite-submit">Criar senha e continuar</button>
+      </form>
+
+      <form id="acc-link-form" hidden novalidate>
+        <p class="acc-sub">Uma empresa quer vincular a sua contabilidade no Certus. Para confirmar que é você, informe a sua senha atual. O vínculo só passa a valer depois desta confirmação — sem ela, a empresa não libera acesso nenhum.</p>
+        <div class="acc-field">
+          <label for="acc-link-password">Sua senha atual</label>
+          <span class="acc-input">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg>
+            <input id="acc-link-password" name="password" type="password" autocomplete="current-password" placeholder="Sua senha do Certus">
+            <button type="button" class="acc-toggle" data-toggle-for="acc-link-password" aria-pressed="false" aria-label="Mostrar senha">Mostrar</button>
+          </span>
+        </div>
+        <button class="acc-submit" type="submit" id="acc-link-submit">Confirmar vínculo</button>
+        <button class="acc-link" type="button" id="acc-link-back">Não reconheço — voltar para entrar</button>
+      </form>
+
+      <div id="acc-token-error" hidden>
+        <p class="acc-sub">Este link de convite não vale mais: ele pode ter expirado, já ter sido usado ou ter sido cancelado pela empresa. Por segurança, links antigos não são reativados.</p>
+        <p class="acc-sub"><strong>Peça um convite novo à empresa:</strong> o administrador titular envia outro em Holerites → Cadastrar contabilidade, para o seu e-mail. Use sempre o link mais recente.</p>
+        <button class="acc-submit" type="button" id="acc-token-login">Ir para entrar</button>
+      </div>
+
       <div class="acc-note">
         <strong>Ainda não tem acesso?</strong>
-        <span>Quem cria é a empresa cliente: peça para a gestão associar a sua contabilidade pelo seu e-mail, em Holerites → Cadastrar contabilidade.</span>
+        <span>Quem convida é o administrador titular da empresa cliente, em Holerites → Cadastrar contabilidade. O convite chega no seu e-mail: você define a sua senha pelo link e confirma o vínculo — ninguém cria senha por você.</span>
       </div>
       <p class="acc-other">É da empresa ou colaborador? <a href="./">Entrar pela tela principal</a></p>
     </div>
     <p class="acc-foot">Certus by VagasIO · a certeza em cada registro</p>
   </section>
 </main>
-<script src="./contabilidade.js?v=contabilidade-20261224-v2"></script>
+<script src="./totp-qr.js?v=totp-qr-20261222-v1"></script>
+<script src="./contabilidade.js?v=contabilidade-20261224-v3"></script>
 </body>
 </html>

@@ -86,7 +86,6 @@
 .hol .hol-progress>div{height:100%;background:#7B0636;border-radius:999px;transition:width .25s ease}
 .hol .hol-notice{background:#F6F5F6;border-left:5px solid #C77B9C;border-radius:12px;padding:13px 15px;margin:0 0 14px;line-height:1.55;color:#191316}
 .hol .hol-notice strong{color:#7B0636}
-.hol .hol-temp-pass{font-size:20px;font-weight:800;letter-spacing:.04em;background:#F6F5F6;border-radius:12px;padding:14px;text-align:center;overflow-wrap:anywhere;color:#191316;margin:10px 0}
 
 /* Modal próprio (nunca o do navegador/Android) */
 .hol-overlay{position:fixed;inset:0;z-index:2147482000;background:rgba(25,19,22,.62);display:flex;align-items:flex-end;justify-content:center;padding:14px;box-sizing:border-box}
