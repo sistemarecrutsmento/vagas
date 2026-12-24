@@ -1,0 +1,38 @@
+# GitHub Pages (deploy pela branch main): publica só o site/portal.
+# Testes, README/notas e páginas de setup continuam no repositório,
+# mas fora do que é servido em vagasio.com.br (auditoria 2026-12-24).
+# Sem .nojekyll, o Jekyll aplica estas exclusões na publicação.
+# _shared/ é código do site e precisa continuar publicado.
+include:
+  - "_shared"
+  - "_shared/analytics.js"
+  - "_shared/runtime-config.js"
+  - "_shared/video-call-app.js"
+  - "_shared/video-call.css"
+exclude:
+  - "README.md"
+  - "**/README.md"
+  - "*.md"
+  - "**/*.md"
+  - "master-setup.html"
+  - "**/master-setup.html"
+  - "_setup.html"
+  - "**/_setup.html"
+  - "*.test.cjs"
+  - "*.test.js"
+  - "certus/*.test.cjs"
+  - "certus/*.test.js"
+  - "certus/**/*.test.cjs"
+  - "certus/**/*.test.js"
+  - "**/*.test.cjs"
+  - "**/*.test.js"
+  - "certus/tests"
+  - "face-diagnostic-test"
+  - ".gitleaksignore"
+  - "Gemfile"
+  - "Gemfile.lock"
+  - "node_modules"
+  - "vendor/bundle"
+  - "vendor/cache"
+  - "vendor/gems"
+  - "vendor/ruby"
