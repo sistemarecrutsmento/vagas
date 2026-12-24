@@ -1,0 +1,153 @@
+'use strict';
+const test = require('node:test'), assert = require('node:assert/strict'),
+  fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
+
+function loadPure() {
+  const context = { window: {}, console, Intl, Date, Set, URL };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'holerites.js'), 'utf8'), context);
+  return context.window.CertusHoleritesPure;
+}
+const read = name => fs.readFileSync(path.join(__dirname, name), 'utf8');
+
+test('competência: valida, rotula em português e monta o payload exato da API', () => {
+  const h = loadPure();
+  assert.equal(h.validCompetence('2026-12'), true);
+  assert.equal(h.validCompetence('2026-13'), false);
+  assert.equal(h.validCompetence('12/2026'), false);
+  assert.equal(h.competenceLabel('2026-12'), 'dezembro de 2026');
+  assert.equal(h.kindLabel('decimo_terceiro'), '13º salário');
+  const payload = h.buildBatchPayload('2026-12', 'mensal', [{ name: 'a.pdf', data_base64: 'JVBERi0=' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(payload)),
+    { competence: '2026-12', kind: 'mensal', files: [{ name: 'a.pdf', data_base64: 'JVBERi0=' }] });
+  assert.throws(() => h.buildBatchPayload('2026-13', 'mensal', []), /competência/);
+  assert.throws(() => h.buildBatchPayload('2026-12', 'x', []), /tipo/);
+});
+
+test('arquivos: errado, vazio, grande, duplicado e total são barrados antes de enviar', () => {
+  const h = loadPure();
+  assert.equal(h.validateFilesMeta([{ name: 'holerite.pdf', size: 1000, type: 'application/pdf' }]).ok, true);
+  assert.match(h.validateFilesMeta([{ name: 'foto.jpg', size: 10, type: 'image/jpeg' }]).errors.join(' '), /não é PDF/);
+  assert.match(h.validateFilesMeta([{ name: 'a.pdf', size: 0 }]).errors.join(' '), /vazio/);
+  assert.match(h.validateFilesMeta([{ name: 'a.pdf', size: h.MAX_FILE_BYTES + 1 }]).errors.join(' '), /limite/);
+  assert.match(h.validateFilesMeta([
+    { name: 'a.pdf', size: 10 }, { name: 'a.pdf', size: 10 },
+  ]).errors.join(' '), /duas vezes/);
+  assert.match(h.validateFilesMeta([]).errors.join(' '), /pelo menos um PDF/);
+  assert.equal(h.isPdfMagic(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31])), true);
+  assert.equal(h.isPdfMagic(new Uint8Array([0x89, 0x50, 0x4e, 0x47])), false);
+});
+
+test('contabilidade: login próprio e empresa no header só para ela', () => {
+  const h = loadPure();
+  const body = h.accountingLoginBody(' cont@exemplo.com.br ', 'segredo');
+  assert.deepEqual(JSON.parse(JSON.stringify(body)),
+    { email: 'cont@exemplo.com.br', password: 'segredo' });
+  assert.deepEqual(JSON.parse(JSON.stringify(h.companyHeaders('accounting', 'emp-1'))),
+    { 'X-Certus-Company-Id': 'emp-1' });
+  assert.deepEqual(JSON.parse(JSON.stringify(h.companyHeaders('hr', 'emp-1'))), {});
+  assert.deepEqual(JSON.parse(JSON.stringify(h.companyHeaders('accounting', ''))), {});
+  const companies = h.normalizeCompanies({ companies: [
+    { id: '1', name: 'Empresa Exemplo', slug: 'exemplo', linked_at: '2026-12-01T13:00:00Z' },
+    { id: '2', name: 'Outra Exemplo', slug: 'outra', linked_at: null }, { name: 'sem id' },
+  ] });
+  assert.equal(companies.length, 2);
+  assert.equal(companies[0].linked_at, '2026-12-01T13:00:00Z');
+  // Limites iguais aos da API
+  assert.equal(h.MAX_FILE_BYTES, 10 * 1024 * 1024);
+  assert.equal(h.MAX_TOTAL_BYTES, 20 * 1024 * 1024);
+  assert.equal(h.MAX_FILES, 200);
+  assert.match(h.validateFilesMeta([{ name: 'a.pdf', size: 11 * 1024 * 1024 }]).errors.join(' '), /10,0 MB/);
+  assert.match(h.validateFilesMeta([
+    { name: 'a.pdf', size: 10 * 1024 * 1024 }, { name: 'b.pdf', size: 10 * 1024 * 1024 },
+    { name: 'c.pdf', size: 1024 },
+  ]).errors.join(' '), /20,0 MB/);
+});
+
+test('publicação: só gestão/RH, nunca sem casado, contabilidade só acompanha', () => {
+  const h = loadPure();
+  const items = [{ status: 'matched' }, { status: 'unmatched' }, { status: 'discarded' }];
+  assert.deepEqual(JSON.parse(JSON.stringify(h.batchSummary(items))),
+    { total: 3, matched: 1, unmatched: 1, discarded: 1, published: 0 });
+  assert.equal(h.batchSummary([{ status: 'published' }]).published, 1);
+  assert.equal(h.canPublish('hr', { status: 'draft' }, items).ok, true);
+  assert.match(h.canPublish('hr', { status: 'draft' }, items).reason, /não serão publicados/);
+  assert.equal(h.canPublish('manager', { status: 'draft' }, [{ status: 'unmatched' }]).ok, false);
+  assert.match(h.canPublish('accounting', { status: 'draft' }, items).reason, /Quem publica é o RH/);
+  assert.equal(h.canPublish('supervisor', { status: 'draft' }, items).ok, false);
+  // Lote publicado com item casado restante pode publicar de novo; sem casado, não.
+  assert.equal(h.canPublish('hr', { status: 'published' }, items).ok, true);
+  assert.equal(h.canPublish('hr', { status: 'published' }, [{ status: 'published' }]).ok, false);
+});
+
+test('colaborador e painel: estados, nova versão, máscara e contadores', () => {
+  const h = loadPure();
+  assert.equal(h.payslipState({ status: 'current' }), 'novo');
+  assert.equal(h.payslipState({ status: 'current', viewed_at: '2026-12-01T10:00:00Z' }), 'visualizado');
+  assert.equal(h.payslipState({ status: 'current', ack_at: '2026-12-01T11:00:00Z' }), 'ciente');
+  assert.equal(h.payslipState({ status: 'superseded', ack_at: '2026-12-01T11:00:00Z' }), 'substituido');
+  assert.equal(h.isNewVersion({ status: 'current', version: 2 }), true);
+  assert.equal(h.isNewVersion({ status: 'current', version: 1 }), false);
+  assert.equal(h.isNewVersion({ status: 'superseded', version: 2 }), false);
+  assert.equal(h.maskCpfDisplay('12345678901'), '***.456.789-**');
+  assert.equal(h.maskCpfDisplay('***.456.789-**'), '***.456.789-**');
+  const rows = [
+    { state: 'ciente' }, { state: 'visualizado' }, { state: 'pendente' }, { state: 'sem_holerite' },
+  ];
+  assert.deepEqual(JSON.parse(JSON.stringify(h.panelSummary(rows))),
+    { sem_holerite: 1, pendente: 1, visualizado: 1, ciente: 1 });
+  assert.deepEqual(JSON.parse(JSON.stringify(
+    h.panelSummary(rows, { sem_holerite: 5, pendente: 2, visualizado: 1, ciente: 3 }))),
+    { sem_holerite: 5, pendente: 2, visualizado: 1, ciente: 3 });
+  assert.match(h.friendlyError(new Error('Failed to fetch')), /Sem conexão/);
+  assert.match(h.friendlyError(new Error('The operation was aborted')), /demorou demais/);
+});
+
+test('portal: sem modal/picker nativo, só as 6 cores, menu e service worker ligados', () => {
+  const js = read('holerites.js'), css = read('holerites.css'),
+    operacao = read('operacao-schedules-v2.js'), index = read('index.html'), sw = read('service-worker.js');
+  assert.doesNotMatch(js, /<select|type="date"|type="month"|window\.alert|window\.confirm|window\.prompt|showModal/);
+  const colors = new Set([...css.matchAll(/#[0-9A-Fa-f]{6}/g)].map(m => m[0].toUpperCase()));
+  assert.deepEqual([...colors].sort(),
+    ['#191316', '#343137', '#7B0636', '#C77B9C', '#F6F5F6', '#FFFFFF']);
+  assert.match(css, /data-view="holerites"/);
+  assert.match(css, /data-view="myPayslips"/);
+  assert.match(operacao, /holerites:'Holerites',myPayslips:'Meus holerites'/);
+  assert.match(operacao, /user\.role==='accounting'\?\['holerites'\]|accounting.*holerites/);
+  assert.match(operacao, /Sou da contabilidade/);
+  assert.match(operacao, /\/api\/accounting\/login/);
+  assert.match(operacao, /\/api\/accounting\/logout/);
+  assert.match(operacao, /\/api\/accounting\/me/);
+  assert.match(operacao, /\/api\/accounting\/initial-password/);
+  assert.doesNotMatch(js, /company_id=|account_type/);
+  assert.match(js, /X-Certus-Company-Id/);
+  assert.match(js, /\/api\/payslips\/employees/);
+  assert.doesNotMatch(js, /request\('\/api\/employees/);
+  assert.match(index, /holerites\.js\?v=holerites-20261224-v2/);
+  assert.match(index, /holerites\.css\?v=holerites-20261224-v2/);
+  assert.match(index, /company-documents\.js\?v=company-documents-20261224-v6/);
+  assert.match(sw, /certus-static-v210-holerites-20261224-v1/);
+  assert.match(sw, /holerites\.js\?v=holerites-20261224-v2/);
+  assert.match(sw, /holerites\.css\?v=holerites-20261224-v2/);
+  assert.match(sw, /company-documents\.js\?v=company-documents-20261224-v6/);
+});
+
+test('espelhos da contabilidade: só competência fechada, caminho centralizado', () => {
+  const h = loadPure();
+  assert.equal(h.mirrorsPath('emp 1'), '/api/accounting/companies/emp%201/mirrors');
+  assert.equal(h.mirrorsDownloadPath('emp-1', '2026-11'),
+    '/api/accounting/companies/emp-1/mirrors/2026-11/download');
+  const rows = h.normalizeMirrors({ mirrors: [
+    { competence: '2026-10', closed_at: '2026-11-05T13:00:00Z', employees_total: 2, employees_closed: 2,
+      employees: [{ employee_id: 'e1', employee_name: 'Pessoa Exemplo' }] },
+    { competence: '2026-12', closed_at: null }, // mês aberto: não aparece
+    { competence: '2026-11', closed_at: '2026-12-05T13:00:00Z', employees_total: 3, employees_closed: 3, employees: [] },
+    { competence: 'lixo', closed_at: '2026-12-05T13:00:00Z' },
+  ] });
+  assert.deepEqual(rows.map(r => r.competence), ['2026-11', '2026-10']);
+  assert.equal(rows[1].employees_total, 2);
+  assert.equal(rows[1].employees[0].employee_name, 'Pessoa Exemplo');
+  const js = read('holerites.js');
+  assert.match(js, /Espelhos de ponto fechados/);
+  assert.match(js, /Mês ainda aberto não aparece/);
+  assert.match(js, /if \(isAccounting\) defs\.push\(\['espelhos'/);
+});
