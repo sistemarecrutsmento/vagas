@@ -127,7 +127,7 @@ test('portal: sem modal/picker nativo, só as 6 cores, menu e service worker lig
   assert.match(index, /holerites\.js\?v=holerites-20261224-v7/);
   assert.match(index, /holerites\.css\?v=holerites-20261224-v6/);
   assert.match(index, /company-documents\.js\?v=company-documents-20261224-v7/);
-  assert.match(sw, /certus-static-v216-seguranca-1256-20261224-v1/);
+  assert.match(sw, /certus-static-v217-reconciliacao-1256-20261224-v1/);
   assert.match(sw, /holerites\.js\?v=holerites-20261224-v7/);
   assert.match(sw, /holerites\.css\?v=holerites-20261224-v6/);
   assert.match(sw, /company-documents\.js\?v=company-documents-20261224-v7/);
