@@ -133,31 +133,48 @@ function batchSummary(items) {
   return { total: list.length, matched, unmatched, discarded, published };
 }
 const PUBLISH_ROLES = new Set(['company_admin', 'manager', 'hr']);
-/* Quem cadastra/associa a contabilidade: gestão/RH da empresa e a sessão
-   de suporte autorizada do Master (support_session), mesmo se o papel dela
-   não for um dos três acima. Colaborador e a própria contabilidade, nunca. */
+/* Quem convida/revoga a contabilidade: SÓ o administrador titular
+   (company_admin), decisão de 24/12/2026 (achado 1 da auditoria).
+   Gerente, RH, supervisor, colaborador, a própria contabilidade e a
+   sessão de suporte NÃO veem nem usam o cadastro; se a API responder
+   403 mesmo assim, a tela explica que só o titular faz isso. */
 function canManageAccountingUser(user) {
   if (!user) return false;
-  if (typeof user === 'string') return PUBLISH_ROLES.has(user);
-  if (user.role === 'employee' || user.role === 'accounting') return false;
-  return PUBLISH_ROLES.has(user.role) || user.support_session === true;
+  if (typeof user === 'string') return user === 'company_admin';
+  return user.role === 'company_admin' && user.support_session !== true;
 }
-/* Resposta da associação (API): message pronta + link_state
-   created|linked|already_active|reactivated. A tela mostra a message da
-   API; sem ela (API antiga), cai para o texto equivalente pelo link_state
-   ou pelo created_account. */
-const ACCOUNTING_LINK_MESSAGES = Object.freeze({
-  created: 'Contabilidade criada e associada a esta empresa. Entregue a senha temporária a ela: no primeiro acesso ela cria a senha definitiva.',
-  linked: 'Esta contabilidade já tinha acesso à Certus e foi associada a esta empresa. A senha atual dela continua a mesma — nenhuma senha nova foi criada.',
-  already_active: 'Esta contabilidade já estava associada a esta empresa. Nada foi alterado e a senha dela continua a mesma.',
-  reactivated: 'O vínculo desta contabilidade com esta empresa foi reativado. A senha atual dela continua a mesma — nenhuma senha nova foi criada.',
-});
-function accountingLinkFeedback(data) {
-  const linkState = ACCOUNTING_LINK_MESSAGES[data?.link_state] ? data.link_state
-    : (data?.created_account ? 'created' : 'linked');
-  const message = String(data?.message || '').trim() || ACCOUNTING_LINK_MESSAGES[linkState];
-  return { link_state: linkState, message };
+const ACCOUNTING_OWNER_ONLY_MESSAGE = 'Só o administrador titular da empresa pode convidar ou revogar a contabilidade. Peça ao titular para fazer isso no acesso dele — nada foi alterado.';
+/* Convite (24/12/2026): quem associa NUNCA escolhe nem recebe senha da
+   contabilidade. O convite vai para o e-mail dela, ela define a própria
+   senha pelo link e o vínculo só ativa depois que ela confirma.
+   A resposta exibida é sempre esta, genérica: ela não revela se já
+   existe conta com esse e-mail, nem o nome cadastrado nela — por isso
+   a message/link_state que a API devolver NÃO é mostrada na tela. */
+const ACCOUNTING_INVITE_MESSAGE = 'Se o e-mail estiver correto, enviamos um convite para a contabilidade. Ela define a própria senha pelo link do e-mail e o vínculo com esta empresa só ativa depois que ela confirmar. Você não precisa passar senha nenhuma.';
+function accountingLinkFeedback() {
+  return { message: ACCOUNTING_INVITE_MESSAGE };
 }
+/* Estado do vínculo na lista (se a API devolver): pendente = convite
+   aguardando a confirmação dela (ainda sem acesso a esta empresa);
+   ativa = ela confirmou; revogada = acesso cortado. Conta antiga ainda
+   aguardando o primeiro acesso (must_change_password) conta como pendente. */
+function accountingLinkState(u) {
+  const raw = String(u?.link_status || u?.status || u?.state || '').toLowerCase();
+  if (raw === 'revoked' || raw === 'revogada' || u?.revoked_at) {
+    return { key: 'revoked', label: 'Vínculo revogado', chip: 'dark' };
+  }
+  if (['pending', 'pending_confirmation', 'invited', 'invite_pending',
+    'awaiting_confirmation', 'pendente'].includes(raw) || u?.must_change_password) {
+    return { key: 'pending', label: 'Pendente — aguardando confirmação dela', chip: 'warn' };
+  }
+  return { key: 'active', label: 'Ativa', chip: 'ok' };
+}
+/* Pré-visualização do item do lote (conferência, antes de publicar):
+   rota própria do item — a rota do holerite publicado não serve aqui,
+   porque o item ainda não virou holerite do colaborador. */
+const batchItemPreviewPath = (batchId, itemId) =>
+  '/api/payslips/batches/' + encodeURIComponent(batchId) +
+  '/items/' + encodeURIComponent(itemId) + '/preview';
 function canPublish(role, batch, items) {
   if (role === 'accounting') return { ok: false, reason: 'Quem publica é o RH/gestão da empresa. Avise a empresa que o lote está pronto para conferência.' };
   if (!PUBLISH_ROLES.has(role)) return { ok: false, reason: 'Seu perfil não publica holerites.' };
@@ -270,7 +287,7 @@ const pure = Object.freeze({
   KINDS, kindLabel, MONTHS_SHORT, validCompetence, competenceLabel, currentCompetence,
   fmtBytes, fmtDateTime, maskCpfDisplay, validateFilesMeta, isPdfMagic,
   buildBatchPayload, companyHeaders, accountingLoginBody, normalizeCompanies,
-  batchSummary, canPublish, canManageAccountingUser, accountingLinkFeedback, payslipState, isNewVersion, panelSummary, friendlyError,
+  batchSummary, canPublish, canManageAccountingUser, accountingLinkFeedback, accountingLinkState, batchItemPreviewPath, ACCOUNTING_INVITE_MESSAGE, ACCOUNTING_OWNER_ONLY_MESSAGE, payslipState, isNewVersion, panelSummary, friendlyError,
   employeeStatusLabel,
   MAX_FILE_BYTES, MAX_TOTAL_BYTES, MAX_FILES, COMPANY_HEADER, mirrorsPath, mirrorsPeriodPath, mirrorsDownloadPath, mirrorStatus, normalizeMirror, normalizeMirrors, normalizeMirrorPeriod,
 });
@@ -332,11 +349,17 @@ function infoModal({ title, bodyHtml, okLabel = 'Entendi' }) {
 function pdfPreviewModal({ title, subtitle = '', loadBlob, downloadName = 'holerite.pdf' }) {
   let objectUrl = '';
   return openModal((card, close) => {
-    card.innerHTML = '<div class="hol-pdf-head"><div><h2>' + esc(title) + '</h2>' +
-      (subtitle ? '<p>' + esc(subtitle) + '</p>' : '') + '</div>' +
+    /* Título/subtítulo podem trazer nome de arquivo e de colaborador:
+       entram por textContent, nunca por innerHTML (achado 6). */
+    card.innerHTML = '<div class="hol-pdf-head"><div><h2 data-pdf-title></h2>' +
+      '<p data-pdf-subtitle hidden></p></div>' +
       '<button type="button" class="hol-pdf-close" data-close aria-label="Fechar pré-visualização">×</button></div>' +
       '<div class="hol-pdf-body"><div class="hol-loading"><span class="hol-spinner" aria-hidden="true"></span>Abrindo o PDF para conferência…</div></div>' +
       '<div class="hol-actions"><button type="button" class="hol-btn" data-close>Fechar</button></div>';
+    card.querySelector('[data-pdf-title]').textContent = String(title || 'Holerite');
+    const subtitleEl = card.querySelector('[data-pdf-subtitle]');
+    subtitleEl.textContent = String(subtitle || '');
+    subtitleEl.hidden = !subtitle;
     card.querySelectorAll('[data-close]').forEach(b => b.onclick = () => close(null));
     const body = card.querySelector('.hol-pdf-body');
     const actions = card.querySelector('.hol-actions');
@@ -344,14 +367,41 @@ function pdfPreviewModal({ title, subtitle = '', loadBlob, downloadName = 'holer
       if (!card.isConnected) return;
       if (!blob || !blob.size) throw Error('O PDF veio vazio. Tente de novo; se continuar, peça para a contabilidade reenviar o arquivo.');
       objectUrl = URL.createObjectURL(blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' }));
-      body.innerHTML = '<iframe class="hol-pdf-frame" title="Pré-visualização do PDF: ' + esc(title) + '" src="' + objectUrl + '#toolbar=0&navpanes=0"></iframe>' +
-        '<p class="hol-pdf-fallback">Não apareceu o PDF aqui dentro? <a href="' + objectUrl + '" target="_blank" rel="noopener">Abrir em nova aba</a> — continua sendo só visualização, sem baixar.</p>';
-      actions.innerHTML = '<button type="button" class="hol-btn" data-close>Fechar</button>' +
-        '<a class="hol-btn primary hol-btn-link" href="' + objectUrl + '" download="' + esc(downloadName) + '">Baixar PDF</a>';
-      actions.querySelector('[data-close]').onclick = () => close(null);
+      body.innerHTML = '';
+      const frame = document.createElement('iframe');
+      frame.className = 'hol-pdf-frame';
+      frame.title = 'Pré-visualização do PDF: ' + String(title || 'Holerite');
+      frame.src = objectUrl + '#toolbar=0&navpanes=0';
+      const fallback = document.createElement('p');
+      fallback.className = 'hol-pdf-fallback';
+      fallback.append('Não apareceu o PDF aqui dentro? ');
+      const openTab = document.createElement('a');
+      openTab.href = objectUrl; openTab.target = '_blank'; openTab.rel = 'noopener';
+      openTab.textContent = 'Abrir em nova aba';
+      fallback.append(openTab, ' — continua sendo só visualização, sem baixar.');
+      body.append(frame, fallback);
+      /* Baixar é botão separado e explícito, fora da visualização. */
+      actions.innerHTML = '';
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button'; closeBtn.className = 'hol-btn'; closeBtn.textContent = 'Fechar';
+      closeBtn.onclick = () => close(null);
+      const downloadLink = document.createElement('a');
+      downloadLink.className = 'hol-btn primary hol-btn-link';
+      downloadLink.href = objectUrl;
+      downloadLink.download = String(downloadName || 'holerite.pdf');
+      downloadLink.textContent = 'Baixar PDF';
+      actions.append(closeBtn, downloadLink);
     }).catch(e => {
       if (!card.isConnected) return;
-      body.innerHTML = '<div class="hol-error" role="alert"><strong>Não foi possível abrir o PDF</strong><p>' + esc(friendlyError(e)) + '</p></div>';
+      body.innerHTML = '';
+      const box = document.createElement('div');
+      box.className = 'hol-error'; box.setAttribute('role', 'alert');
+      const strong = document.createElement('strong');
+      strong.textContent = 'Não foi possível abrir o PDF';
+      const p = document.createElement('p');
+      p.textContent = friendlyError(e);
+      box.append(strong, p);
+      body.append(box);
     });
   }, { wide: true, onClose: () => { if (objectUrl) setTimeout(() => URL.revokeObjectURL(objectUrl), 4000); } });
 }
@@ -425,7 +475,11 @@ function makeClient(ctx) {
     } catch (e) { throw Error(friendlyError(e)); } finally { clearTimeout(timer); }
     if (r.status === 401 && !opts.keepSession) { ctx.onSessionExpired?.(); throw Error('Sua sessão expirou por segurança. Entre novamente para continuar.'); }
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw Error(friendlyError(new Error(data.error || ('Falha na API (' + r.status + ')'))));
+    if (!r.ok) {
+      const err = new Error(friendlyError(new Error(data.error || ('Falha na API (' + r.status + ')'))));
+      err.status = r.status; err.code = data.code || '';
+      throw err;
+    }
     return data;
   }
   /* Envio do lote com progresso real (XHR). A API não tem chave de
@@ -473,6 +527,17 @@ function makeClient(ctx) {
     if (!r.ok) { const d = await r.json().catch(() => ({})); throw Error(friendlyError(new Error(d.error || 'Não foi possível abrir o PDF agora.'))); }
     return r.blob();
   }
+  /* Conferência do lote: PDF do ITEM (ainda não publicado) pela rota de
+     pré-visualização do item, auditada pela API como visualização.
+     Não usa a rota do holerite publicado — antes de publicar ela nem
+     existe para este item (era o 404 do achado 6). */
+  async function previewBatchItem(batchId, itemId) {
+    const r = await fetch(ctx.apiBase + batchItemPreviewPath(batchId, itemId),
+      { headers: { Authorization: 'Bearer ' + ctx.getToken(), Accept: 'application/pdf', ...companyHeaders(role, companyId) }, cache: 'no-store' });
+    if (r.status === 401) { ctx.onSessionExpired?.(); throw Error('Sua sessão expirou por segurança. Entre novamente para continuar.'); }
+    if (!r.ok) { const d = await r.json().catch(() => ({})); throw Error(friendlyError(new Error(d.error || 'Não foi possível abrir a pré-visualização deste holerite agora.'))); }
+    return r.blob();
+  }
   /* Lista mínima do módulo (contabilidade recebe 403 em /api/employees):
      GET /api/payslips/employees -> {items:[{id,name,cpf_masked,status}]}. */
   async function employees() {
@@ -482,7 +547,7 @@ function makeClient(ctx) {
       sub: [e.cpf_masked ? 'CPF ' + maskCpfDisplay(e.cpf_masked) : '', employeeStatusLabel(e.status)].filter(Boolean).join(' · '),
     }));
   }
-  return { request, uploadBatch, downloadPdf, downloadPath, employees, setCompany: id => { companyId = String(id || ''); }, getCompany: () => companyId };
+  return { request, uploadBatch, downloadPdf, previewBatchItem, downloadPath, employees, setCompany: id => { companyId = String(id || ''); }, getCompany: () => companyId };
 }
 
 /* ===== Tela principal (gestão / contabilidade) ===== */
@@ -526,7 +591,7 @@ function mount(root, ctx) {
     if (!canManageAccounting) return '';
     return '<button type="button" class="hol-cta-accounting" data-act="open-accounting">' +
       '<span class="hol-cta-title">Cadastrar contabilidade</span>' +
-      '<span class="hol-cta-sub">Associe a contabilidade desta empresa pelo nome e e-mail. Ela entra com login próprio e envia os holerites.</span></button>';
+      '<span class="hol-cta-sub">Convide a contabilidade desta empresa pelo nome e e-mail. Ela confirma pelo link do e-mail, define a própria senha e entra com login próprio.</span></button>';
   }
   function loading(text) { return '<div class="hol-loading"><span class="hol-spinner" aria-hidden="true"></span>' + esc(text) + '</div>'; }
   function errorBox(msg, retryAct) {
@@ -712,7 +777,7 @@ function mount(root, ctx) {
       const matched = i.status === 'matched', discarded = i.status === 'discarded', published = i.status === 'published';
       const chip = published ? ['Publicado', 'ok'] : matched ? ['Casado', 'ok'] : discarded ? ['Descartado', 'dark'] : ['Sem colaborador', 'warn'];
       return '<div class="hol-row"><div class="hol-row-main"><b>' + esc(i.employee_name || i.source_file_name || 'Holerite sem nome') + '</b>' +
-        '<small>' + [i.cpf_masked ? 'CPF ' + esc(maskCpfDisplay(i.cpf_masked)) : '', employeeStatusLabel(i.employee_status), i.source_file_name || '', i.page_number ? 'página ' + i.page_number : '', discarded || published || matched ? '' : (i.reason_label || 'Não casou com nenhum colaborador.')].filter(Boolean).join(' · ') + '</small></div>' +
+        '<small>' + [i.cpf_masked ? 'CPF ' + esc(maskCpfDisplay(i.cpf_masked)) : '', employeeStatusLabel(i.employee_status), i.source_file_name ? esc(i.source_file_name) : '', i.page_number ? 'página ' + esc(i.page_number) : '', discarded || published || matched ? '' : esc(i.reason_label || 'Não casou com nenhum colaborador.')].filter(Boolean).join(' · ') + '</small></div>' +
         '<span class="hol-chip ' + chip[1] + '">' + chip[0] + '</span>' +
         '<div class="hol-actions"><button type="button" class="hol-btn" data-preview-item="' + esc(i.id) + '" ' + (state.busyPreview ? 'disabled' : '') + '>' +
           (state.busyPreview === String(i.id) ? 'Abrindo…' : 'Visualizar PDF') + '</button>' +
@@ -741,7 +806,8 @@ function mount(root, ctx) {
       '</section>';
   }
   /* Pré-visualização na conferência: abre o PDF do item no modal, sem
-     baixar. Vale para casado, sem colaborador e já publicado. */
+     baixar, pela rota de preview do item do lote. Vale para casado,
+     sem colaborador e já publicado. Baixar é o botão separado do modal. */
   async function previewItem(itemId) {
     const item = state.items.find(i => String(i.id) === String(itemId));
     state.busyPreview = String(itemId); draw();
@@ -749,10 +815,11 @@ function mount(root, ctx) {
       await pdfPreviewModal({
         title: item?.employee_name || item?.source_file_name || 'Holerite',
         subtitle: [companyName(), competenceLabel(state.batch?.competence), kindLabel(state.batch?.kind),
+          item?.employee_name && item?.source_file_name ? item.source_file_name : '',
           item?.cpf_masked ? 'CPF ' + maskCpfDisplay(item.cpf_masked) : '',
           item?.page_number ? 'página ' + item.page_number : ''].filter(Boolean).join(' · '),
         downloadName: 'holerite-' + (state.batch?.competence || 'certus') + '-' + (state.batch?.kind || 'mensal') + '.pdf',
-        loadBlob: () => client.downloadPdf(itemId, { preview: true }),
+        loadBlob: () => client.previewBatchItem(state.batch?.id, itemId),
       });
     } finally { state.busyPreview = ''; if (alive()) draw(); }
   }
@@ -863,34 +930,46 @@ function mount(root, ctx) {
       '</section>';
   }
 
-  /* ---------- Gestão: associar contabilidade ---------- */
+  /* ---------- Titular: convidar contabilidade (achado 1) ----------
+     Só o administrador titular vê e usa esta aba (canManageAccountingUser).
+     Não há campo de senha: o convite vai para o e-mail da contabilidade,
+     ela define a própria senha pelo link e o vínculo só ativa depois que
+     ela confirma. A resposta exibida é genérica e não revela se já
+     existe conta com aquele e-mail. */
+  const accountingError = e => (e?.status === 403
+    ? ACCOUNTING_OWNER_ONLY_MESSAGE : friendlyError(e));
   async function loadAccountingUsers() {
     state.accountingUsers = null; draw();
     try { state.accountingUsers = asArray(await client.request('/api/accounting/users')); }
-    catch (e) { state.accountingUsers = { error: friendlyError(e) }; }
+    catch (e) { state.accountingUsers = { error: accountingError(e) }; }
     if (alive()) draw();
   }
   function drawAccounting() {
     let list = '';
     if (state.accountingUsers === null) list = loading('Buscando as contabilidades vinculadas…');
     else if (state.accountingUsers.error) list = errorBox(state.accountingUsers.error, 'reload-accounting');
-    else if (!state.accountingUsers.length) list = '<div class="hol-empty"><strong>Nenhuma contabilidade vinculada</strong><p>Associe pelo e-mail abaixo. A contabilidade entra com login próprio (só e-mail e senha) e vê apenas as empresas que a associaram.</p></div>';
+    else if (!state.accountingUsers.length) list = '<div class="hol-empty"><strong>Nenhuma contabilidade vinculada</strong><p>Convide pelo e-mail abaixo. Ela confirma pelo link, define a própria senha e entra com login próprio, vendo apenas as empresas que confirmou.</p></div>';
     else list = state.accountingUsers.map(u => {
-      const revoked = u.status === 'revoked';
+      const link = accountingLinkState(u);
+      const detail = link.key === 'pending'
+        ? 'convite aguardando a confirmação dela no e-mail — ainda sem acesso a esta empresa'
+        : link.key === 'active' ? 'vínculo confirmado por ela'
+        : 'acesso a esta empresa cortado';
       return '<div class="hol-row"><div class="hol-row-main"><b>' + esc(u.name || 'Contabilidade') + '</b><small>' + esc(u.email || '') +
-        (u.created_at ? ' · vinculada em ' + esc(fmtDateTime(u.created_at)) : '') +
-        (!revoked && u.must_change_password ? ' · aguardando o primeiro acesso (troca da senha temporária)' : '') + '</small></div>' +
-        '<span class="hol-chip ' + (revoked ? 'dark' : 'ok') + '">' + (revoked ? 'Vínculo revogado' : 'Vinculada') + '</span>' +
-        (!revoked ? '<div class="hol-actions"><button type="button" class="hol-btn ghost" data-revoke="' + esc(u.id) + '">Revogar vínculo</button></div>' : '') + '</div>';
+        (u.created_at ? ' · convite em ' + esc(fmtDateTime(u.created_at)) : '') +
+        ' · ' + detail + '</small></div>' +
+        '<span class="hol-chip ' + link.chip + '">' + esc(link.label) + '</span>' +
+        (link.key !== 'revoked' ? '<div class="hol-actions"><button type="button" class="hol-btn ghost" data-revoke="' + esc(u.id) + '">' +
+          (link.key === 'pending' ? 'Cancelar convite' : 'Revogar vínculo') + '</button></div>' : '') + '</div>';
     }).join('');
     return '<section class="hol-card" id="hol-accounting-card"><h3>Cadastrar contabilidade</h3>' +
-      '<p class="hol-muted">A contabilidade tem login próprio, sem precisar do identificador da empresa. Ela envia os holerites e acompanha a ciência; quem publica continua sendo a gestão/RH. Revogar corta o acesso desta empresa na hora, sem mexer nas outras empresas dela.</p>' +
+      '<p class="hol-muted">Só o administrador titular convida a contabilidade. O convite vai para o e-mail dela: <strong>ela define a própria senha pelo link</strong> e o vínculo com esta empresa <strong>só ativa depois que ela confirmar</strong>. Você não cria nem passa senha nenhuma. Ela envia os holerites e acompanha a ciência; quem publica continua sendo a gestão/RH. Revogar corta o acesso desta empresa na hora, sem mexer nas outras empresas dela.</p>' +
       '<form id="hol-accounting-form"><div class="hol-field"><label for="hol-acc-name">Nome da contabilidade ou do contador</label>' +
       '<input class="hol-input" id="hol-acc-name" name="name" autocomplete="organization" placeholder="Ex.: Contabilidade Exemplo" required></div>' +
-      '<div class="hol-field"><label for="hol-acc-email">E-mail de acesso</label>' +
+      '<div class="hol-field"><label for="hol-acc-email">E-mail da contabilidade</label>' +
       '<input class="hol-input" id="hol-acc-email" name="email" type="email" autocomplete="email" placeholder="contato@contabilidade.com.br" required>' +
-      '<p class="hol-hint">Se esse e-mail já tiver conta de contabilidade no Certus, só vinculamos a esta empresa — nenhuma senha nova é criada.</p></div>' +
-      '<div class="hol-actions"><button type="submit" class="hol-btn primary" ' + (state.busy ? 'disabled' : '') + '>Cadastrar contabilidade</button></div></form>' +
+      '<p class="hol-hint">É para este e-mail que o convite vai. Confira o endereço: quem tiver acesso a essa caixa de e-mail é quem define a senha e confirma o vínculo.</p></div>' +
+      '<div class="hol-actions"><button type="submit" class="hol-btn primary" ' + (state.busy ? 'disabled' : '') + '>Enviar convite à contabilidade</button></div></form>' +
       '<h3 style="margin-top:20px">Vinculadas a ' + esc(companyName()) + '</h3>' + list + '</section>';
   }
   async function associateAccounting(form) {
@@ -898,38 +977,31 @@ function mount(root, ctx) {
     if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { say('Informe o nome e um e-mail válido da contabilidade.', true); return; }
     state.busy = true; draw();
     try {
-      const d = await client.request('/api/accounting/users', { method: 'POST', body: { name, email } });
+      await client.request('/api/accounting/users', { method: 'POST', body: { name, email } });
       state.busy = false;
-      const feedback = accountingLinkFeedback(d);
-      if (d?.temporary_password && d?.show_once) {
-        await openModal((card, close) => {
-          card.innerHTML = '<h2>Contabilidade associada</h2><p>' + esc(feedback.message) + '</p><p>Acesso de <strong>' + esc(email) + '</strong>. Passe esta senha temporária para a contabilidade por um canal seguro — ela aparece só agora:</p>' +
-            '<div class="hol-temp-pass">' + esc(d.temporary_password) + '</div>' +
-            '<p>Ela entra com e-mail e essa senha (sem identificador da empresa) e troca a senha no primeiro acesso.</p>' +
-            '<div class="hol-actions"><button type="button" class="hol-btn" data-copy>Copiar senha</button>' +
-            '<button type="button" class="hol-btn primary" data-ok data-autofocus>Entendi, já anotei</button></div>';
-          card.querySelector('[data-copy]').onclick = async e => {
-            try { await navigator.clipboard.writeText(d.temporary_password); e.currentTarget.textContent = 'Senha copiada'; }
-            catch { e.currentTarget.textContent = 'Copie manualmente acima'; }
-          };
-          card.querySelector('[data-ok]').onclick = () => close(true);
-        });
-      } else {
-        say(feedback.message);
-      }
+      /* Resposta genérica de propósito: não mostrar message/link_state
+         da API nem qualquer senha — nada aqui revela conta existente. */
+      say(accountingLinkFeedback().message);
       await loadAccountingUsers();
-    } catch (e) { state.busy = false; say(friendlyError(e), true); if (alive()) draw(); }
+    } catch (e) { state.busy = false; say(accountingError(e), true); if (alive()) draw(); }
   }
   async function revokeAccounting(id) {
     const u = (state.accountingUsers || []).find(x => String(x.id) === String(id));
-    const ok = await confirmModal({ title: 'Revogar o vínculo?', body: (u?.name || 'A contabilidade') + ' (' + (u?.email || '') + ') perde o acesso aos holerites de ' + companyName() + ' na hora. As outras empresas dela não são afetadas, e os holerites já publicados continuam com os colaboradores.', okLabel: 'Revogar vínculo' });
+    const pending = accountingLinkState(u || {}).key === 'pending';
+    const ok = await confirmModal({
+      title: pending ? 'Cancelar o convite?' : 'Revogar o vínculo?',
+      body: pending
+        ? 'O convite de ' + (u?.name || 'a contabilidade') + ' (' + (u?.email || '') + ') para ' + companyName() + ' é cancelado e o link deixa de valer. Para convidar de novo, envie um convite novo.'
+        : (u?.name || 'A contabilidade') + ' (' + (u?.email || '') + ') perde o acesso aos holerites de ' + companyName() + ' na hora. As outras empresas dela não são afetadas, e os holerites já publicados continuam com os colaboradores.',
+      okLabel: pending ? 'Cancelar convite' : 'Revogar vínculo',
+    });
     if (!ok) return;
     state.busy = true; draw();
     try {
       await client.request('/api/accounting/users/' + encodeURIComponent(id) + '/revoke', { method: 'POST', body: {} });
-      say('Vínculo revogado.');
+      say(pending ? 'Convite cancelado.' : 'Vínculo revogado.');
       await loadAccountingUsers();
-    } catch (e) { say(friendlyError(e), true); }
+    } catch (e) { say(accountingError(e), true); }
     state.busy = false; if (alive()) draw();
   }
 

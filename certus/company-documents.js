@@ -38,8 +38,13 @@
 
   /* Chamada da API implementada:
      POST /api/company/documents/:id/contract-client-signature
-     corpo: { accept:true, document_sha256, signer_name, selfie_base64,
-              selfie_content_type, device_model }
+     corpo: { accept:true, document_sha256, signer_name, password,
+              selfie_base64, selfie_content_type, device_model }
+     password é a senha atual de quem assina, reconfirmada na tela
+     (24/12/2026, achado 2): sessão aberta sozinha não assina. A sessão
+     de suporte continua podendo assinar (decisão expressa do Fábio),
+     também reconfirmando a senha. Senha incorreta volta como erro na
+     própria tela, sem fechar nada e sem perder selfie/leitura.
      document_sha256 é o hash do documento exibido: o item da lista traz
      sha256 (publicDocumentView) — correção 24/12/2026: o portal só lia
      document_sha256/unsigned_sha256, o hash vinha vazio e o botão
@@ -65,10 +70,13 @@
      clicável e não responder. A mesma lista alimenta a dica visível
      embaixo do botão e o estado disabled (sync em bindAccept). */
   function acceptMissing({ signerName = '', read = false, selfie = null,
-    preparing = false, documentHash = '' } = {}) {
+    preparing = false, documentHash = '', password = '' } = {}) {
     const missing = [];
     if (String(signerName || '').trim().length < 3) {
       missing.push('informar o nome completo de quem assina');
+    }
+    if (!String(password || '')) {
+      missing.push('informar sua senha atual para confirmar a assinatura');
     }
     if (!read) missing.push('confirmar a leitura do contrato');
     if (preparing) missing.push('aguardar a foto ficar pronta');
@@ -121,6 +129,14 @@
     const server = String(data?.error || '').trim();
     const code = String(data?.code || '').trim();
     const suffix = status ? ` (código ${status}${code ? `/${code}` : ''})` : '';
+    /* Senha de confirmação errada NÃO é sessão expirada nem falta de
+       permissão: a pessoa corrige a senha na mesma tela, com a selfie
+       e a leitura mantidas. */
+    if (/password|senha/i.test(code)
+      || /senha (incorreta|inválida|invalida|não confere|nao confere)|password.*(incorrect|invalid|mismatch)/i.test(server)) {
+      return 'Senha incorreta. Confira sua senha atual e tente de novo — '
+        + 'nada foi assinado ainda e sua selfie e a confirmação de leitura continuam aqui.' + suffix;
+    }
     if (status === 401) {
       return 'Sua sessão expirou. Entre novamente e assine o contrato — nada foi assinado ainda.' + suffix;
     }
@@ -128,8 +144,8 @@
       return (server || 'A assinatura da empresa precisa ser regularizada para continuar.') + suffix;
     }
     if (status === 403) {
-      return 'Só o administrador titular da empresa pode assinar o contrato. '
-        + 'Entre com o acesso do administrador titular e tente de novo — nada foi assinado ainda.' + suffix;
+      return (server || 'Só o administrador titular da empresa pode assinar o contrato. '
+        + 'Entre com o acesso do administrador titular e tente de novo — nada foi assinado ainda.') + suffix;
     }
     if (status === 409) {
       return (server || 'O contrato foi atualizado. Recarregue a tela, leia a minuta atual e aceite novamente.') + suffix;
@@ -168,18 +184,21 @@
     return Math.floor(clean.length * 3 / 4) - padding;
   }
 
-  function buildAcceptPayload(selfie, deviceModel, itemOrHash, signerName) {
+  function buildAcceptPayload(selfie, deviceModel, itemOrHash, signerName, password) {
     const mime = selfie?.mime || selfie?.content_type || selfie?.contentType || '';
     const hash = documentSha256(itemOrHash);
     const name = String(signerName || '').trim().slice(0, 200);
+    /* Senha atual obrigatória: sem ela não há payload nem envio. A senha
+       vive só neste objeto até a requisição — nunca em storage. */
     if (!selfie || !SELFIE_MIMES.has(mime)
       || typeof selfie.base64 !== 'string' || !selfie.base64
       || selfieDecodedBytes(selfie.base64) > SELFIE_MAX_BYTES
-      || !hash || name.length < 3) return null;
+      || !hash || name.length < 3 || !String(password || '')) return null;
     return {
       accept: true,
       document_sha256: hash,
       signer_name: name,
+      password: String(password),
       selfie_base64: selfie.base64,
       selfie_content_type: mime,
       device_model: String(deviceModel || '').slice(0, 120),
@@ -328,9 +347,9 @@
     return `<div class="legal-document-accept" data-company-contract-accept-box="${id}" data-company-contract-sha256="${esc(hash)}">`
       + '<h4>Assinar o contrato aqui na plataforma</h4>'
       + '<p class="muted">1. Toque em “Visualizar minuta” e leia o contrato inteiro. '
-      + '2. Confirme a leitura abaixo. 3. Tire uma selfie sua, de frente, '
-      + 'com o rosto bem visível — a foto é reduzida automaticamente aqui '
-      + 'no aparelho. 4. Toque em “Assinar e aceitar”.</p>'
+      + '2. Informe seu nome e sua senha atual. 3. Confirme a leitura abaixo. '
+      + '4. Tire uma selfie sua, de frente, com o rosto bem visível — a foto '
+      + 'é reduzida automaticamente aqui no aparelho. 5. Toque em “Assinar e aceitar”.</p>'
       + '<p class="muted">Este aceite é uma assinatura eletrônica avançada '
       + '(Lei nº 14.063/2020): junto com a selfie, a Certus registra quem '
       + 'aceitou, data e hora, o texto aceito, o IP, o aparelho e o '
@@ -340,6 +359,13 @@
       + `<label class="legal-document-field">Nome completo de quem está assinando<input type="text" required maxlength="200" `
       + `autocomplete="name" data-company-contract-signer-name="${id}" `
       + 'placeholder="Nome de quem assina pela empresa"></label>'
+      + `<label class="legal-document-field">Sua senha atual<input type="password" required `
+      + `autocomplete="current-password" data-company-contract-password="${id}" `
+      + 'placeholder="Digite sua senha para confirmar a assinatura"></label>'
+      + '<p class="muted legal-document-password-note">A senha confirma que é você quem está assinando, '
+      + 'mesmo com a sessão já aberta. '
+      + `<button class="secondary legal-document-password-toggle" type="button" `
+      + `data-company-contract-password-toggle="${id}" aria-pressed="false">Mostrar senha</button></p>`
       + `<label class="legal-document-check"><input type="checkbox" data-company-contract-read="${id}"> `
       + '<span>Li o contrato integralmente e concordo com todos os termos.</span></label>'
       + '<div class="legal-document-selfie-options">'
@@ -641,6 +667,8 @@
       if (!uuid.test(id)) return;
       const readBox = box.querySelector(`[data-company-contract-read="${id}"]`);
       const signerInput = box.querySelector(`[data-company-contract-signer-name="${id}"]`);
+      const passwordInput = box.querySelector(`[data-company-contract-password="${id}"]`);
+      const passwordToggle = box.querySelector(`[data-company-contract-password-toggle="${id}"]`);
       const documentHash = documentSha256(box.dataset.companyContractSha256 || '');
       const cameraButton = box.querySelector(`[data-company-contract-camera="${id}"]`);
       const galleryInput = box.querySelector(`[data-company-contract-selfie-gallery="${id}"]`);
@@ -648,7 +676,7 @@
       const submit = box.querySelector(`[data-company-contract-submit="${id}"]`);
       const hint = box.querySelector(`[data-company-contract-hint="${id}"]`);
       const message = box.querySelector(`[data-company-contract-message="${id}"]`);
-      if (!readBox || !signerInput || !cameraButton || !galleryInput || !preview || !submit || !message) return;
+      if (!readBox || !signerInput || !passwordInput || !cameraButton || !galleryInput || !preview || !submit || !message) return;
       // A selfie vive só nesta memória até o envio: nunca vai para
       // localStorage/sessionStorage nem fica na tela depois do aceite.
       let selfie = null; // só a versão reduzida { base64, mime }
@@ -660,7 +688,8 @@
       const say = text => { message.textContent = text; };
       const sync = () => {
         const missing = acceptMissing({ signerName: signerInput.value,
-          read: readBox.checked, selfie, preparing, documentHash });
+          read: readBox.checked, selfie, preparing, documentHash,
+          password: passwordInput.value });
         submit.disabled = submitting || accepted || missing.length > 0;
         if (submit.disabled) submit.setAttribute('style', SUBMIT_DISABLED_STYLE);
         else submit.removeAttribute('style');
@@ -727,6 +756,14 @@
       };
       readBox.onchange = sync;
       signerInput.oninput = sync;
+      passwordInput.oninput = sync;
+      if (passwordToggle) passwordToggle.onclick = () => {
+        const reveal = passwordInput.type === 'password';
+        passwordInput.type = reveal ? 'text' : 'password';
+        passwordToggle.textContent = reveal ? 'Ocultar senha' : 'Mostrar senha';
+        passwordToggle.setAttribute('aria-pressed', String(reveal));
+        passwordInput.focus();
+      };
       cameraButton.onclick = async () => {
         const blob = await captureSelfieWithCamera({
           onFallback: () => galleryInput.click(),
@@ -737,13 +774,15 @@
       sync(); // estado inicial: botão travado distinto + motivo visível
       submit.onclick = async () => {
         const payload = buildAcceptPayload(selfie, await deviceModel(),
-          documentHash, signerInput.value);
+          documentHash, signerInput.value, passwordInput.value);
         if (!readBox.checked || !payload) {
           say(!documentHash
             ? 'Não foi possível confirmar a versão do contrato exibida. Recarregue a tela, leia o contrato atual e aceite novamente.'
             : signerInput.value.trim().length < 3
               ? 'Informe o nome completo de quem está assinando o contrato.'
-              : 'Confirme a leitura do contrato e tire a selfie para assinar.');
+              : !passwordInput.value
+                ? 'Informe sua senha atual para confirmar a assinatura.'
+                : 'Confirme a leitura do contrato e tire a selfie para assinar.');
           sync();
           return;
         }
@@ -781,6 +820,7 @@
           accepted = true;
           clearSelfie();
           signerInput.value = '';
+          passwordInput.value = '';
           readBox.checked = false;
           sync();
           submit.textContent = 'Assinar e aceitar';
@@ -793,14 +833,22 @@
               + 'assinado libera nesta tela assim que ficar pronto.');
           setTimeout(() => onReload(), 1500);
         } catch (error) {
-          // Mantém leitura e selfie para tentar de novo sem refazer tudo.
+          // Mantém leitura, nome e selfie para tentar de novo sem refazer
+          // tudo; a senha é limpa e a pessoa digita de novo na mesma tela.
           submitting = false;
+          passwordInput.value = '';
+          passwordInput.type = 'password';
+          if (passwordToggle) {
+            passwordToggle.textContent = 'Mostrar senha';
+            passwordToggle.setAttribute('aria-pressed', 'false');
+          }
           say(error?.reload || error?.status ? error.message
             : 'Sem conexão com o servidor ao registrar a assinatura — nada foi '
               + 'assinado ainda. Confira a internet do aparelho e toque de novo; '
               + 'sua selfie e a confirmação de leitura continuam aqui.');
           submit.textContent = 'Assinar e aceitar';
           sync();
+          if (/^Senha incorreta/.test(String(error?.message || ''))) passwordInput.focus();
           if (error?.reload) setTimeout(() => onReload(), 2500);
         }
       };
