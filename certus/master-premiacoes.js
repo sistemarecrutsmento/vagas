@@ -65,12 +65,12 @@ function companyRow(c) {
       </span>
     </button>
     ${expanded ? `<div style="border-top:1px solid #e7e1e5;padding:12px">
-      <div class="sub">Aguardando pagamento: ${c.awaiting_payment} · fila de emissão: ${c.queue} · fila Pix: ${c.pix_queue || 0} · limite por campanha: ${esc(brl(c.max_campaign_amount))}${c.allow_pix_free ? ' · saldo livre Pix liberado até ' + esc(brl(c.max_pix_per_person)) + '/pessoa' : ' · saldo livre Pix desligado'}</div>
+      <div class="sub">Aguardando pagamento: ${c.awaiting_payment} · fila de emissão: ${c.queue} · fila Pix: ${c.pix_queue || 0} · limite por campanha: ${esc(brl(c.max_campaign_amount))}${c.enabled ? ' · vale-presente + saldo livre Pix até ' + esc(brl(c.max_pix_per_person)) + '/pessoa' : ''}</div>
       <form class="prm-master-company" data-id="${esc(c.id)}" data-name="${esc(c.name)}" data-enabled="${c.enabled ? '1' : '0'}">
         <label class="label">Justificativa<input name="note" minlength="4" maxlength="500" required placeholder="Ex.: empresa pediu premiação de fim de ano"></label>
         <label class="label">Limite por campanha (R$)<input name="max_campaign_amount" type="number" min="1" max="100000" step="0.01" value="${esc(c.max_campaign_amount)}"></label>
         <label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="checkbox" name="allow_adult_brands" ${c.allow_adult_brands ? 'checked' : ''}> Permitir marcas 18+ (Zé Delivery)</label>
-        <label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="checkbox" name="allow_pix_free" ${c.allow_pix_free ? 'checked' : ''}> Permitir saldo livre via Pix (depósito manual em até 24h)</label>
+        <p class="sub">Liberar Premiações libera junto vale-presente e saldo livre via Pix, respeitando os limites abaixo.</p>
         <label class="label">Limite Pix por pessoa (R$)<input name="max_pix_per_person" type="number" min="1" max="100000" step="0.01" value="${esc(c.max_pix_per_person ?? 500)}"></label>
         <button type="submit" class="demo-button primary">${c.enabled ? 'Salvar e manter liberado' : 'Liberar Premiações'}</button>
         ${c.enabled ? '<button type="button" class="demo-button" data-disable>Desligar</button>' : ''}
@@ -126,7 +126,6 @@ function bindCompanyList() {
           enabled, note, code,
           allow_adult_brands: form.querySelector('[name=allow_adult_brands]').checked,
           max_campaign_amount: Number(form.querySelector('[name=max_campaign_amount]').value),
-          allow_pix_free: form.querySelector('[name=allow_pix_free]').checked,
           max_pix_per_person: Number(form.querySelector('[name=max_pix_per_person]').value),
         });
         await alertMsg(enabled
@@ -177,12 +176,13 @@ async function load(ctx) {
   </div>
   </article>
   <article class="demo-card"><h3>Aguardando pagamento</h3>
-  <p class="sub">Confira o recebimento e confirme com dois fatores. Só depois a premiação libera para os colaboradores.</p>
+  <p class="sub">Pagamento gerado na criação e confirmado automaticamente pelo gateway. Use a confirmação manual só como fallback, com dois fatores. Colaborador só vê depois de pago e disponível.</p>
   ${(queue.awaiting_payment || []).map((c) => `<div style="border-top:1px solid #e7e1e5;padding:14px 0">
     <strong>${esc(c.company_name)}</strong> · ${esc(c.title)}<br>
     ${c.people} pessoa(s) × ${esc(brl(c.amount_per_person))} = <strong>${esc(brl(c.total_amount))}</strong>
     ${c.release_at ? `<br><span class="sub">Programada: aparece ao colaborador em ${esc(new Date(c.release_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }))}</span>` : ''}
-    <div><button type="button" class="demo-button primary" data-pay="${esc(c.id)}">Confirmar pagamento recebido</button></div>
+    <br><span class="sub">Cobrança: ${esc(c.payment_provider || 'manual')} · ${esc(c.payment_status || 'não gerada')}${c.payment_expires_at ? ' · vence ' + esc(new Date(c.payment_expires_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })) : ''}</span>
+    <div><button type="button" class="demo-button primary" data-pay="${esc(c.id)}">Confirmar manualmente (fallback 2FA)</button></div>
   </div>`).join('') || '<p>Nenhuma campanha aguardando pagamento.</p>'}
   </article>
   <article class="demo-card"><h3>Fila de emissão</h3>
