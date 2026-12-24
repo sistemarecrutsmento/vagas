@@ -28,10 +28,11 @@ test('legal documents remain available through authorized routes and the capabil
   assert.equal(visible({role:'employee',company:{id:tenant}}),false);
   assert.equal(visible({role:'unknown',company:{id:tenant}}),false);
   assert.equal(visible({role:'company_admin',company:{id:tenant},scope:'master_company',is_superadmin:true}),false);
+  assert.equal(visible({role:'company_admin',company:{id:tenant},support_session:true,company_portal_master:true}),true,'Master support session testing the company sees the menu');
   assert.match(indexHtml,/legal-documents-v2\.js/);
   assert.match(portalShell,/\.\.\.\(showLegalDocumentsMenu\(user\)\?\['documents'\]:\[\]\)/);
-  assert.match(indexHtml,/legal-documents-menu=20261210-v1/);
-  assert.match(serviceWorker,/legal-documents-menu=20261210-v1/);
+  assert.match(indexHtml,/legal-documents-menu=20261224-v2/);
+  assert.match(serviceWorker,/legal-documents-menu=20261224-v2/);
   assert.match(portalShell, /if\(v==='documents'\)return await renderLegalDocuments\(\)/);
   assert.match(portalShell, /fetchAvailable\(\{apiBase:API,token,companyId:user\?\.company\?\.id\|\|user\?\.company_id,role:user\?\.role\}\)/);
   assert.match(indexHtml, /legal-documents\.js\?v=approved-legal-docs-20261130-v1/);
