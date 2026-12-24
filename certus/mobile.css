@@ -80,3 +80,29 @@
 @media screen and (max-width:380px){
   .metrics-grid,.demo-stats,.stats{grid-template-columns:minmax(0,1fr)!important}
 }
+@media screen and (max-width:760px){
+  .employee-directory-table table,.employee-access-table table,.timesheet-table{min-width:0!important;width:100%}
+  .employee-identity{min-width:0!important}
+  .employee-directory-table td,.employee-access-table td{min-width:0!important}
+  .timesheet-period-total{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  [data-bank-settlement-select],.employee-action-cell .small{white-space:normal!important;min-width:0!important;min-height:44px}
+  .request-status,.employee-status-chip,.dashboard-status{white-space:normal!important;text-align:center}
+  button,summary,select{min-height:44px}
+  .employee-summary-grid,.request-summary-grid,.employee-filter-selects{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .help-stats{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  .help-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  .management-announcement-top{flex-wrap:wrap}
+  .management-announcement-card h2 span{white-space:normal!important}
+  .employee-row-menu-panel,.header-account-popover{max-width:calc(100vw - 24px)!important}
+  .worker-timeline{overflow-x:auto;max-width:100%}
+  .contract-status .list-item b{min-width:0;overflow-wrap:anywhere;text-align:right}
+  .contract-accept{position:static!important}
+}
+@media screen and (max-width:430px){
+  .main>header #identity{display:none}
+  .support-session-return{font-size:0}
+}
+@media screen and (max-width:390px){
+  .main>header{margin-left:-10px;margin-right:-10px}
+  .help-center{margin:0 -10px}
+}
