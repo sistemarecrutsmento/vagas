@@ -50,6 +50,8 @@ function companyRow(c) {
   const pending = [];
   if (Number(c.awaiting_payment || 0) > 0) pending.push(`aguardando pagamento: ${c.awaiting_payment}`);
   if (Number(c.queue || 0) > 0) pending.push(`fila de emissão: ${c.queue}`);
+  if (Number(c.pix_queue || 0) > 0) pending.push(`fila Pix: ${c.pix_queue}`);
+  if (Number(c.refund_due || 0) > 0) pending.push(`reembolso devido: ${brl(c.refund_due)}`);
   return `<div style="border:1px solid #e7e1e5;border-radius:10px;margin:8px 0;overflow:hidden">
     <button type="button" class="prm-company-toggle" data-company="${esc(c.id)}" aria-expanded="${expanded ? 'true' : 'false'}"
       style="width:100%;min-height:52px;display:flex;align-items:center;gap:10px;justify-content:space-between;text-align:left;background:${expanded ? '#f7eaf0' : '#fff'};border:0;padding:10px 12px;color:inherit">
@@ -63,11 +65,13 @@ function companyRow(c) {
       </span>
     </button>
     ${expanded ? `<div style="border-top:1px solid #e7e1e5;padding:12px">
-      <div class="sub">Aguardando pagamento: ${c.awaiting_payment} · fila de emissão: ${c.queue} · limite por campanha: ${esc(brl(c.max_campaign_amount))}</div>
+      <div class="sub">Aguardando pagamento: ${c.awaiting_payment} · fila de emissão: ${c.queue} · fila Pix: ${c.pix_queue || 0} · limite por campanha: ${esc(brl(c.max_campaign_amount))}${c.allow_pix_free ? ' · saldo livre Pix liberado até ' + esc(brl(c.max_pix_per_person)) + '/pessoa' : ' · saldo livre Pix desligado'}</div>
       <form class="prm-master-company" data-id="${esc(c.id)}" data-name="${esc(c.name)}" data-enabled="${c.enabled ? '1' : '0'}">
         <label class="label">Justificativa<input name="note" minlength="4" maxlength="500" required placeholder="Ex.: empresa pediu premiação de fim de ano"></label>
         <label class="label">Limite por campanha (R$)<input name="max_campaign_amount" type="number" min="1" max="100000" step="0.01" value="${esc(c.max_campaign_amount)}"></label>
         <label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="checkbox" name="allow_adult_brands" ${c.allow_adult_brands ? 'checked' : ''}> Permitir marcas 18+ (Zé Delivery)</label>
+        <label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="checkbox" name="allow_pix_free" ${c.allow_pix_free ? 'checked' : ''}> Permitir saldo livre via Pix (depósito manual em até 24h)</label>
+        <label class="label">Limite Pix por pessoa (R$)<input name="max_pix_per_person" type="number" min="1" max="100000" step="0.01" value="${esc(c.max_pix_per_person ?? 500)}"></label>
         <button type="submit" class="demo-button primary">${c.enabled ? 'Salvar e manter liberado' : 'Liberar Premiações'}</button>
         ${c.enabled ? '<button type="button" class="demo-button" data-disable>Desligar</button>' : ''}
       </form>
@@ -122,6 +126,8 @@ function bindCompanyList() {
           enabled, note, code,
           allow_adult_brands: form.querySelector('[name=allow_adult_brands]').checked,
           max_campaign_amount: Number(form.querySelector('[name=max_campaign_amount]').value),
+          allow_pix_free: form.querySelector('[name=allow_pix_free]').checked,
+          max_pix_per_person: Number(form.querySelector('[name=max_pix_per_person]').value),
         });
         await alertMsg(enabled
           ? `Premiações liberado para ${form.dataset.name}.`
@@ -191,6 +197,30 @@ async function load(ctx) {
       <button type="submit" class="demo-button primary">Emitir e liberar para o colaborador</button>
       <button type="button" class="demo-button" data-error="${esc(a.id)}">Marcar erro/indisponível</button>
     </form></div>`).join('') || '<p>Fila vazia.</p>'}
+  </article>
+  <article class="demo-card"><h3>Fila Pix — saldo livre</h3>
+  <p class="sub">Transfira manualmente em até 24h da solicitação. Revele a chave com dois fatores (isso trava o pedido), confira no banco se nome e CPF do titular são do colaborador e só então transfira. Se divergir, não transfira: devolva para correção. Conclua com ID da transação e/ou comprovante sem dados de terceiros.</p>
+  ${(queue.pix_queue || []).map((a) => `<div style="border-top:1px solid #e7e1e5;padding:14px 0">
+    <strong>${esc(brl(a.amount))}</strong> para ${esc(a.employee_name)} (${esc(a.company_name)})${a.overdue ? ' <span class="pill" style="background:#7B0636;color:#fff">prazo vencido</span>' : ''}<br>
+    <span class="sub">${esc(a.campaign_title)} · solicitado em ${esc(new Date(a.pix_requested_at).toLocaleString('pt-BR'))} · prazo ${esc(new Date(a.pix_due_at).toLocaleString('pt-BR'))} · ${a.status === 'pix_processing' ? 'em andamento' : 'aguardando'}</span><br>
+    <span class="sub">Chave ${esc(a.pix_key_type)} ${esc(a.pix_key_masked)} · titular ${esc(a.pix_holder_name)} · CPF final ${esc(a.pix_holder_cpf_last4)}</span>
+    <div data-pix-key="${esc(a.id)}" style="margin:8px 0"></div>
+    <button type="button" class="demo-button" data-pix-reveal="${esc(a.id)}">Revelar chave Pix (2FA)</button>
+    <form class="prm-master-pix-complete" data-id="${esc(a.id)}">
+      <label class="label">ID da transação (do comprovante)<input name="txid" maxlength="120" autocomplete="off" placeholder="Ex.: E1234567820261224..."></label>
+      <label class="label">Comprovante (imagem ou PDF até 700 KB, sem dados de terceiros)<input name="receipt" type="file" accept="image/png,image/jpeg,image/webp,application/pdf"></label>
+      <label style="display:flex;gap:8px;align-items:flex-start;min-height:40px"><input type="checkbox" name="holder_checked"> Conferi no banco: nome e CPF do titular são do colaborador.</label>
+      <button type="submit" class="demo-button primary">Concluir transferência (2FA)</button>
+      <button type="button" class="demo-button" data-pix-release="${esc(a.id)}">Voltar para a fila</button>
+      <button type="button" class="demo-button" data-pix-reject="${esc(a.id)}">Devolver p/ corrigir chave</button>
+    </form></div>`).join('') || '<p>Fila Pix vazia.</p>'}
+  </article>
+  <article class="demo-card"><h3>Reembolsos devidos às empresas</h3>
+  <p class="sub">Cancelamentos antes da emissão/transferência de campanhas já pagas. Devolva o valor à empresa e confirme com dois fatores.</p>
+  ${(queue.refunds || []).map((c) => `<div style="border-top:1px solid #e7e1e5;padding:14px 0">
+    <strong>${esc(c.company_name)}</strong> · ${esc(c.title)} · <strong>${esc(brl(c.refund_due_amount))}</strong>
+    <div><button type="button" class="demo-button primary" data-refund="${esc(c.id)}">Confirmar reembolso feito (2FA)</button></div>
+  </div>`).join('') || '<p>Nenhum reembolso pendente.</p>'}
   </article>`;
 }
 
@@ -270,6 +300,66 @@ function bind(ctx) {
         await ctx.refresh();
       } catch (e) { await alertMsg(e.message); }
     });
+  });
+  document.querySelectorAll('[data-pix-reveal]').forEach((b) => b.onclick = async () => {
+    const code = await askTotp(); if (!code) return;
+    b.disabled = true;
+    try {
+      const d = await ctx.apiWrite('/api/master/rewards/awards/' + encodeURIComponent(b.dataset.pixReveal) + '/pix-reveal-key', 'POST', { code });
+      const box = document.querySelector(`[data-pix-key="${CSS.escape(b.dataset.pixReveal)}"]`);
+      if (box) box.innerHTML = `<div style="background:#F6F5F6;border:1px solid #C77B9C;border-radius:12px;padding:12px;word-break:break-all">
+        <strong>Chave ${esc(d.key_type)}:</strong> ${esc(d.key)}<br>
+        <span class="sub">Titular esperado: ${esc(d.holder_name)} · CPF final ${esc(d.holder_cpf_last4)} · ${esc(brl(d.amount))} para ${esc(d.employee_name)} (${esc(d.company_name)})</span><br>
+        <span class="sub">${esc(d.warning || '')}</span></div>`;
+      b.textContent = 'Chave revelada — pedido em andamento';
+    } catch (e) { await alertMsg(e.message); b.disabled = false; }
+  });
+  document.querySelectorAll('.prm-master-pix-complete').forEach((form) => {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const txid = form.querySelector('[name=txid]').value.trim();
+      const file = form.querySelector('[name=receipt]').files?.[0] || null;
+      if (!form.querySelector('[name=holder_checked]').checked) {
+        await alertMsg('Confirme que conferiu no banco o nome e o CPF do titular.'); return;
+      }
+      if (!txid && !file) { await alertMsg('Registre o ID da transação e/ou anexe o comprovante.'); return; }
+      if (file && file.size > 700 * 1024) { await alertMsg('Comprovante de até 700 KB.'); return; }
+      const receiptDataUrl = file ? await new Promise((resolve, reject) => {
+        const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(file);
+      }) : null;
+      const code = await askTotp(); if (!code) return;
+      const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
+      try {
+        await ctx.apiWrite('/api/master/rewards/awards/' + encodeURIComponent(form.dataset.id) + '/pix-complete', 'POST', {
+          code, holder_checked: true, txid: txid || null, receipt_data_url: receiptDataUrl,
+        });
+        await ctx.refresh();
+      } catch (err) { await alertMsg(err.message); btn.disabled = false; }
+    });
+    const returnPix = async (action, btn) => {
+      const reason = window.CertusDialog?.prompt
+        ? await window.CertusDialog.prompt(action === 'reject'
+          ? 'Motivo da devolução (o colaborador vê este texto):'
+          : 'Motivo para voltar à fila:') : null;
+      if (!reason || String(reason).trim().length < 4) return;
+      const code = await askTotp(); if (!code) return;
+      btn.disabled = true;
+      try {
+        await ctx.apiWrite('/api/master/rewards/awards/' + encodeURIComponent(form.dataset.id) + '/pix-return', 'POST',
+          { code, action, reason: String(reason).trim() });
+        await ctx.refresh();
+      } catch (err) { await alertMsg(err.message); btn.disabled = false; }
+    };
+    form.querySelector('[data-pix-release]')?.addEventListener('click', (e) => returnPix('release', e.currentTarget));
+    form.querySelector('[data-pix-reject]')?.addEventListener('click', (e) => returnPix('reject', e.currentTarget));
+  });
+  document.querySelectorAll('[data-refund]').forEach((b) => b.onclick = async () => {
+    const code = await askTotp(); if (!code) return;
+    b.disabled = true;
+    try {
+      await ctx.apiWrite('/api/master/rewards/campaigns/' + encodeURIComponent(b.dataset.refund) + '/confirm-refund', 'POST', { code });
+      await ctx.refresh();
+    } catch (e) { await alertMsg(e.message); b.disabled = false; }
   });
 }
 

@@ -11,6 +11,8 @@ const STATUS = {
   refunded: 'Reembolsada', completed: 'Concluída', awaiting_choice: 'Aguardando escolha',
   requested: 'Em emissão', issuing: 'Em emissão', available: 'Disponível',
   revealed: 'Disponível', expired: 'Vencido', error: 'Em verificação',
+  pix_requested: 'Depósito solicitado', pix_processing: 'Transferência em andamento',
+  pix_paid: 'Depositado via Pix',
 };
 const statusLabel = s => STATUS[s] || s;
 const fmtDateTime = v => v ? new Date(v).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
@@ -39,7 +41,7 @@ const CSS = `
 .prm{max-width:980px;margin:0 auto;padding:4px 2px 40px;color:#191316}
 .prm h2{font-size:24px;margin:0 0 4px}.prm .sub{color:#343137;margin:0 0 18px;line-height:1.5}
 .prm-card{background:#fff;border:1px solid #e7e1e5;border-radius:20px;padding:20px;margin:0 0 16px;box-shadow:0 10px 30px rgba(25,19,22,.06)}
-.prm label{display:block;font-weight:700;margin:14px 0 6px}.prm input[type=text],.prm input[type=datetime-local],.prm textarea,.prm select{width:100%;border:1px solid #d8cfd4;border-radius:12px;padding:12px;font:inherit;background:#fff}
+.prm label{display:block;font-weight:700;margin:14px 0 6px}.prm input[type=text],.prm input[type=number],.prm input[type=password],.prm input[type=email],.prm input[type=tel],.prm input[type=datetime-local],.prm textarea,.prm select{width:100%;border:1px solid #d8cfd4;border-radius:12px;padding:12px;font:inherit;background:#fff}
 .prm .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:700px){.prm .row{grid-template-columns:1fr}}
 .prm-btn{display:inline-block;border:0;border-radius:14px;padding:14px 20px;font:inherit;font-weight:800;cursor:pointer;background:#F6F5F6;color:#191316;border:1px solid #d8cfd4}
 .prm-btn.primary{background:#7B0636;color:#fff;border-color:#7B0636}.prm-btn:disabled{opacity:.55;cursor:wait}
@@ -98,7 +100,7 @@ function modal({ title, bodyHtml, confirmLabel = 'Confirmar', cancelLabel = 'Vol
     wrap.addEventListener('click', (e) => { if (e.target === wrap) done(false); });
   });
 }
-function passwordModal(title, text) {
+function passwordModal(title, text, confirmLabel = 'Revelar código') {
   return new Promise((resolve) => {
     const wrap = document.createElement('div');
     wrap.className = 'prm-modal';
@@ -107,7 +109,7 @@ function passwordModal(title, text) {
       <label style="font-weight:700">Sua senha<input type="password" autocomplete="current-password"
         style="width:100%;border:1px solid #d8cfd4;border-radius:12px;padding:12px;font:inherit;margin-top:6px"></label>
       <div class="prm-actions"><button type="button" class="prm-btn" data-x="cancel">Voltar</button>
-      <button type="button" class="prm-btn primary" data-x="ok">Revelar código</button></div></div>`;
+      <button type="button" class="prm-btn primary" data-x="ok">${esc(confirmLabel)}</button></div></div>`;
     document.body.appendChild(wrap);
     const input = wrap.querySelector('input');
     setTimeout(() => input.focus(), 50);
@@ -140,7 +142,7 @@ async function mount(root, ctx) {
   const api = makeApi(ctx);
   const say = (m, bad) => ctx.onMessage?.(m, bad);
   let status; let employees = []; let campaigns = [];
-  const form = { mode: 'employee_choice', amount: 50, brandKey: '', selected: new Set(),
+  const form = { mode: 'employee_choice', amount: 50, amountPix: 50, fiscalAck: false, brandKey: '', selected: new Set(),
     title: '', reason: '', message: '', releaseAt: '', idempotencyKey: '' };
   let draftKey = '';
   function newIdempotencyKey() { return 'prm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 12); }
@@ -149,6 +151,8 @@ async function mount(root, ctx) {
     const r = root.querySelector('#prm-reason'); if (r) form.reason = r.value;
     const m = root.querySelector('#prm-message'); if (m) form.message = m.value;
     const rel = root.querySelector('#prm-release'); if (rel) form.releaseAt = rel.value;
+    const ap = root.querySelector('#prm-amount-pix'); if (ap) form.amountPix = Number(ap.value) || 0;
+    const fa = root.querySelector('#prm-fiscal-ack'); if (fa) form.fiscalAck = fa.checked;
   }
   function saveDraft() {
     captureFields();
@@ -156,6 +160,7 @@ async function mount(root, ctx) {
     try { sessionStorage.setItem(draftKey, JSON.stringify({
       mode: form.mode, amount: form.amount, brandKey: form.brandKey,
       selected: [...form.selected], title: form.title, reason: form.reason,
+      amountPix: form.amountPix, fiscalAck: form.fiscalAck,
       message: form.message, releaseAt: form.releaseAt, idempotencyKey: form.idempotencyKey,
     })); } catch {}
   }
@@ -164,7 +169,9 @@ async function mount(root, ctx) {
     try {
       const d = JSON.parse(sessionStorage.getItem(draftKey) || 'null');
       if (!d) return;
-      if (['employee_choice', 'fixed_brand'].includes(d.mode)) form.mode = d.mode;
+      if (['employee_choice', 'fixed_brand', 'pix_free'].includes(d.mode)) form.mode = d.mode;
+      if (Number(d.amountPix) > 0) form.amountPix = Number(d.amountPix);
+      form.fiscalAck = d.fiscalAck === true;
       if ((status.values || []).includes(d.amount)) form.amount = d.amount;
       form.brandKey = String(d.brandKey || '');
       form.selected = new Set((d.selected || []).filter((id) => employees.some((e) => e.id === id)));
@@ -187,14 +194,16 @@ async function mount(root, ctx) {
       draftKey = 'certus-premiacoes-draft-' + (status.company?.id || 'empresa') + '-' + (ctx.user?.id || ctx.user?.sub || 'gestor');
       restoreDraft();
     }
+    if (form.mode === 'pix_free' && !status.pix_free?.enabled) form.mode = 'employee_choice';
     draw();
   }
   function brandsFor(amount) { return (status.brands || []).filter((b) => b.values.includes(amount)); }
   function draw() {
-    const total = form.amount * form.selected.size;
+    const perPerson = form.mode === 'pix_free' ? form.amountPix : form.amount;
+    const total = perPerson * form.selected.size;
     const brand = (status.brands || []).find((b) => b.key === form.brandKey);
     root.innerHTML = `
-    <h2>Premiações</h2><p class="sub">Reconheça sua equipe com vale-presente das marcas que eles escolhem. Sem taxa: você paga só o valor dos vales.</p>
+    <h2>Premiações</h2><p class="sub">Reconheça sua equipe com vale-presente das marcas que eles escolhem${status.pix_free?.enabled ? ' ou saldo livre direto na conta Pix do colaborador' : ''}. Sem taxa: você paga só o valor dos prêmios.</p>
     <section class="prm-card"><h3 style="margin-top:0">Nova premiação</h3>
       <label>Título</label><input type="text" id="prm-title" maxlength="160" placeholder="Ex.: Reconhecimento de dezembro" value="${esc(form.title)}">
       <div class="row"><div><label>Motivo</label><input type="text" id="prm-reason" maxlength="300" placeholder="Ex.: Meta batida" value="${esc(form.reason)}"></div>
@@ -206,9 +215,17 @@ async function mount(root, ctx) {
       <div class="prm-choices">
         <button type="button" class="prm-choice ${form.mode === 'employee_choice' ? 'sel' : ''}" data-mode="employee_choice"><b>Ele escolhe a marca</b><small>Saldo livre: cada um escolhe onde usar.</small></button>
         <button type="button" class="prm-choice ${form.mode === 'fixed_brand' ? 'sel' : ''}" data-mode="fixed_brand"><b>Marca definida</b><small>Todos recebem a mesma marca.</small></button>
+        ${status.pix_free?.enabled ? `<button type="button" class="prm-choice ${form.mode === 'pix_free' ? 'sel' : ''}" data-mode="pix_free"><b>Saldo livre via Pix</b><small>Valor que você define, direto na conta do colaborador em até 24h da solicitação.</small></button>` : ''}
       </div>
       <label>Valor por pessoa</label>
-      <div class="prm-choices">${(status.values || []).map((v) => `<button type="button" class="prm-choice ${form.amount === v ? 'sel' : ''}" data-amount="${v}"><b>${esc(brl(v))}</b></button>`).join('')}</div>
+      ${form.mode === 'pix_free' ? `
+      <input type="number" id="prm-amount-pix" min="${esc(status.pix_free.min_amount)}" max="${esc(status.pix_free.max_per_person)}" step="0.01" inputmode="decimal" value="${esc(form.amountPix)}">
+      <p class="sub" style="margin:6px 0 0">Valor livre entre ${esc(brl(status.pix_free.min_amount))} e ${esc(brl(status.pix_free.max_per_person))} por pessoa. O depósito só vai para conta Pix no CPF do próprio colaborador.</p>
+      <div style="background:#F6F5F6;border:1px solid #C77B9C;border-radius:14px;padding:14px;margin-top:12px">
+        <strong>Atenção — premiação em dinheiro:</strong> valor depositado em conta pode ter reflexos trabalhistas, previdenciários e fiscais conforme a natureza da premiação (habitualidade, metas, liberalidade). Valide o tratamento com a sua contabilidade antes de premiar em dinheiro. Este aviso não bloqueia a premiação; a responsabilidade pelo enquadramento é da empresa.
+        <label style="display:flex;gap:10px;align-items:flex-start;font-weight:600;margin:10px 0 0"><input type="checkbox" id="prm-fiscal-ack" ${form.fiscalAck ? 'checked' : ''} style="width:20px;height:20px;accent-color:#7B0636;flex:none"> Li o alerta e vou validar o tratamento com a contabilidade.</label>
+      </div>`
+      : `<div class="prm-choices">${(status.values || []).map((v) => `<button type="button" class="prm-choice ${form.amount === v ? 'sel' : ''}" data-amount="${v}"><b>${esc(brl(v))}</b></button>`).join('')}</div>`}
       ${form.mode === 'fixed_brand' ? `<label>Marca</label><div class="prm-choices">${brandsFor(form.amount).map((b) => `
         <button type="button" class="prm-choice ${form.brandKey === b.key ? 'sel' : ''}" data-brand="${esc(b.key)}"><b>${esc(b.name)}</b><small>${esc(b.channel)} · validade ${esc(b.validity)}${b.single_use ? ' · uso único' : ''}</small></button>`).join('') || '<p>Nenhuma marca para este valor.</p>'}</div>` : ''}
       <label>Quem vai receber? (${form.selected.size} selecionado${form.selected.size === 1 ? '' : 's'})</label>
@@ -217,8 +234,8 @@ async function mount(root, ctx) {
         <span>${esc(e.full_name)}${e.job_title ? ' · ' + esc(e.job_title) : ''}${e.has_access ? '' : ' · sem acesso ao aplicativo'}</span></label>`).join('')
         : '<p class="prm-empty">Nenhum colaborador ativo cadastrado.</p>'}</div>
       <p style="margin-top:16px">Prévia do criativo que o colaborador recebe:</p>
-      ${creative({ company: status.company, amount: form.amount, brandName: form.mode === 'fixed_brand' ? (brand?.name || 'Escolha a marca') : 'Vale-presente para escolher', personName: 'Nome do colaborador', reason: 'Reconhecimento', validity: form.mode === 'fixed_brand' ? brand?.validity : 'conforme a marca escolhida' })}
-      <p><strong>Total: ${esc(brl(total))}</strong> (${form.selected.size} × ${esc(brl(form.amount))}), sem taxa. A premiação é liberada após a confirmação do pagamento. Depois que o cartão for emitido, não há troca nem reembolso.</p>
+      ${creative({ company: status.company, amount: perPerson, brandName: form.mode === 'pix_free' ? 'Saldo livre via Pix' : form.mode === 'fixed_brand' ? (brand?.name || 'Escolha a marca') : 'Vale-presente para escolher', personName: 'Nome do colaborador', reason: 'Reconhecimento', validity: form.mode === 'pix_free' ? 'depósito em até 24h da solicitação' : form.mode === 'fixed_brand' ? brand?.validity : 'conforme a marca escolhida' })}
+      <p><strong>Total: ${esc(brl(total))}</strong> (${form.selected.size} × ${esc(brl(perPerson))}), sem taxa. A premiação é liberada após a confirmação do pagamento. Depois que o cartão for emitido ou o Pix for transferido, não há troca nem reembolso.</p>
       <div class="prm-actions"><button type="button" class="prm-btn primary" id="prm-create">Confirmar premiação</button>
       <label class="prm-btn" style="margin:0">Logo da empresa<input type="file" id="prm-logo" accept="image/png,image/jpeg,image/webp" hidden></label></div>
       <p class="sub" style="margin-top:10px">A logo aparece no criativo ao lado da marca Certus.</p>
@@ -226,17 +243,21 @@ async function mount(root, ctx) {
     <section class="prm-card"><h3 style="margin-top:0">Premiações criadas</h3>
       ${campaigns.length ? campaigns.map((c) => `<div style="border-top:1px solid #e7e1e5;padding:14px 0">
         <strong>${esc(c.title)}</strong> <span class="prm-badge">${isScheduled(c) ? 'Programada' : esc(statusLabel(c.status))}</span>
-        <div class="sub" style="margin:6px 0">${esc(brl(c.amount_per_person))} por pessoa · total ${esc(brl(c.total_amount))} · ${c.mode === 'fixed_brand' ? 'marca definida' : 'escolha do colaborador'}${c.release_at ? ' · aparece ao colaborador em ' + esc(fmtDateTime(c.release_at)) : ''}${isScheduled(c) && c.status === 'awaiting_payment' ? ' · aguardando pagamento' : ''}</div>
-        ${(c.awards || []).map((a) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0"><span>${esc(a.employee_name)}${a.brand_name ? ' · ' + esc(a.brand_name) : ''}</span><span class="prm-badge">${esc(statusLabel(a.status))}</span></div>`).join('')}
-        ${['awaiting_payment', 'paid'].includes(c.status) && !(c.awards || []).some((a) => ['available', 'revealed'].includes(a.status))
-          ? `<button type="button" class="prm-btn" data-cancel="${esc(c.id)}">Cancelar antes da emissão</button>` : ''}
+        <div class="sub" style="margin:6px 0">${esc(brl(c.amount_per_person))} por pessoa · total ${esc(brl(c.total_amount))} · ${c.mode === 'fixed_brand' ? 'marca definida' : c.mode === 'pix_free' ? 'saldo livre via Pix' : 'escolha do colaborador'}${Number(c.refund_due_amount || 0) > 0 ? ' · reembolso de ' + esc(brl(c.refund_due_amount)) + ' em processamento' : ''}${c.release_at ? ' · aparece ao colaborador em ' + esc(fmtDateTime(c.release_at)) : ''}${isScheduled(c) && c.status === 'awaiting_payment' ? ' · aguardando pagamento' : ''}</div>
+        ${(c.awards || []).map((a) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0"><span>${esc(a.employee_name)}${a.brand_name ? ' · ' + esc(a.brand_name) : ''}${a.pix_due_at && a.status === 'pix_requested' ? ' · depósito até ' + esc(fmtDateTime(a.pix_due_at)) : ''}</span><span style="display:flex;gap:8px;align-items:center"><span class="prm-badge">${esc(statusLabel(a.status))}</span>${['awaiting_payment', 'paid'].includes(c.status) && ['awaiting_choice', 'requested', 'issuing', 'error', 'pix_requested'].includes(a.status) ? `<button type="button" class="prm-btn" style="padding:7px 12px" data-cancel-award="${esc(c.id)}:${esc(a.id)}">Cancelar</button>` : ''}</span></div>`).join('')}
+        ${['awaiting_payment', 'paid'].includes(c.status) && !(c.awards || []).some((a) => ['available', 'revealed', 'pix_paid', 'pix_processing'].includes(a.status))
+          ? `<button type="button" class="prm-btn" data-cancel="${esc(c.id)}">Cancelar premiação antes da entrega</button>` : ''}
       </div>`).join('') : '<p class="prm-empty">Nenhuma premiação ainda. Crie a primeira acima.</p>'}
     </section>`;
-    ['#prm-title', '#prm-reason', '#prm-message', '#prm-release'].forEach((sel) => {
+    ['#prm-title', '#prm-reason', '#prm-message', '#prm-release', '#prm-amount-pix'].forEach((sel) => {
       const input = root.querySelector(sel);
       if (input) input.addEventListener('input', saveDraft);
     });
     root.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { captureFields(); form.mode = b.dataset.mode; saveDraft(); draw(); });
+    const amountPix = root.querySelector('#prm-amount-pix');
+    if (amountPix) amountPix.addEventListener('change', () => { captureFields(); saveDraft(); draw(); });
+    const fiscalAck = root.querySelector('#prm-fiscal-ack');
+    if (fiscalAck) fiscalAck.addEventListener('change', () => { captureFields(); saveDraft(); });
     root.querySelectorAll('[data-amount]').forEach((b) => b.onclick = () => { captureFields(); form.amount = Number(b.dataset.amount); form.brandKey = ''; saveDraft(); draw(); });
     root.querySelectorAll('[data-brand]').forEach((b) => b.onclick = () => { captureFields(); form.brandKey = b.dataset.brand; saveDraft(); draw(); });
     root.querySelectorAll('[data-emp]').forEach((input) => input.onchange = () => {
@@ -265,6 +286,11 @@ async function mount(root, ctx) {
       if (title.length < 2) { say('Informe o título da premiação.', true); root.querySelector('#prm-title')?.focus(); return; }
       if (!form.selected.size) { say('Selecione pelo menos um colaborador.', true); return; }
       if (form.mode === 'fixed_brand' && !form.brandKey) { say('Escolha a marca.', true); return; }
+      if (form.mode === 'pix_free') {
+        if (!(form.amountPix >= status.pix_free.min_amount)) { say(`Valor por pessoa do saldo livre: mínimo de ${brl(status.pix_free.min_amount)}.`, true); root.querySelector('#prm-amount-pix')?.focus(); return; }
+        if (form.amountPix > status.pix_free.max_per_person) { say(`Valor por pessoa acima do limite de ${brl(status.pix_free.max_per_person)} desta empresa.`, true); root.querySelector('#prm-amount-pix')?.focus(); return; }
+        if (!form.fiscalAck) { say('Confirme a ciência do alerta sobre premiação em dinheiro.', true); root.querySelector('#prm-fiscal-ack')?.focus(); return; }
+      }
       let releaseAtIso = null;
       if (form.releaseAt) {
         // Campo é horário de Brasília (America/Sao_Paulo, UTC-3).
@@ -273,8 +299,9 @@ async function mount(root, ctx) {
       }
       btn.disabled = true;
       const ok = await modal({ title: 'Confirmar premiação?',
-        bodyHtml: `<p>${form.selected.size} colaborador(es) × ${esc(brl(form.amount))} = <strong>${esc(brl(total))}</strong>, sem taxa.</p>
-        ${releaseAtIso ? `<p><strong>Programada:</strong> aparece ao colaborador em ${esc(fmtDateTime(releaseAtIso))} (horário de Brasília), após a confirmação do pagamento.</p>` : '<p>A premiação é liberada após a confirmação do pagamento.</p>'}<p>O colaborador tem 60 dias para solicitar a partir da liberação. Depois que o cartão for emitido, não há troca nem reembolso.</p>`,
+        bodyHtml: `<p>${form.selected.size} colaborador(es) × ${esc(brl(perPerson))} = <strong>${esc(brl(total))}</strong>, sem taxa.</p>
+        ${form.mode === 'pix_free' ? '<p><strong>Saldo livre via Pix:</strong> cada colaborador solicita o depósito na própria conta (CPF dele) e recebe em até 24 horas da solicitação.</p>' : ''}
+        ${releaseAtIso ? `<p><strong>Programada:</strong> aparece ao colaborador em ${esc(fmtDateTime(releaseAtIso))} (horário de Brasília), após a confirmação do pagamento.</p>` : '<p>A premiação é liberada após a confirmação do pagamento.</p>'}<p>O colaborador tem 60 dias para solicitar a partir da liberação. Depois que o cartão for emitido ou o Pix for transferido, não há troca nem reembolso.</p>`,
         confirmLabel: 'Confirmar' });
       if (!ok) { btn.disabled = false; return; }
       try {
@@ -282,19 +309,20 @@ async function mount(root, ctx) {
           title, reason: form.reason.trim(),
           message: form.message.trim(),
           mode: form.mode, brand_key: form.mode === 'fixed_brand' ? form.brandKey : null,
-          amount_per_person: form.amount, employee_ids: [...form.selected], release_at: releaseAtIso,
+          amount_per_person: perPerson, employee_ids: [...form.selected], release_at: releaseAtIso,
+          fiscal_alert_ack: form.mode === 'pix_free' ? form.fiscalAck : undefined,
           idempotency_key: form.idempotencyKey || (form.idempotencyKey = newIdempotencyKey()),
         }) });
         say(d.message || 'Premiação criada.');
         clearDraft();
         form.selected.clear(); form.title = ''; form.reason = ''; form.message = '';
-        form.brandKey = ''; form.releaseAt = ''; form.idempotencyKey = newIdempotencyKey();
+        form.brandKey = ''; form.releaseAt = ''; form.fiscalAck = false; form.idempotencyKey = newIdempotencyKey();
         await load();
       } catch (err) { say(err.message, true); btn.disabled = false; }
     };
     root.querySelectorAll('[data-cancel]').forEach((b) => b.onclick = async () => {
       const ok = await modal({ title: 'Cancelar premiação?',
-        bodyHtml: '<p>Cancelamento só é possível antes da emissão do cartão. Se o pagamento já foi confirmado, o reembolso será processado.</p>',
+        bodyHtml: '<p>Cancelamento só é possível antes da emissão do cartão ou da transferência Pix. Se o pagamento já foi confirmado, o reembolso será processado.</p>',
         confirmLabel: 'Cancelar premiação' });
       if (!ok) return;
       try {
@@ -302,6 +330,19 @@ async function mount(root, ctx) {
           { method: 'POST', body: JSON.stringify({ reason: 'Cancelado pela gestão antes da emissão' }) });
         say(d.message); await load();
       } catch (err) { say(err.message, true); }
+    });
+    root.querySelectorAll('[data-cancel-award]').forEach((b) => b.onclick = async () => {
+      const [campaignId, awardId] = b.dataset.cancelAward.split(':');
+      const ok = await modal({ title: 'Cancelar este prêmio?',
+        bodyHtml: '<p>Só é possível antes da emissão do cartão ou da transferência Pix. Se a premiação já foi paga, o valor deste colaborador entra como reembolso para a empresa.</p>',
+        confirmLabel: 'Cancelar prêmio' });
+      if (!ok) return;
+      b.disabled = true;
+      try {
+        const d = await api('/api/rewards/campaigns/' + encodeURIComponent(campaignId) + '/awards/' + encodeURIComponent(awardId) + '/cancel',
+          { method: 'POST', body: JSON.stringify({ reason: 'Cancelado pela gestão antes da entrega' }) });
+        say(d.message); await load();
+      } catch (err) { say(err.message, true); b.disabled = false; }
     });
   }
   try { await load(); } catch (e) { root.innerHTML = `<div class="prm-card prm-empty">${esc(e.message)}</div>`; }
@@ -312,20 +353,63 @@ async function mountEmployee(root, ctx) {
   const api = makeApi(ctx);
   const say = (m, bad) => ctx.onMessage?.(m, bad);
   const chosen = new Map();
+  const pixForm = { type: 'cpf', key: '', holderName: '', holderCpf: '', declaration: false };
+  const pixIdempotency = new Map();
+  const PIX_TYPE_LABEL = { cpf: 'CPF', email: 'E-mail', phone: 'Telefone', random: 'Aleatória' };
   async function load() {
     const data = await api('/api/rewards/mine');
     draw(data);
   }
   function draw(data) {
     const items = data.items || [];
+    const hasPixAward = items.some((a) => a.mode === 'pix_free');
+    const profile = data.pix_profile;
     root.innerHTML = `
     <h2>Meus benefícios</h2><p class="sub">Seus prêmios ficam aqui. O código é só seu: revele na hora de usar e não compartilhe.</p>
+    ${hasPixAward || profile ? `<section class="prm-card">
+      <h3 style="margin-top:0">Minha chave Pix</h3>
+      ${profile ? `<p>Chave cadastrada: <strong>${esc(PIX_TYPE_LABEL[profile.key_type] || profile.key_type)} ${esc(profile.key_masked)}</strong><br>
+      Titular: ${esc(profile.holder_name)} · CPF final ${esc(profile.holder_cpf_last4)}</p>
+      <p class="sub">O depósito só vai para conta no seu CPF. Trocar a chave cancela qualquer solicitação pendente, por segurança.</p>`
+      : '<p class="sub">Para receber saldo livre, cadastre uma chave Pix de conta sua, no seu CPF. Conta de outra pessoa não é aceita.</p>'}
+      <label>Tipo da chave</label>
+      <div class="prm-choices">${Object.entries(PIX_TYPE_LABEL).map(([k, label]) => `
+        <button type="button" class="prm-choice ${pixForm.type === k ? 'sel' : ''}" data-pix-type="${k}"><b>${label}</b></button>`).join('')}</div>
+      <label>Chave Pix</label>
+      <input type="text" id="prm-pix-key" autocomplete="off" placeholder="${pixForm.type === 'cpf' ? 'Seu CPF' : pixForm.type === 'email' ? 'seu@email.com' : pixForm.type === 'phone' ? '(DDD) 9XXXX-XXXX' : 'Cole a chave aleatória do seu banco'}" value="${esc(pixForm.key)}">
+      <div class="row"><div><label>Nome completo do titular</label>
+      <input type="text" id="prm-pix-holder" autocomplete="name" placeholder="Como está no banco" value="${esc(pixForm.holderName)}"></div>
+      <div><label>CPF do titular</label>
+      <input type="text" id="prm-pix-cpf" inputmode="numeric" autocomplete="off" placeholder="Seu CPF" value="${esc(pixForm.holderCpf)}"></div></div>
+      <label style="display:flex;gap:10px;align-items:flex-start;font-weight:600"><input type="checkbox" id="prm-pix-declaration" ${pixForm.declaration ? 'checked' : ''} style="width:20px;height:20px;accent-color:#7B0636;flex:none"> Declaro que esta conta Pix é minha, no meu CPF.</label>
+      <div class="prm-actions"><button type="button" class="prm-btn primary" id="prm-pix-save">${profile ? 'Trocar chave Pix' : 'Cadastrar chave Pix'}</button>
+      ${profile ? '<button type="button" class="prm-btn" id="prm-pix-remove">Remover chave</button>' : ''}</div>
+    </section>` : ''}
     ${items.length ? items.map((a) => `
     <section class="prm-card">
-      ${creative({ company: data.company, amount: a.amount, brandName: a.brand?.name || 'Vale-presente para escolher', personName: ctx.user?.name || '', reason: a.reason || a.title, validity: a.brand?.validity || 'conforme a marca escolhida' })}
+      ${creative({ company: data.company, amount: a.amount, brandName: a.mode === 'pix_free' ? 'Saldo livre via Pix' : a.brand?.name || 'Vale-presente para escolher', personName: ctx.user?.name || '', reason: a.reason || a.title, validity: a.mode === 'pix_free' ? 'depósito em até 24h da solicitação' : a.brand?.validity || 'conforme a marca escolhida' })}
       <p><span class="prm-badge">${esc(statusLabel(a.status))}</span></p>
       ${a.message ? `<p>${esc(a.message)}</p>` : ''}
-      ${a.status === 'awaiting_choice' ? `
+      ${a.mode === 'pix_free' ? `
+        ${a.pix?.reject_reason && a.status === 'awaiting_choice' ? `<p style="background:#F6F5F6;border:1px solid #C77B9C;border-radius:12px;padding:12px"><strong>Confira sua chave Pix:</strong> ${esc(a.pix.reject_reason)}</p>` : ''}
+        ${a.status === 'awaiting_choice' ? `
+          <p>Saldo livre de <strong>${esc(brl(a.amount))}</strong> direto na sua conta Pix, em até <strong>24 horas</strong> depois que você solicitar.</p>
+          ${profile ? `<p>Conta cadastrada: <strong>${esc(PIX_TYPE_LABEL[profile.key_type] || profile.key_type)} ${esc(profile.key_masked)}</strong> · ${esc(profile.holder_name)} · CPF final ${esc(profile.holder_cpf_last4)}</p>
+          <p class="sub">Confira se a conta é sua. Depois que a transferência começar, não dá para trocar a chave nem cancelar.</p>
+          <button type="button" class="prm-btn primary" data-pix-request="${esc(a.id)}">Solicitar depósito Pix</button>`
+          : '<p><strong>Cadastre sua chave Pix acima</strong> para solicitar o depósito.</p>'}`
+        : a.status === 'pix_requested' ? `
+          <p>Solicitação recebida. Depósito de <strong>${esc(brl(a.amount))}</strong> na chave ${esc(PIX_TYPE_LABEL[a.pix.key_type] || a.pix.key_type)} ${esc(a.pix.key_masked)} <strong>até ${esc(fmtDateTime(a.pix.due_at))}</strong>.</p>
+          <button type="button" class="prm-btn" data-pix-cancel="${esc(a.id)}">Cancelar solicitação</button>`
+        : a.status === 'pix_processing' ? `
+          <p>Sua transferência está em andamento para a chave ${esc(PIX_TYPE_LABEL[a.pix.key_type] || a.pix.key_type)} ${esc(a.pix.key_masked)}. Prazo: <strong>${esc(fmtDateTime(a.pix.due_at))}</strong>.</p>`
+        : a.status === 'pix_paid' ? `
+          <p><strong>${esc(brl(a.amount))} depositado</strong> na sua conta Pix${a.pix.paid_at ? ' em ' + esc(fmtDateTime(a.pix.paid_at)) : ''}.</p>
+          ${a.pix.txid ? `<p class="sub">ID da transação: ${esc(a.pix.txid)}</p>` : ''}
+          <div data-receipt="${esc(a.id)}"></div>
+          ${a.pix.has_receipt ? `<button type="button" class="prm-btn primary" data-pix-receipt="${esc(a.id)}">Ver comprovante</button>` : ''}`
+        : ''}
+      ` : a.status === 'awaiting_choice' ? `
         ${a.mode === 'employee_choice' ? `<label>Escolha onde usar</label>
         <div class="prm-choices">${(a.choices || []).map((b) => `
           <button type="button" class="prm-choice ${chosen.get(a.id) === b.key ? 'sel' : ''}" data-choice="${esc(a.id)}:${esc(b.key)}">
@@ -342,6 +426,91 @@ async function mountEmployee(root, ctx) {
           : ''}
     </section>`).join('')
     : '<section class="prm-card prm-empty"><strong>Nenhum prêmio por aqui ainda.</strong><br>Quando sua empresa premiar você, o cartão aparece nesta tela.</section>'}`;
+    const capturePixForm = () => {
+      pixForm.key = root.querySelector('#prm-pix-key')?.value || '';
+      pixForm.holderName = root.querySelector('#prm-pix-holder')?.value || '';
+      pixForm.holderCpf = root.querySelector('#prm-pix-cpf')?.value || '';
+      pixForm.declaration = root.querySelector('#prm-pix-declaration')?.checked === true;
+    };
+    root.querySelectorAll('[data-pix-type]').forEach((b) => b.onclick = () => {
+      capturePixForm(); pixForm.type = b.dataset.pixType; draw(data);
+    });
+    const pixSave = root.querySelector('#prm-pix-save');
+    if (pixSave) pixSave.onclick = async () => {
+      capturePixForm();
+      if (!pixForm.key.trim()) { say('Informe a chave Pix.', true); return; }
+      if (!pixForm.holderName.trim()) { say('Informe o nome completo do titular.', true); return; }
+      if (!pixForm.holderCpf.trim()) { say('Informe o CPF do titular.', true); return; }
+      if (!pixForm.declaration) { say('Confirme que a conta Pix é sua, no seu CPF.', true); return; }
+      const password = await passwordModal(profile ? 'Trocar chave Pix' : 'Cadastrar chave Pix',
+        profile ? 'Informe sua senha. Trocar a chave cancela qualquer solicitação pendente, por segurança.'
+          : 'Informe sua senha para cadastrar a chave.', 'Confirmar');
+      if (!password) return;
+      pixSave.disabled = true;
+      try {
+        const d = await api('/api/rewards/mine/pix-key', { method: 'PUT', body: JSON.stringify({
+          key_type: pixForm.type, key: pixForm.key.trim(), holder_name: pixForm.holderName.trim(),
+          holder_cpf: pixForm.holderCpf.trim(), holder_declaration: true, password }) });
+        pixForm.key = ''; pixForm.holderCpf = ''; pixForm.declaration = false;
+        say(d.message); await load();
+      } catch (e) { say(e.message, true); pixSave.disabled = false; }
+    };
+    const pixRemove = root.querySelector('#prm-pix-remove');
+    if (pixRemove) pixRemove.onclick = async () => {
+      const password = await passwordModal('Remover chave Pix', 'Informe sua senha para remover a chave cadastrada.', 'Remover');
+      if (!password) return;
+      try {
+        const d = await api('/api/rewards/mine/pix-key', { method: 'DELETE', body: JSON.stringify({ password }) });
+        say(d.message); await load();
+      } catch (e) { say(e.message, true); }
+    };
+    root.querySelectorAll('[data-pix-request]').forEach((b) => b.onclick = async () => {
+      const award = items.find((x) => x.id === b.dataset.pixRequest);
+      const ok = await modal({ title: 'Solicitar depósito Pix?',
+        bodyHtml: `<p><strong>${esc(brl(award.amount))}</strong> na chave ${esc(PIX_TYPE_LABEL[profile.key_type] || profile.key_type)} ${esc(profile.key_masked)}, titular ${esc(profile.holder_name)} (CPF final ${esc(profile.holder_cpf_last4)}).</p>
+        <p>O depósito cai em até <strong>24 horas</strong>. Confira se a conta é sua: depois que a transferência começar, não dá para trocar a chave nem cancelar.</p>`,
+        confirmLabel: 'Solicitar depósito' });
+      if (!ok) return;
+      const password = await passwordModal('Confirmar com sua senha',
+        'Informe sua senha e confirme que a conta Pix é sua, no seu CPF.', 'Solicitar');
+      if (!password) return;
+      if (!pixIdempotency.has(award.id)) {
+        pixIdempotency.set(award.id, 'pix-' + Date.now() + '-' + Math.random().toString(36).slice(2, 12));
+      }
+      b.disabled = true;
+      try {
+        const d = await api('/api/rewards/mine/' + encodeURIComponent(award.id) + '/request',
+          { method: 'POST', body: JSON.stringify({ password, holder_declaration: true,
+            idempotency_key: pixIdempotency.get(award.id) }) });
+        pixIdempotency.delete(award.id);
+        say(d.message); await load();
+      } catch (e) { say(e.message, true); b.disabled = false; }
+    });
+    root.querySelectorAll('[data-pix-cancel]').forEach((b) => b.onclick = async () => {
+      const password = await passwordModal('Cancelar solicitação Pix',
+        'Informe sua senha. O prêmio volta a aguardando e você pode solicitar de novo dentro do prazo.', 'Cancelar solicitação');
+      if (!password) return;
+      b.disabled = true;
+      try {
+        const d = await api('/api/rewards/mine/' + encodeURIComponent(b.dataset.pixCancel) + '/pix-cancel',
+          { method: 'POST', body: JSON.stringify({ password }) });
+        say(d.message); await load();
+      } catch (e) { say(e.message, true); b.disabled = false; }
+    });
+    root.querySelectorAll('[data-pix-receipt]').forEach((b) => b.onclick = async () => {
+      const password = await passwordModal('Ver comprovante', 'Informe sua senha para ver o comprovante do depósito.', 'Ver comprovante');
+      if (!password) return;
+      try {
+        const d = await api('/api/rewards/mine/' + encodeURIComponent(b.dataset.pixReceipt) + '/pix-receipt',
+          { method: 'POST', body: JSON.stringify({ password }) });
+        const box = root.querySelector(`[data-receipt="${CSS.escape(b.dataset.pixReceipt)}"]`);
+        if (box && d.receipt_data_url) {
+          box.innerHTML = d.receipt_data_url.startsWith('data:application/pdf')
+            ? `<p><a href="${esc(d.receipt_data_url)}" download="comprovante-pix.pdf">Baixar comprovante (PDF)</a></p>`
+            : `<img src="${esc(d.receipt_data_url)}" alt="Comprovante do depósito Pix" style="max-width:100%;border-radius:14px;border:1px solid #e7e1e5">`;
+        } else if (box) box.innerHTML = '<p class="sub">Comprovante registrado pelo ID da transação acima.</p>';
+      } catch (e) { say(e.message, true); }
+    });
     root.querySelectorAll('[data-choice]').forEach((b) => b.onclick = () => {
       const [id, key] = b.dataset.choice.split(':'); chosen.set(id, key); draw(data);
     });
