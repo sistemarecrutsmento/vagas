@@ -38,7 +38,10 @@
      corpo: { accept:true, document_sha256, signer_name, selfie_base64,
               selfie_content_type, device_model }
      document_sha256 é o hash do documento exibido: o item da lista traz
-     unsigned_sha256 (publicDocumentView); document_sha256, se vier, tem
+     sha256 (publicDocumentView) — correção 24/12/2026: o portal só lia
+     document_sha256/unsigned_sha256, o hash vinha vazio e o botão
+     “Assinar e aceitar” nunca liberava. Agora sha256 é aceito como
+     fallback; document_sha256/unsigned_sha256, se vierem, têm
      prioridade. Hash divergente = 409, sem selfie = 400 selfie_required,
      selfie > 2 MB = 413, tipo inválido = 415. A API registra quem aceitou
      (sessão), data/hora, IP e navegador a partir da requisição.
@@ -48,10 +51,43 @@
 
   function documentSha256(itemOrHash) {
     const raw = typeof itemOrHash === 'string' ? itemOrHash
-      : (itemOrHash?.document_sha256 || itemOrHash?.unsigned_sha256 || '');
+      : (itemOrHash?.document_sha256 || itemOrHash?.unsigned_sha256
+        || itemOrHash?.sha256 || '');
     const hash = String(raw || '').trim().toLowerCase();
     return /^[a-f0-9]{64}$/.test(hash) ? hash : '';
   }
+
+  /* O que ainda falta para liberar o “Assinar e aceitar” (24/12/2026):
+     botão travado tem que dizer o motivo na tela, nunca parecer
+     clicável e não responder. A mesma lista alimenta a dica visível
+     embaixo do botão e o estado disabled (sync em bindAccept). */
+  function acceptMissing({ signerName = '', read = false, selfie = null,
+    preparing = false, documentHash = '' } = {}) {
+    const missing = [];
+    if (String(signerName || '').trim().length < 3) {
+      missing.push('informar o nome completo de quem assina');
+    }
+    if (!read) missing.push('confirmar a leitura do contrato');
+    if (preparing) missing.push('aguardar a foto ficar pronta');
+    else if (!selfie) missing.push('tirar ou enviar a selfie');
+    if (!documentHash) {
+      missing.push('confirmar a versão do contrato exibida (recarregue a tela)');
+    }
+    return missing;
+  }
+
+  function acceptHintText(missing) {
+    return missing.length
+      ? `Para liberar “Assinar e aceitar”, falta: ${missing.join('; ')}.`
+      : 'Tudo pronto: toque em “Assinar e aceitar” para registrar a assinatura.';
+  }
+
+  /* Disabled visivelmente distinto do botão liberado (vinho .primary):
+     fundo branco, texto/borda grafite tracejada, opacidade e cursor de
+     proibido — nas seis cores do grupo, sem depender de CSS externo.
+     Ao liberar, o estilo inline sai e o .primary volta a mandar. */
+  const SUBMIT_DISABLED_STYLE = 'opacity:.6;cursor:not-allowed;'
+    + 'background:#FFFFFF;color:#343137;border:1px dashed #343137;box-shadow:none';
 
   function selfieDecodedBytes(base64) {
     const clean = String(base64 || '').replace(/\s+/g, '');
@@ -238,7 +274,12 @@
       + `<label class="secondary legal-document-selfie">Enviar foto da galeria<input type="file" accept="image/*" hidden data-company-contract-selfie-gallery="${id}"></label>`
       + '</div>'
       + `<div class="legal-document-preview" data-company-contract-preview="${id}"></div>`
-      + `<button class="primary legal-document-submit" type="button" disabled data-company-contract-submit="${id}">Assinar e aceitar</button>`
+      + `<button class="primary legal-document-submit" type="button" disabled `
+      + `style="${SUBMIT_DISABLED_STYLE}" aria-describedby="company-contract-hint-${id}" `
+      + `data-company-contract-submit="${id}">Assinar e aceitar</button>`
+      + `<p class="legal-document-message legal-document-hint" id="company-contract-hint-${id}" `
+      + `data-company-contract-hint="${id}" role="status">`
+      + `${esc(acceptHintText(acceptMissing({ documentHash: hash })))}</p>`
       + `<p class="legal-document-message" data-company-contract-message="${id}" role="status"></p></div>`;
   }
 
@@ -363,6 +404,7 @@
       const galleryInput = box.querySelector(`[data-company-contract-selfie-gallery="${id}"]`);
       const preview = box.querySelector(`[data-company-contract-preview="${id}"]`);
       const submit = box.querySelector(`[data-company-contract-submit="${id}"]`);
+      const hint = box.querySelector(`[data-company-contract-hint="${id}"]`);
       const message = box.querySelector(`[data-company-contract-message="${id}"]`);
       if (!readBox || !signerInput || !selfieInput || !preview || !submit || !message) return;
       // A selfie vive só nesta memória até o envio: nunca vai para
@@ -370,11 +412,22 @@
       let selfie = null; // só a versão reduzida { base64, mime }
       let previewUrl = '';
       let preparing = false;
+      let submitting = false; // envio em andamento: sync não religa o botão
+      let accepted = false; // aceite registrado: dica some, botão segue travado
       let selfieToken = 0; // descarta resultado de foto trocada no meio
       const say = text => { message.textContent = text; };
-      const sync = () => { submit.disabled = preparing
-        || !(readBox.checked && selfie && documentHash
-          && signerInput.value.trim().length >= 3); };
+      const sync = () => {
+        const missing = acceptMissing({ signerName: signerInput.value,
+          read: readBox.checked, selfie, preparing, documentHash });
+        submit.disabled = submitting || accepted || missing.length > 0;
+        if (submit.disabled) submit.setAttribute('style', SUBMIT_DISABLED_STYLE);
+        else submit.removeAttribute('style');
+        if (hint) {
+          hint.textContent = accepted ? ''
+            : submitting ? 'Registrando assinatura…'
+              : acceptHintText(missing);
+        }
+      };
       const clearSelfie = () => {
         selfieToken += 1;
         selfie = null;
@@ -435,6 +488,7 @@
       signerInput.oninput = sync;
       selfieInput.onchange = () => handleSelfieFile(selfieInput);
       if (galleryInput) galleryInput.onchange = () => handleSelfieFile(galleryInput);
+      sync(); // estado inicial: botão travado distinto + motivo visível
       submit.onclick = async () => {
         const payload = buildAcceptPayload(selfie, await deviceModel(),
           documentHash, signerInput.value);
@@ -447,7 +501,8 @@
           sync();
           return;
         }
-        submit.disabled = true;
+        submitting = true;
+        sync();
         submit.textContent = 'Registrando assinatura…';
         try {
           const response = await fetchImpl(`${apiBase}${contractAcceptPath(id)}`, {
@@ -461,15 +516,19 @@
             throw new Error(data.error
               || 'Não foi possível registrar sua assinatura agora. Confira a conexão e tente de novo — nada foi assinado ainda.');
           }
+          submitting = false;
+          accepted = true;
           clearSelfie();
           signerInput.value = '';
           readBox.checked = false;
+          sync();
           submit.textContent = 'Assinar e aceitar';
           say('Contrato assinado e aceito com sucesso. Obrigado! '
             + 'A Certus conclui a assinatura dela e o contrato final fica disponível para download nesta tela.');
           setTimeout(() => onReload(), 1500);
         } catch (error) {
           // Mantém leitura e selfie para tentar de novo sem refazer tudo.
+          submitting = false;
           say(error.message);
           submit.textContent = 'Assinar e aceitar';
           sync();
@@ -508,6 +567,7 @@
   }
 
   window.CertusCompanyDocuments = Object.freeze({ fetchAvailable, render, bind, buildAcceptPayload,
-    documentSha256, prepareSelfie, selfieTargetSize, isHeicSelfie,
+    documentSha256, acceptMissing, acceptHintText,
+    prepareSelfie, selfieTargetSize, isHeicSelfie,
     SELFIE_MAX_BYTES, SELFIE_MAX_DIMENSION, SELFIE_TARGET_BYTES });
 })();
