@@ -32,9 +32,9 @@ test('tela principal linka para a pagina separada, sem toggle', () => {
   assert.doesNotMatch(operacao, /login-accounting-toggle/);
 });
 test('service worker novo precacheia a pagina', () => {
-  assert.match(sw, /v216-seguranca-1256/);
+  assert.match(sw, /v217-reconciliacao-1256/);
   assert.match(sw, /\.\/contabilidade\.html/);
-  assert.match(sw, /contabilidade\.js\?v=contabilidade-20261224-v3/);
+  assert.match(sw, /contabilidade\.js\?v=contabilidade-20261224-v4/);
 });
 test('so as seis cores oficiais', () => {
   const cores = [...css.matchAll(/#[0-9A-Fa-f]{6}/g)].map(m => m[0].toUpperCase());
@@ -53,7 +53,7 @@ test('login profissional: marca vinho, beneficios, primeiro acesso e celular', (
   assert.match(html2, /Ainda não tem acesso\?/);
   assert.match(html2, /certus-logo-white\.png/);
   assert.match(html2, /contabilidade\.css\?v=contabilidade-20261224-v3/);
-  assert.match(html2, /contabilidade\.js\?v=contabilidade-20261224-v3/);
+  assert.match(html2, /contabilidade\.js\?v=contabilidade-20261224-v4/);
   assert.match(css2, /\.acc-brand\{[^}]*background:#7B0636/); // vinho predominante
   assert.match(css2, /@media \(max-width:860px\)/);
   assert.match(css2, /font-size:16px/); // campo sem zoom no celular
@@ -99,35 +99,45 @@ test('2FA contabilidade: código no login e cadastro com QR/segredo', () => {
   assert.match(html, /totp-qr\.js\?v=totp-qr-20261222-v1/);
   assert.match(js, /CertusTotpQr\?\.render/);
   assert.match(js, /secretEl\.textContent/);
-  assert.match(js, /\/api\/accounting\/totp\/verify/);
-  assert.match(js, /\/api\/accounting\/totp\/setup\/confirm/);
-  assert.match(js, /\/api\/accounting\/totp\/confirm/);
-  assert.match(js, /\/api\/accounting\/totp\/setup/);
+  // Contrato exato da API (PR #311): confirma em mfa/confirm com
+  // setup_token+code; login com 2FA repete com totp_code. Nenhuma
+  // rota inventada de verificação/setup.
+  assert.match(js, /\/api\/accounting\/mfa\/confirm/);
+  assert.match(js, /setup_token: setupState\.setupToken, code/);
+  assert.match(js, /totp_code: code/);
+  assert.match(js, /totp_required/);
+  assert.doesNotMatch(js, /totp\/verify|totp\/setup|totp\/confirm|challenge_token:/);
   // Sem modal nativo.
   assert.doesNotMatch(js, /window\.alert|window\.confirm|window\.prompt|showModal/);
 });
 
-test('authState: próximo passo da resposta da API (código, cadastro, entrar)', () => {
+test('authState: contrato exato da API (setup sem token, totp_required, entrar)', () => {
   const pure = require('./contabilidade.js');
-  assert.equal(pure.authState({ two_factor_required: true, challenge_token: 'abc' }).kind, 'challenge');
-  assert.equal(pure.authState({ totp_required: true }).kind, 'challenge');
-  assert.equal(pure.authState({ totp_setup_required: true, secret: 'ABCDEF', challenge_token: 'x' }).kind, 'setup');
-  assert.equal(pure.authState({ totp_setup_required: true, token: 't' }).kind, 'setup');
-  assert.equal(pure.authState({ secret: 'ABCDEF', token: 't' }).kind, 'setup');
-  assert.equal(pure.authState({ token: 't', user: { email: 'a@b.com.br' } }).kind, 'token');
+  // Login sem 2FA / aceite do convite: setup SEM token de sessão.
+  const setup = pure.authState({ ok: true, mfa_setup_required: true, mfaSetupRequired: true,
+    setup_token: 'setup-1', setupToken: 'setup-1', totp_secret: 'ABCDEF',
+    otpauth_url: 'otpauth://totp/Certus:a%40b.com.br?secret=ABCDEF&issuer=Certus',
+    expires_in: 600, user: { id: '1', name: 'Cont', email: 'a@b.com.br' } });
+  assert.equal(setup.kind, 'setup');
+  assert.equal(setup.setupToken, 'setup-1');
+  assert.equal(setup.secret, 'ABCDEF');
+  assert.equal(setup.token, '');
+  // Login com 2FA sem código: 401 totp_required vira tela de código.
+  assert.equal(pure.authState({ code: 'totp_required', mfa_required: true }).kind, 'challenge');
+  assert.equal(pure.isTotpRequiredError({ status: 401, code: 'totp_required', data: { mfa_required: true } }), true);
+  assert.equal(pure.isTotpRequiredError({ status: 401, code: 'totp_invalid', data: { mfa_required: true } }), false);
+  assert.equal(pure.isTotpRequiredError({ status: 401, code: '', data: {} }), false);
+  // Sucesso (login com código ou mfa/confirm): token entra.
+  assert.equal(pure.authState({ token: 't', role: 'accounting', mfa_enabled: true,
+    user: { email: 'a@b.com.br' } }).kind, 'token');
+  // Vínculo confirmado: sem token, sem setup -> none (volta p/ entrar).
+  assert.equal(pure.authState({ ok: true, status: 'active', company_name: 'Empresa' }).kind, 'none');
   assert.equal(pure.authState({}).kind, 'none');
   assert.equal(pure.authState(null).kind, 'none');
-  // Segredo dentro do otpauth_url é aproveitado; rota estranha é recusada.
-  const st = pure.authState({ totp_setup_required: true,
-    otpauth_url: 'otpauth://totp/Certus:a%40b.com.br?secret=ABCDEF&issuer=Certus',
-    verify_path: 'https://exemplo.com/roubar' });
-  assert.equal(st.secret, 'ABCDEF');
-  assert.equal(st.verifyPath, '');
   assert.equal(pure.codeOk('123456'), true);
   assert.equal(pure.codeOk('12345'), false);
   // Token expirado x senha errada são erros diferentes na tela.
-  assert.equal(pure.isTokenError(410, 'invite_expired', 'Convite expirado'), true);
-  assert.equal(pure.isTokenError(400, '', 'Token inválido'), true);
-  assert.equal(pure.isTokenError(401, 'invalid_password', 'Senha incorreta'), false);
-  assert.equal(pure.isPasswordError(401, '', 'Senha incorreta'), true);
+  assert.equal(pure.isTokenError(400, 'invite_invalid', ''), true);
+  assert.equal(pure.isTokenError(401, 'password_incorrect', 'Senha incorreta'), false);
+  assert.equal(pure.isPasswordError(401, 'password_incorrect', ''), true);
 });

@@ -9,73 +9,67 @@
    - Login: e-mail + senha; se a API pedir o código do autenticador,
      mostramos o campo de código; se pedir o cadastro do 2FA, mostramos
      QR/segredo + confirmação antes de entrar.
-   Contrato assumido com a API (defensivo a nomes equivalentes):
-   - POST /api/accounting/invite/:token/accept {password}
-   - POST /api/accounting/link/:token/confirm {password}
-   - login pedindo código: {two_factor_required:true, challenge_token,
-     expires_in} -> POST /api/accounting/totp/verify {challenge_token, code}
-     (fallback de rota inexistente: /api/auth/totp/verify, mesmo corpo;
-     sem challenge_token, reenvia o login com {email,password,code})
-   - cadastro 2FA: {totp_setup_required:true, challenge_token|token,
-     secret, otpauth_url} -> confirma em /api/accounting/totp/setup/confirm
-     {challenge_token, code} ou, com token, /api/accounting/totp/confirm
-     {code} (segredo buscado em POST /api/accounting/totp/setup se não vier)
+   Contrato EXATO da API publicada (PR #311, reconciliado 24/12/2026):
+   - GET /api/accounting/invite/:token | /link/:token ->
+     {kind, requires_password_setup, requires_current_password} ou
+     400 {code:'invite_invalid'}; a tela segue o requires_*.
+   - POST /api/accounting/invite/:token/accept {password} ->
+     {mfa_setup_required:true, setup_token, totp_secret, otpauth_url}
+     SEM token de sessão (409 {code:'use_link_confirm'} se já ativa).
+   - POST /api/accounting/link/:token/confirm {password} (senha atual) ->
+     {ok, status:'active', company_name} sem token
+     (401 {code:'password_incorrect'} mantém o vínculo pendente).
+   - POST /api/accounting/login {email, password}:
+     sem 2FA cadastrado -> 200 {mfa_setup_required:true, setup_token,
+     totp_secret, otpauth_url} SEM token (cada login gera segredo novo);
+     com 2FA e sem código -> 401 {code:'totp_required',
+     mfa_required:true} e a tela repete o login com totp_code;
+     código errado -> 401 {code:'totp_invalid'}.
+   - POST /api/accounting/mfa/confirm {setup_token, code} -> só então
+     {token, role:'accounting', mfa_enabled:true, user}.
    Token inválido/expirado nunca vira beco: a tela explica e manda pedir
    convite novo ao titular da empresa. Sem modal nativo. */
 const API = 'https://certus-api.onrender.com';
 const tokenKey = 'certus_token', userKey = 'certus_user';
 
 /* ===== Lógica pura (testável sem DOM) ===== */
-const pick = (obj, keys) => {
-  for (const k of keys) if (obj && obj[k] !== undefined && obj[k] !== null && obj[k] !== '') return obj[k];
-  return '';
-};
-const safeApiPath = v => {
-  const s = String(v || '').trim();
-  return /^\/api\/[A-Za-z0-9/_-]+$/.test(s) ? s : '';
-};
 function secretFromOtpauth(url) {
   const m = String(url || '').match(/[?&]secret=([^&]+)/i);
   return m ? decodeURIComponent(m[1]).replace(/\s+/g, '') : '';
 }
-/* Lê a resposta da API (login, convite, vínculo, confirmações) e diz o
-   próximo passo: 'setup' (cadastrar 2FA), 'challenge' (informar código),
-   'token' (entrar) ou 'none'. Aceita os nomes equivalentes que a API
-   pode usar, para a tela não quebrar por um nome de campo. */
+/* Lê a resposta EXATA da API (login, aceite do convite, confirmação do
+   cadastro 2FA) e diz o próximo passo: 'setup' (cadastrar 2FA com
+   setup_token + totp_secret + otpauth_url, sem sessão), 'challenge'
+   (informar o código e repetir o login com totp_code), 'token'
+   (entrar) ou 'none' (ex.: vínculo confirmado, sem sessão). */
 function authState(d) {
   if (!d || typeof d !== 'object') return { kind: 'none' };
-  const nested = [d.totp_setup, d.mfa_setup, d.two_factor_setup, d.setup, d.enrollment]
-    .find(v => v && typeof v === 'object') || {};
-  const secret = String(pick(d, ['secret', 'totp_secret', 'manual_key', 'setup_secret'])
-    || pick(nested, ['secret', 'totp_secret', 'manual_key', 'setup_secret']) || '');
-  const otpauthUrl = String(pick(d, ['otpauth_url', 'otpauthUrl', 'provisioning_uri'])
-    || pick(nested, ['otpauth_url', 'otpauthUrl', 'provisioning_uri']) || '');
-  const challengeToken = String(pick(d, ['challenge_token', 'challengeToken', 'mfa_token', 'totp_challenge'])
-    || pick(nested, ['challenge_token', 'challengeToken']) || '');
-  const token = String(d.token || d.access_token || nested.token || '');
-  const setupFlag = [d.totp_setup_required, d.mfa_setup_required,
-    d.two_factor_setup_required, d.requires_totp_setup, d.setup_required,
-    d.enrollment_required, d.must_setup_totp, nested.required].some(v => v === true);
-  const challengeFlag = [d.two_factor_required, d.totp_required, d.mfa_required,
-    d.requires_2fa, d.requires_totp, d.code_required].some(v => v === true);
+  const otpauthUrl = String(d.otpauth_url || '');
   const base = {
-    secret: secret || secretFromOtpauth(otpauthUrl),
+    secret: String(d.totp_secret || '') || secretFromOtpauth(otpauthUrl),
     otpauthUrl,
-    challengeToken,
-    token,
+    setupToken: String(d.setup_token || d.setupToken || ''),
+    token: String(d.token || ''),
     user: d.user || null,
-    account: String(pick(d, ['account', 'email']) || d.user?.email || nested.account || ''),
-    verifyPath: safeApiPath(pick(d, ['verify_path', 'totp_verify_path', 'verify_url'])),
-    confirmPath: safeApiPath(pick(d, ['setup_confirm_path', 'confirm_path', 'totp_confirm_path'])
-      || pick(nested, ['confirm_path', 'setup_confirm_path'])),
+    account: String(d.user?.email || ''),
     expiresIn: Number(d.expires_in) || 0,
   };
-  if (setupFlag || (base.secret && !challengeFlag)) return { kind: 'setup', ...base };
-  if (challengeFlag || (challengeToken && !token)) return { kind: 'challenge', ...base };
-  if (token) return { kind: 'token', ...base };
-  if (base.secret) return { kind: 'setup', ...base };
+  if (d.mfa_setup_required === true || d.mfaSetupRequired === true) {
+    return { kind: 'setup', ...base };
+  }
+  if (d.code === 'totp_required' || d.mfa_required === true) {
+    return { kind: 'challenge', ...base };
+  }
+  if (base.token) return { kind: 'token', ...base };
   return { kind: 'none', ...base };
 }
+/* Login com 2FA já cadastrado e sem código: a API responde 401
+   {code:'totp_required', mfa_required:true} — não é senha errada, é o
+   pedido do código; a tela repete o login com totp_code. */
+const isTotpRequiredError = err =>
+  Number(err?.status) === 401
+  && (err?.code === 'totp_required'
+    || (!err?.code && err?.data?.mfa_required === true));
 const isPasswordError = (status, code, message) =>
   /password|senha/i.test(String(code || ''))
   || /senha (incorreta|inválida|invalida|não confere|nao confere)|password.*(incorrect|invalid|mismatch)/i.test(String(message || ''));
@@ -86,7 +80,7 @@ function isTokenError(status, code, message) {
     && [0, 400, 401, 403, 404, 410].includes(Number(status) || 0);
 }
 const codeOk = v => /^\d{6}$/.test(String(v || '').replace(/\s+/g, ''));
-const pure = Object.freeze({ authState, isTokenError, isPasswordError, codeOk, secretFromOtpauth, safeApiPath });
+const pure = Object.freeze({ authState, isTokenError, isPasswordError, isTotpRequiredError, codeOk, secretFromOtpauth });
 if (typeof document === 'undefined') {
   if (typeof module !== 'undefined' && module.exports) module.exports = pure;
   return; // testes (node) só usam a lógica pura
@@ -171,19 +165,29 @@ async function api(path, body, token) {
   }
   return data;
 }
-/* Tenta as rotas candidatas em ordem, só seguindo para a próxima quando
-   a anterior não existe (404/405) — erro de código/senha nunca repete
-   em outra rota, para não gastar tentativas do limitador. */
-async function apiFirst(attempts) {
-  let lastError = null;
-  for (const [path, body, token] of attempts) {
-    try { return await api(path, body, token); }
-    catch (e) {
-      lastError = e;
-      if (e.status !== 404 && e.status !== 405) throw e;
-    }
+/* GET sem login, só para validar o link do e-mail ao abrir
+   (invite/link): 400 {code:'invite_invalid'} = link morto. */
+async function apiGet(path) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  let r;
+  try {
+    r = await fetch(API + path, {
+      method: 'GET',
+      headers: { 'Accept': 'application/json' },
+      signal: controller.signal
+    });
+  } catch {
+    throw Error('Não foi possível falar com o servidor. Confira a conexão e tente novamente.');
+  } finally { clearTimeout(timer); }
+  let data = {};
+  try { data = await r.json(); } catch { /* resposta sem corpo */ }
+  if (!r.ok) {
+    const err = new Error(data.error || 'Não foi possível concluir. Confira os dados e tente novamente.');
+    err.status = r.status; err.code = data.code || ''; err.data = data;
+    throw err;
   }
-  throw lastError || new Error('Não foi possível concluir agora.');
+  return data;
 }
 function busy(btn, on, label) {
   if (!btn) return;
@@ -193,8 +197,8 @@ function busy(btn, on, label) {
 }
 
 const params = new URLSearchParams(location.search);
-const inviteToken = params.get('convite') || '';
-const linkToken = params.get('vinculo') || '';
+let inviteToken = params.get('convite') || '';
+let linkToken = params.get('vinculo') || '';
 /* Token fora da barra de endereço assim que a tela abre: ele já cumpriu
    o papel de chegar até aqui e não precisa ficar em histórico/print. */
 if ((inviteToken || linkToken) && window.history?.replaceState) {
@@ -289,27 +293,15 @@ function renderSetup() {
     }
   }
 }
-async function showSetup(state) {
+function showSetup(state) {
   setupState = state;
   showForm('setup');
   show('');
   renderSetup();
-  if (!setupState.secret) {
-    /* API pediu o cadastro mas não mandou o segredo: busca na rota de
-       setup (com o token restrito ou com o desafio do login/convite). */
-    try {
-      const d = setupState.token
-        ? await api('/api/accounting/totp/setup', {}, setupState.token)
-        : await api('/api/accounting/totp/setup', { challenge_token: setupState.challengeToken });
-      const st = authState(d);
-      setupState = { ...setupState, secret: st.secret, otpauthUrl: st.otpauthUrl || setupState.otpauthUrl,
-        account: st.account || setupState.account, confirmPath: st.confirmPath || setupState.confirmPath,
-        challengeToken: st.challengeToken || setupState.challengeToken, token: st.token || setupState.token };
-      renderSetup();
-    } catch (e) {
-      show('Não foi possível gerar o QR Code agora. ' + e.message
-        + ' Volte para entrar e tente de novo; se repetir, peça ajuda ao suporte Certus.');
-    }
+  if (!setupState.secret || !setupState.setupToken) {
+    /* Sem segredo/setup_token não há cadastro possível nesta tela:
+       entrar de novo gera um segredo pendente novo na API. */
+    show('Não foi possível gerar o QR Code agora. Volte para entrar e tente de novo — um novo código de cadastro será gerado; se repetir, peça ajuda ao suporte Certus.');
   }
   forms.setup.querySelector('[name="code"]').focus();
 }
@@ -330,38 +322,23 @@ function showLoginSuccess(text) {
   loginForm.querySelector('[name="password"]').focus();
 }
 
-/* Próximo passo depois de qualquer resposta de autenticação.
-   forceSetup: logo após aceitar o convite, o 2FA é obrigatório mesmo se
-   a API só devolver o token — buscamos o cadastro antes de entrar. */
+/* Próximo passo depois de qualquer resposta de autenticação, no
+   contrato exato: setup (mfa_setup_required, sem sessão) mostra o
+   QR/chave; challenge pede o código; token entra. O aceite do convite
+   devolve o mesmo setup do login sem 2FA — nada de sessão antes de
+   confirmar em /api/accounting/mfa/confirm. */
 async function handleAuth(d, ctx = {}) {
   const st = authState(d);
   const email = ctx.email || st.account || '';
   if (st.kind === 'setup') {
-    await showSetup({ ...st, account: st.account || email, password: ctx.password || '' });
+    showSetup({ ...st, account: st.account || email });
     return true;
   }
   if (st.kind === 'challenge') {
-    showTotp({ ...st, email, password: ctx.password || '' });
+    showTotp({ email, password: ctx.password || '' });
     return true;
   }
   if (st.kind === 'token') {
-    if (ctx.forceSetup) {
-      try {
-        const setup = await api('/api/accounting/totp/setup', {}, st.token);
-        const setupSt = authState(setup);
-        if (setupSt.secret || setupSt.kind === 'setup') {
-          await showSetup({ ...setupSt, token: setupSt.token || st.token,
-            user: st.user, account: setupSt.account || email, password: ctx.password || '' });
-          return true;
-        }
-      } catch (e) {
-        if (![404, 405, 409, 501].includes(e.status)) {
-          showLoginSuccess('Senha criada. Entre com seu e-mail e a senha que você acabou de criar — o cadastro da verificação em duas etapas será pedido no acesso.');
-          return true;
-        }
-        /* Rota de cadastro inexistente/já cadastrado: entra direto. */
-      }
-    }
     await enterPanel(d);
     return true;
   }
@@ -387,7 +364,10 @@ loginForm.addEventListener('submit', async e => {
       throw Error('O servidor não devolveu o acesso. Tente novamente.');
     }
   } catch (err) {
-    show(err.message);
+    /* Com 2FA cadastrado e sem código a API responde 401
+       totp_required: senha conferida, falta o código. */
+    if (isTotpRequiredError(err)) showTotp({ email, password });
+    else show(err.message);
   }
   busy(btn, false, 'Entrar');
 });
@@ -401,28 +381,20 @@ forms.totp.addEventListener('submit', async e => {
   const btn = $('#acc-totp-submit');
   busy(btn, true, 'Confirmando código…');
   try {
-    const attempts = [];
-    if (totpState.challengeToken || totpState.verifyPath) {
-      const body = { challenge_token: totpState.challengeToken, code, totp_code: code };
-      attempts.push([totpState.verifyPath || '/api/accounting/totp/verify', body]);
-      if ((totpState.verifyPath || '/api/accounting/totp/verify') !== '/api/auth/totp/verify') {
-        attempts.push(['/api/auth/totp/verify', body]);
-      }
-    } else {
-      attempts.push(['/api/accounting/login',
-        { email: totpState.email, password: totpState.password, code, totp_code: code }]);
-    }
-    const d = await apiFirst(attempts);
-    const st = authState(d);
-    if (st.kind === 'challenge') throw Error('O código não foi aceito. Confira o aplicativo autenticador e tente com o código atual.');
+    /* Contrato exato: repete o login com totp_code (sem rota de
+       verificação separada e sem challenge_token). */
+    const d = await api('/api/accounting/login',
+      { email: totpState.email, password: totpState.password, totp_code: code });
     if (!(await handleAuth(d, { email: totpState.email, password: totpState.password }))) {
       throw Error('O servidor não devolveu o acesso. Entre novamente.');
     }
     totpState = null;
   } catch (err) {
-    show(/c[oó]digo|code|totp/i.test(String(err.code || '') + ' ' + err.message)
+    show(err.code === 'totp_invalid' || err.code === 'totp_required'
       ? 'Código não confere. Confira o aplicativo autenticador — o código muda a cada 30 segundos — e tente de novo.'
-      : err.message);
+      : err.code === 'totp_rate_limited'
+        ? 'Muitas tentativas de código. Aguarde um pouco e tente de novo com o código atual do aplicativo.'
+        : err.message);
     input.value = '';
     input.focus();
   }
@@ -441,50 +413,31 @@ forms.setup.addEventListener('submit', async e => {
   const input = forms.setup.querySelector('[name="code"]');
   const code = String(input.value || '').replace(/\s+/g, '');
   if (!codeOk(code)) { show('Informe o código de 6 dígitos que o aplicativo autenticador mostra agora.'); markInvalid(input, true); return; }
+  if (!setupState.setupToken) {
+    show('Este cadastro expirou. Volte para entrar e tente de novo — um novo QR Code será gerado.');
+    return;
+  }
   const btn = $('#acc-setup-submit');
   busy(btn, true, 'Ativando verificação…');
   try {
-    const attempts = [];
-    const seen = new Set();
-    const add = (path, body, token) => {
-      if (!path || seen.has(path)) return;
-      seen.add(path);
-      attempts.push([path, body, token]);
-    };
-    if (setupState.confirmPath) {
-      add(setupState.confirmPath,
-        { challenge_token: setupState.challengeToken, code, totp_code: code }, setupState.token || undefined);
-    }
-    if (setupState.token) {
-      add('/api/accounting/totp/confirm',
-        { code, totp_code: code, ...(setupState.password ? { password: setupState.password } : {}) },
-        setupState.token);
-      if (setupState.password) {
-        add('/api/account/totp/confirm', { code, password: setupState.password }, setupState.token);
-      }
-    }
-    if (setupState.challengeToken) {
-      add('/api/accounting/totp/setup/confirm', { challenge_token: setupState.challengeToken, code, totp_code: code });
-      add('/api/accounting/totp/confirm', { challenge_token: setupState.challengeToken, code, totp_code: code });
-    }
-    if (setupState.account && setupState.password) {
-      add('/api/accounting/login',
-        { email: setupState.account, password: setupState.password, code, totp_code: code });
-    }
-    if (!attempts.length) throw Error('Não foi possível ativar agora. Volte para entrar e tente de novo.');
-    const d = await apiFirst(attempts);
-    const tokenBefore = setupState.token;
-    const userBefore = setupState.user;
+    /* Contrato exato: confirma com setup_token + code e só então a
+       API entrega a sessão plena (token). */
+    const d = await api('/api/accounting/mfa/confirm',
+      { setup_token: setupState.setupToken, code });
     const account = setupState.account;
     clearSetupSecrets();
-    if (await handleAuth(d, { email: account, password: setupState.password })) { setupState = null; return; }
-    if (tokenBefore) { await enterPanel({ token: tokenBefore, user: userBefore }); return; }
+    if (await handleAuth(d, { email: account })) { setupState = null; return; }
     showLoginSuccess('Verificação em duas etapas ativada. Entre com seu e-mail, sua senha e o código do autenticador.');
   } catch (err) {
-    /* QR e chave continuam na tela: código errado não obriga a recomeçar. */
-    show(/c[oó]digo|code|totp/i.test(String(err.code || '') + ' ' + err.message)
+    /* QR e chave continuam na tela: código errado não obriga a recomeçar.
+       Setup vencido/reusado (10 min) pede entrar de novo p/ novo QR. */
+    show(err.code === 'totp_invalid' || /c[oó]digo/i.test(err.message)
       ? 'Código não confere. Confira se o aplicativo leu o QR Code desta tela e informe o código atual de 6 dígitos.'
-      : err.message);
+      : err.code === 'totp_rate_limited'
+        ? 'Muitas tentativas de código. Aguarde um pouco e tente de novo com o código atual do aplicativo.'
+        : err.status === 401 || err.status === 409
+          ? 'Este cadastro expirou. Volte para entrar e tente de novo — um novo QR Code será gerado.'
+          : err.message);
     input.value = '';
     input.focus();
   }
@@ -519,11 +472,16 @@ forms.invite.addEventListener('submit', async e => {
   try {
     const d = await api('/api/accounting/invite/' + encodeURIComponent(inviteToken) + '/accept', { password });
     passwordInput.value = ''; confirmInput.value = '';
-    if (!(await handleAuth(d, { password, forceSetup: true }))) {
+    if (!(await handleAuth(d, {}))) {
       showLoginSuccess('Senha criada. Entre com seu e-mail e a senha que você acabou de criar — o cadastro da verificação em duas etapas será pedido no acesso.');
     }
   } catch (err) {
-    if (isTokenError(err.status, err.code, err.message)) { showForm('token'); show(''); }
+    if (err.code === 'use_link_confirm') {
+      /* Conta já ativa: este link não cria senha; o vínculo confirma
+         com a senha atual pelo link de vínculo do e-mail. */
+      showLoginSuccess('Sua conta já existe. Para vincular esta empresa, use o link de confirmação de vínculo do e-mail e informe sua senha atual — ou entre normalmente se o vínculo já estiver ativo.');
+    }
+    else if (err.code === 'invite_invalid' || isTokenError(err.status, err.code, err.message)) { showForm('token'); show(''); }
     else show(err.message);
   }
   busy(btn, false, 'Criar senha e continuar');
@@ -545,8 +503,11 @@ forms.link.addEventListener('submit', async e => {
     }
   } catch (err) {
     passwordInput.value = '';
-    if (isTokenError(err.status, err.code, err.message)) { showForm('token'); show(''); }
-    else if (isPasswordError(err.status, err.code, err.message)) {
+    if (err.code === 'use_invite_accept') {
+      show('Sua conta ainda não tem senha. Use o link de convite do e-mail para criar sua senha e ativar a verificação em duas etapas.');
+    }
+    else if (err.code === 'invite_invalid' || isTokenError(err.status, err.code, err.message)) { showForm('token'); show(''); }
+    else if (err.code === 'password_incorrect' || isPasswordError(err.status, err.code, err.message)) {
       show('Senha incorreta. Confira sua senha atual e tente de novo — o vínculo ainda não foi confirmado.');
       passwordInput.focus();
     } else show(err.message);
@@ -619,13 +580,31 @@ $('#acc-reset-resend')?.addEventListener('click', async e => {
   busy(btn, false, 'Não chegou? Enviar o código de novo');
 });
 
-/* Abertura por convite/vínculo: a tela certa já vem aberta. */
-if (inviteToken) {
-  showForm('invite');
-  forms.invite.querySelector('[name="password"]').focus();
-} else if (linkToken) {
-  showForm('link');
-  forms.link.querySelector('[name="password"]').focus();
+/* Abertura por convite/vínculo: a tela certa já vem aberta e o link é
+   validado na API (GET invite/link): link morto cai direto na tela de
+   pedir convite novo, e o requires_* decide a tela (criar senha x
+   confirmar com a senha atual). Falha de rede não bloqueia o
+   formulário — o envio mostra o erro. */
+if (inviteToken || linkToken) {
+  const kind = inviteToken ? 'invite' : 'link';
+  const token = inviteToken || linkToken;
+  showForm(kind);
+  forms[kind].querySelector('[name="password"]').focus();
+  apiGet('/api/accounting/' + kind + '/' + encodeURIComponent(token))
+    .then(info => {
+      if (info?.requires_password_setup && kind !== 'invite') {
+        inviteToken = token; linkToken = '';
+        showForm('invite');
+        forms.invite.querySelector('[name="password"]').focus();
+      } else if (info?.requires_current_password && kind !== 'link') {
+        linkToken = token; inviteToken = '';
+        showForm('link');
+        forms.link.querySelector('[name="password"]').focus();
+      }
+    })
+    .catch(err => {
+      if (err.code === 'invite_invalid') { showForm('token'); show(''); }
+    });
 } else {
   showForm('login');
 }
