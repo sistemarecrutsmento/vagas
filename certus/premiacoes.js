@@ -13,6 +13,8 @@ const STATUS = {
   revealed: 'Disponível', expired: 'Vencido', error: 'Em verificação',
 };
 const statusLabel = s => STATUS[s] || s;
+const fmtDateTime = v => v ? new Date(v).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+const isScheduled = c => c.release_at && new Date(c.release_at) > new Date() && ['awaiting_payment', 'paid'].includes(c.status);
 
 /* Ícone presente do menu (Gestão: Premiações; colaborador: Meus benefícios).
    Sem isto o menu cai no ícone genérico quadrado. */
@@ -37,7 +39,7 @@ const CSS = `
 .prm{max-width:980px;margin:0 auto;padding:4px 2px 40px;color:#191316}
 .prm h2{font-size:24px;margin:0 0 4px}.prm .sub{color:#343137;margin:0 0 18px;line-height:1.5}
 .prm-card{background:#fff;border:1px solid #e7e1e5;border-radius:20px;padding:20px;margin:0 0 16px;box-shadow:0 10px 30px rgba(25,19,22,.06)}
-.prm label{display:block;font-weight:700;margin:14px 0 6px}.prm input[type=text],.prm textarea,.prm select{width:100%;border:1px solid #d8cfd4;border-radius:12px;padding:12px;font:inherit;background:#fff}
+.prm label{display:block;font-weight:700;margin:14px 0 6px}.prm input[type=text],.prm input[type=datetime-local],.prm textarea,.prm select{width:100%;border:1px solid #d8cfd4;border-radius:12px;padding:12px;font:inherit;background:#fff}
 .prm .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:700px){.prm .row{grid-template-columns:1fr}}
 .prm-btn{display:inline-block;border:0;border-radius:14px;padding:14px 20px;font:inherit;font-weight:800;cursor:pointer;background:#F6F5F6;color:#191316;border:1px solid #d8cfd4}
 .prm-btn.primary{background:#7B0636;color:#fff;border-color:#7B0636}.prm-btn:disabled{opacity:.55;cursor:wait}
@@ -139,13 +141,14 @@ async function mount(root, ctx) {
   const say = (m, bad) => ctx.onMessage?.(m, bad);
   let status; let employees = []; let campaigns = [];
   const form = { mode: 'employee_choice', amount: 50, brandKey: '', selected: new Set(),
-    title: '', reason: '', message: '', idempotencyKey: '' };
+    title: '', reason: '', message: '', releaseAt: '', idempotencyKey: '' };
   let draftKey = '';
   function newIdempotencyKey() { return 'prm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 12); }
   function captureFields() {
     const t = root.querySelector('#prm-title'); if (t) form.title = t.value;
     const r = root.querySelector('#prm-reason'); if (r) form.reason = r.value;
     const m = root.querySelector('#prm-message'); if (m) form.message = m.value;
+    const rel = root.querySelector('#prm-release'); if (rel) form.releaseAt = rel.value;
   }
   function saveDraft() {
     captureFields();
@@ -153,7 +156,7 @@ async function mount(root, ctx) {
     try { sessionStorage.setItem(draftKey, JSON.stringify({
       mode: form.mode, amount: form.amount, brandKey: form.brandKey,
       selected: [...form.selected], title: form.title, reason: form.reason,
-      message: form.message, idempotencyKey: form.idempotencyKey,
+      message: form.message, releaseAt: form.releaseAt, idempotencyKey: form.idempotencyKey,
     })); } catch {}
   }
   function restoreDraft() {
@@ -167,6 +170,7 @@ async function mount(root, ctx) {
       form.selected = new Set((d.selected || []).filter((id) => employees.some((e) => e.id === id)));
       form.title = String(d.title || ''); form.reason = String(d.reason || '');
       form.message = String(d.message || '');
+      form.releaseAt = String(d.releaseAt || '');
       form.idempotencyKey = String(d.idempotencyKey || '');
     } catch {}
     if (!form.idempotencyKey) form.idempotencyKey = newIdempotencyKey();
@@ -195,6 +199,9 @@ async function mount(root, ctx) {
       <label>Título</label><input type="text" id="prm-title" maxlength="160" placeholder="Ex.: Reconhecimento de dezembro" value="${esc(form.title)}">
       <div class="row"><div><label>Motivo</label><input type="text" id="prm-reason" maxlength="300" placeholder="Ex.: Meta batida" value="${esc(form.reason)}"></div>
       <div><label>Mensagem para o colaborador</label><input type="text" id="prm-message" maxlength="500" placeholder="Parabéns pelo seu trabalho!" value="${esc(form.message)}"></div></div>
+      <label>Data programada para aparecer ao colaborador (opcional)</label>
+      <input type="datetime-local" id="prm-release" value="${esc(form.releaseAt)}">
+      <p class="sub" style="margin:6px 0 0">Horário de Brasília. Deixe em branco para aparecer após a confirmação do pagamento. Programada, ela só aparece na data e hora marcadas.</p>
       <label>Como o colaborador recebe?</label>
       <div class="prm-choices">
         <button type="button" class="prm-choice ${form.mode === 'employee_choice' ? 'sel' : ''}" data-mode="employee_choice"><b>Ele escolhe a marca</b><small>Saldo livre: cada um escolhe onde usar.</small></button>
@@ -218,14 +225,14 @@ async function mount(root, ctx) {
     </section>
     <section class="prm-card"><h3 style="margin-top:0">Premiações criadas</h3>
       ${campaigns.length ? campaigns.map((c) => `<div style="border-top:1px solid #e7e1e5;padding:14px 0">
-        <strong>${esc(c.title)}</strong> <span class="prm-badge">${esc(statusLabel(c.status))}</span>
-        <div class="sub" style="margin:6px 0">${esc(brl(c.amount_per_person))} por pessoa · total ${esc(brl(c.total_amount))} · ${c.mode === 'fixed_brand' ? 'marca definida' : 'escolha do colaborador'}</div>
+        <strong>${esc(c.title)}</strong> <span class="prm-badge">${isScheduled(c) ? 'Programada' : esc(statusLabel(c.status))}</span>
+        <div class="sub" style="margin:6px 0">${esc(brl(c.amount_per_person))} por pessoa · total ${esc(brl(c.total_amount))} · ${c.mode === 'fixed_brand' ? 'marca definida' : 'escolha do colaborador'}${c.release_at ? ' · aparece ao colaborador em ' + esc(fmtDateTime(c.release_at)) : ''}${isScheduled(c) && c.status === 'awaiting_payment' ? ' · aguardando pagamento' : ''}</div>
         ${(c.awards || []).map((a) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0"><span>${esc(a.employee_name)}${a.brand_name ? ' · ' + esc(a.brand_name) : ''}</span><span class="prm-badge">${esc(statusLabel(a.status))}</span></div>`).join('')}
         ${['awaiting_payment', 'paid'].includes(c.status) && !(c.awards || []).some((a) => ['available', 'revealed'].includes(a.status))
           ? `<button type="button" class="prm-btn" data-cancel="${esc(c.id)}">Cancelar antes da emissão</button>` : ''}
       </div>`).join('') : '<p class="prm-empty">Nenhuma premiação ainda. Crie a primeira acima.</p>'}
     </section>`;
-    ['#prm-title', '#prm-reason', '#prm-message'].forEach((sel) => {
+    ['#prm-title', '#prm-reason', '#prm-message', '#prm-release'].forEach((sel) => {
       const input = root.querySelector(sel);
       if (input) input.addEventListener('input', saveDraft);
     });
@@ -258,10 +265,16 @@ async function mount(root, ctx) {
       if (title.length < 2) { say('Informe o título da premiação.', true); root.querySelector('#prm-title')?.focus(); return; }
       if (!form.selected.size) { say('Selecione pelo menos um colaborador.', true); return; }
       if (form.mode === 'fixed_brand' && !form.brandKey) { say('Escolha a marca.', true); return; }
+      let releaseAtIso = null;
+      if (form.releaseAt) {
+        // Campo é horário de Brasília (America/Sao_Paulo, UTC-3).
+        releaseAtIso = form.releaseAt + ':00-03:00';
+        if (!(new Date(releaseAtIso) > new Date())) { say('A data programada já passou. Escolha uma data e hora futuras ou deixe em branco.', true); root.querySelector('#prm-release')?.focus(); return; }
+      }
       btn.disabled = true;
       const ok = await modal({ title: 'Confirmar premiação?',
         bodyHtml: `<p>${form.selected.size} colaborador(es) × ${esc(brl(form.amount))} = <strong>${esc(brl(total))}</strong>, sem taxa.</p>
-        <p>A premiação é liberada após a confirmação do pagamento. O colaborador tem 60 dias para solicitar. Depois que o cartão for emitido, não há troca nem reembolso.</p>`,
+        ${releaseAtIso ? `<p><strong>Programada:</strong> aparece ao colaborador em ${esc(fmtDateTime(releaseAtIso))} (horário de Brasília), após a confirmação do pagamento.</p>` : '<p>A premiação é liberada após a confirmação do pagamento.</p>'}<p>O colaborador tem 60 dias para solicitar a partir da liberação. Depois que o cartão for emitido, não há troca nem reembolso.</p>`,
         confirmLabel: 'Confirmar' });
       if (!ok) { btn.disabled = false; return; }
       try {
@@ -269,13 +282,13 @@ async function mount(root, ctx) {
           title, reason: form.reason.trim(),
           message: form.message.trim(),
           mode: form.mode, brand_key: form.mode === 'fixed_brand' ? form.brandKey : null,
-          amount_per_person: form.amount, employee_ids: [...form.selected],
+          amount_per_person: form.amount, employee_ids: [...form.selected], release_at: releaseAtIso,
           idempotency_key: form.idempotencyKey || (form.idempotencyKey = newIdempotencyKey()),
         }) });
         say(d.message || 'Premiação criada.');
         clearDraft();
         form.selected.clear(); form.title = ''; form.reason = ''; form.message = '';
-        form.brandKey = ''; form.idempotencyKey = newIdempotencyKey();
+        form.brandKey = ''; form.releaseAt = ''; form.idempotencyKey = newIdempotencyKey();
         await load();
       } catch (err) { say(err.message, true); btn.disabled = false; }
     };
