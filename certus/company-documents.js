@@ -98,7 +98,7 @@
   function acceptBlock(item) {
     const id = esc(item.id);
     const hash = documentSha256(item);
-    return `<div data-company-contract-accept-box="${id}" data-company-contract-sha256="${esc(hash)}">`
+    return `<div class="legal-document-accept" data-company-contract-accept-box="${id}" data-company-contract-sha256="${esc(hash)}">`
       + '<h4>Assinar o contrato aqui na plataforma</h4>'
       + '<p class="muted">1. Baixe e leia o contrato inteiro. '
       + '2. Confirme a leitura abaixo. 3. Tire uma selfie sua, de frente, '
@@ -109,50 +109,102 @@
       + 'navegador, como trilha de prova do aceite.</p>'
       + (hash ? '' : '<p class="muted">Não foi possível confirmar a versão do contrato exibida. '
         + 'Recarregue a tela e tente de novo — sem essa confirmação não dá para assinar.</p>')
-      + `<label>Nome completo de quem está assinando<input type="text" required maxlength="200" `
+      + `<label class="legal-document-field">Nome completo de quem está assinando<input type="text" required maxlength="200" `
       + `autocomplete="name" data-company-contract-signer-name="${id}" `
       + 'placeholder="Nome de quem assina pela empresa"></label>'
-      + `<label><input type="checkbox" data-company-contract-read="${id}"> `
-      + 'Li o contrato integralmente e concordo com todos os termos.</label>'
-      + `<label class="secondary">Tirar selfie<input type="file" accept="image/*" capture="user" hidden data-company-contract-selfie="${id}"></label>`
-      + `<div data-company-contract-preview="${id}"></div>`
-      + `<button class="primary" type="button" disabled data-company-contract-submit="${id}">Assinar e aceitar</button>`
-      + `<p data-company-contract-message="${id}" role="status"></p></div>`;
+      + `<label class="legal-document-check"><input type="checkbox" data-company-contract-read="${id}"> `
+      + '<span>Li o contrato integralmente e concordo com todos os termos.</span></label>'
+      + `<label class="secondary legal-document-selfie">Tirar selfie<input type="file" accept="image/*" capture="user" hidden data-company-contract-selfie="${id}"></label>`
+      + `<div class="legal-document-preview" data-company-contract-preview="${id}"></div>`
+      + `<button class="primary legal-document-submit" type="button" disabled data-company-contract-submit="${id}">Assinar e aceitar</button>`
+      + `<p class="legal-document-message" data-company-contract-message="${id}" role="status"></p></div>`;
   }
+
+  /* Três documentos diferentes, cada um na sua seção (24/12/2026):
+     o contrato é o acordo do serviço; os dois atestados são exigências
+     distintas da Portaria 671 — REP-P trata do registro das marcações e
+     PTRP do tratamento/apuração desses registros. Um não substitui o
+     outro, por isso cada seção explica para que serve antes do download. */
+  const SECTIONS = [
+    ['contrato', 'Contrato',
+      'É o acordo de prestação do serviço Certus entre a sua empresa e a Certus. '
+      + 'Leia o PDF, assine aqui na plataforma quando ele estiver aguardando a sua '
+      + 'assinatura e baixe a via final depois de concluído.'],
+    ['atestado_rep_p', 'Atestado REP-P',
+      'Atestado Técnico e Termo de Responsabilidade do REP-P (Registrador '
+      + 'Eletrônico de Ponto via Programa): comprova que o sistema que registra '
+      + 'as marcações de ponto atende aos requisitos exigidos. Guarde o PDF '
+      + 'assinado para apresentar à Inspeção do Trabalho quando for pedido.'],
+    ['atestado_ptrp', 'Atestado PTRP',
+      'Atestado do PTRP (Programa de Tratamento de Registro de Ponto): comprova '
+      + 'o programa que trata e apura os registros de ponto (jornada, horas e '
+      + 'fechamento). É um documento diferente do REP-P — os dois são exigidos e '
+      + 'um não substitui o outro. Guarde o PDF assinado junto com o do REP-P.'],
+  ];
 
   function render({ items }) {
     const current = items.filter(item => item.status !== 'substituido');
     const history = items.filter(item => item.status === 'substituido');
+    const downloadLabel = item => (item.kind === 'contrato'
+      ? 'Baixar contrato (PDF)'
+      : item.kind === 'atestado_rep_p'
+        ? 'Baixar atestado REP-P (PDF)'
+        : 'Baixar atestado PTRP (PDF)');
     const card = item => {
       const awaitingClient = item.kind === 'contrato'
         && item.status === 'aguardando_assinatura_cliente';
-      return '<article class="card legal-document-card"><div>'
+      const meta = [
+        item.recipient_cnpj ? `CNPJ ${esc(item.recipient_cnpj)}` : '',
+        item.plan?.name ? `Plano ${esc(item.plan.name)}` : '',
+        item.generated_at ? `Gerado em ${esc(date(item.generated_at))}` : '',
+        item.signed_at ? `Assinado em ${esc(date(item.signed_at))}` : '',
+      ].filter(Boolean);
+      return `<article class="card legal-document-card" data-document-kind="${esc(item.kind)}">`
+        + '<div class="legal-document-main">'
         + `<h3>${esc(item.title)}</h3>`
-        + `<p class="muted">Status: <strong>${esc(item.status_label)}</strong>`
-        + `${item.recipient_cnpj ? ` · CNPJ ${esc(item.recipient_cnpj)}` : ''}`
-        + `${item.plan?.name ? ` · Plano ${esc(item.plan.name)}` : ''}`
-        + `${item.generated_at ? ` · Gerado em ${esc(date(item.generated_at))}` : ''}`
-        + `${item.signed_at ? ` · Assinado em ${esc(date(item.signed_at))}` : ''}</p></div>`
+        + `<p class="muted legal-document-status">Status: <strong>${esc(item.status_label)}</strong></p>`
+        + (meta.length
+          ? `<ul class="muted legal-document-meta">${meta.map(line => `<li>${line}</li>`).join('')}</ul>`
+          : '')
+        + '</div>'
         // Contrato aguardando o cliente já pode ser lido/baixado antes do
         // aceite (a API entrega o PDF gerado); atestado só após assinar.
+        + '<div class="legal-document-actions">'
         + (item.downloadable || awaitingClient
-          ? `<button class="secondary" type="button" data-company-document-download data-id="${esc(item.id)}" data-kind="${esc(item.kind)}">${awaitingClient ? 'Ver / baixar contrato (PDF)' : 'Baixar PDF'}</button>`
-          : '<span class="muted">Download liberado após a assinatura.</span>')
+          ? `<button class="secondary" type="button" data-company-document-download data-id="${esc(item.id)}" data-kind="${esc(item.kind)}">${awaitingClient ? 'Ver / baixar contrato (PDF)' : downloadLabel(item)}</button>`
+          : '<span class="muted legal-document-download-note">Download liberado após a assinatura.</span>')
         + `<button class="secondary" type="button" data-company-document-history data-id="${esc(item.id)}">Histórico</button>`
+        + '</div>'
         + (awaitingClient ? acceptBlock(item) : '')
         + (item.kind === 'contrato' && item.status === 'aguardando_assinatura_certus'
-          ? '<p class="muted">Seu aceite foi registrado. Agora falta a assinatura da Certus para concluir o contrato.</p>'
+          ? '<p class="muted legal-document-note">Seu aceite foi registrado. Agora falta a assinatura da Certus para concluir o contrato.</p>'
           : '')
-        + `<div data-company-document-history-box="${esc(item.id)}"></div></article>`;
+        + `<div class="legal-document-history" data-company-document-history-box="${esc(item.id)}"></div></article>`;
     };
+    const section = ([kind, title, help]) => {
+      const rows = current.filter(item => item.kind === kind);
+      return `<section class="legal-document-section" data-document-section="${kind}">`
+        + `<h3 class="legal-document-section-title">${title}</h3>`
+        + `<p class="muted legal-document-section-help">${help}</p>`
+        + (rows.length
+          ? `<div class="legal-documents-list">${rows.map(card).join('')}</div>`
+          : '<p class="muted legal-document-empty">Nenhum documento deste tipo gerado ainda. '
+            + 'Ele é criado automaticamente no cadastro da empresa.</p>')
+        + '</section>';
+    };
+    const historyRows = SECTIONS.flatMap(([kind]) => history.filter(item => item.kind === kind));
     return '<section class="legal-documents-page company-documents-page">'
       + '<h2>Documentos da empresa</h2>'
-      + '<p class="muted">Contrato e Atestados Técnicos REP-P/PTRP da sua empresa matriz (valem para as filiais). '
-      + 'Guarde os atestados assinados para apresentação à Inspeção do Trabalho.</p>'
-      + (current.length ? `<div class="legal-documents-list">${current.map(card).join('')}</div>`
-        : '<p class="muted">Nenhum documento gerado ainda. Eles são criados automaticamente no cadastro da empresa.</p>')
-      + (history.length
-        ? `<h3>Histórico</h3><div class="legal-documents-list">${history.map(card).join('')}</div>` : '')
+      + '<p class="muted">São três documentos diferentes: o contrato do serviço e os dois '
+      + 'atestados exigidos (REP-P e PTRP). Eles são da sua empresa matriz e valem para as '
+      + 'filiais. Guarde os atestados assinados para apresentação à Inspeção do Trabalho.</p>'
+      + SECTIONS.map(section).join('')
+      + (historyRows.length
+        ? '<section class="legal-document-section" data-document-section="historico">'
+          + '<h3 class="legal-document-section-title">Histórico</h3>'
+          + '<p class="muted legal-document-section-help">Versões substituídas, guardadas só para consulta.</p>'
+          + `<div class="legal-documents-list">${historyRows.map(card).join('')}</div></section>`
+        : '')
       + '</section>';
   }
 

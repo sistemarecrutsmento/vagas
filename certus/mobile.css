@@ -197,3 +197,78 @@
   .layout.management-layout>.main>header .header-account-chevron,
   .layout.employee-layout>.main>header .header-account-chevron{display:none!important}
 }
+
+/* Documentos da empresa / Documentos legais — 2026-12-24.
+   Causa da desorganização no celular: os cards (.legal-document-card)
+   não tinham regra própria no mobile.css. Título/status, botões de
+   baixar e histórico, bloco de aceite do contrato (nome, checkbox,
+   selfie) e caixa de histórico disputavam a mesma linha flex do
+   operacao.css (que só empilha até 640px), espremendo e sobrepondo
+   informações. Abaixo: base organizada em qualquer largura (seções
+   Contrato / Atestado REP-P / Atestado PTRP, aceite sempre em largura
+   total) + empilhamento completo no celular. Só as seis cores do
+   grupo: Vinho #7B0636, Preto #191316, Grafite #343137,
+   Rosa queimado #C77B9C, Gelo #F6F5F6, Branco #FFFFFF. */
+.legal-documents-page{min-width:0;max-width:100%}
+.legal-documents-page section,.legal-documents-page article,
+.legal-documents-page div,.legal-documents-page label,
+.legal-documents-page button,.legal-documents-page input,
+.legal-documents-page img{box-sizing:border-box;max-width:100%}
+.legal-document-section{display:grid;gap:10px;min-width:0}
+.legal-document-section-title{margin:10px 0 0;color:#7B0636;line-height:1.3;overflow-wrap:anywhere}
+.legal-document-section-help{margin:0;color:#343137;line-height:1.55;overflow-wrap:anywhere}
+.legal-document-empty{margin:0;line-height:1.55;overflow-wrap:anywhere}
+.legal-documents-list{min-width:0}
+.legal-document-card{flex-wrap:wrap;min-width:0}
+.legal-document-main{flex:1 1 260px;min-width:0}
+.legal-document-main h3{line-height:1.35;overflow-wrap:anywhere}
+.legal-document-status{margin:0;line-height:1.55;overflow-wrap:anywhere}
+.legal-document-meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0;padding:0;list-style:none;line-height:1.55}
+.legal-document-meta li{min-width:0;overflow-wrap:anywhere}
+.legal-document-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;min-width:0}
+.legal-document-actions button{white-space:normal;text-align:center}
+.legal-document-download-note{line-height:1.5;overflow-wrap:anywhere}
+.legal-document-note{flex:1 1 100%;margin:0;line-height:1.55;overflow-wrap:anywhere}
+.legal-document-history{flex:1 1 100%;min-width:0}
+.legal-document-history ul{margin:0;padding-left:18px;line-height:1.55}
+.legal-document-history li{overflow-wrap:anywhere}
+.legal-document-accept{flex:1 1 100%;display:grid;gap:12px;min-width:0;
+  background:#F6F5F6;border-radius:12px;padding:16px}
+.legal-document-accept h4{margin:0;color:#7B0636;line-height:1.35;overflow-wrap:anywhere}
+.legal-document-accept p{margin:0;line-height:1.55;overflow-wrap:anywhere}
+.legal-document-field{display:grid;gap:6px;margin:0;color:#191316;line-height:1.45}
+.legal-document-field input{width:100%;min-height:48px;padding:10px 12px;
+  border:1px solid #C77B9C;border-radius:10px;background:#FFFFFF;color:#191316}
+.legal-document-check{display:flex;gap:10px;align-items:flex-start;margin:0;
+  color:#191316;line-height:1.5;overflow-wrap:anywhere}
+.legal-document-check input{flex:none;width:22px;height:22px;margin-top:2px;accent-color:#7B0636}
+.legal-document-check span{min-width:0}
+.legal-document-selfie{justify-content:center;text-align:center;cursor:pointer;white-space:normal}
+.legal-document-preview{min-width:0}
+.legal-document-preview img{display:block;width:auto;height:auto;max-width:min(180px,100%);border-radius:12px}
+.legal-document-submit{justify-self:start;white-space:normal;text-align:center}
+.legal-document-message{color:#343137}
+.legal-document-message:empty{display:none}
+
+@media screen and (max-width:760px){
+  /* Celular: um card embaixo do outro, nada lado a lado */
+  .legal-documents-page{gap:16px}
+  .legal-documents-page>h2{line-height:1.3;overflow-wrap:anywhere}
+  .legal-documents-page>p{margin:0;line-height:1.55;overflow-wrap:anywhere}
+  .legal-documents-list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+  .legal-document-card{display:flex;flex-direction:column;align-items:stretch;
+    gap:12px;width:100%;padding:16px}
+  .legal-document-main{flex:none;width:100%}
+  .legal-document-main h3{font-size:17px}
+  .legal-document-meta{display:grid;gap:4px}
+  /* Botões sempre em largura total, um por linha, alvo de toque cheio */
+  .legal-document-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%}
+  .legal-document-actions button,.legal-document-actions .secondary{
+    width:100%!important;min-height:48px;justify-content:center}
+  .legal-document-download-note{display:block;text-align:center;
+    background:#F6F5F6;color:#343137;border-radius:10px;padding:12px}
+  .legal-document-accept{padding:14px}
+  .legal-document-selfie,.legal-document-submit{
+    width:100%;min-height:48px;justify-self:stretch;justify-content:center}
+  .legal-document-field input{min-height:48px}
+}

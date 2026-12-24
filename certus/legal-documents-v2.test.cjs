@@ -7,7 +7,7 @@ test('final registry renders only allowed categories and escapes uploaded titles
  const row={id,kind:'document',status:'current',title:'<img src=x onerror=alert(1)>',revision_label:'1.0',effective_from:'2026-12-01T00:00:00Z'};
  const fetchImpl=async(url,opts)=>{assert.equal(url,'https://example.test/api/companies/'+tenant+'/legal-documents-v2');assert.equal(opts.headers.Authorization,'Bearer fixture');assert.equal(opts.cache,'no-store');return {ok:true,json:async()=>({items:[row,{...row,status:'draft'},{...row,id:'not-uuid'}]})}};
  const result=await ui.fetchAvailable({apiBase:'https://example.test',companyId:tenant,token:'fixture',role:'manager',fetchImpl});
- assert.equal(result.items.length,1);const html=ui.render(result);assert.match(html,/&lt;img/);assert.doesNotMatch(html,/<img src/);assert.match(html,/Contratos assinados/);assert.match(html,/Histórico/);
+ assert.equal(result.items.length,1);const html=ui.render(result);assert.match(html,/&lt;img/);assert.doesNotMatch(html,/<img src/);assert.doesNotMatch(html,/Contratos assinados/);assert.doesNotMatch(html,/Histórico/);assert.match(html,/Documentos vigentes/);
  await assert.rejects(ui.fetchAvailable({apiBase:'https://example.test',companyId:'not-a-uuid',token:'fixture',role:'manager',fetchImpl}),/indisponível/);
  await assert.rejects(ui.fetchAvailable({apiBase:'https://example.test',companyId:tenant,token:'fixture',role:'employee',fetchImpl}),/indisponível/);
 });
