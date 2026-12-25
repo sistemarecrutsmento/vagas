@@ -151,19 +151,19 @@ async function mount(root, ctx) {
     if (!paymentPanel) return '';
     const pay = paymentPanel.payment || {};
     const paid = paymentPanel.campaignStatus === 'paid' || pay.status === 'paid';
-    const legacyInfinitePay = pay.provider === 'infinitepay';
+    const infinitePay = pay.provider === 'infinitepay';
     return `<section class="prm-card" id="prm-payment-panel" style="border:2px solid #7B0636">
       <h3 style="margin-top:0">${paid ? 'Pagamento confirmado' : 'Pague agora para liberar'}</h3>
       ${paid ? '<p><strong>Premiação liberada.</strong> Ela já aparece para os colaboradores' + (paymentPanel.releaseAt ? ' na data programada.' : '.') + '</p>'
-      : `<p>Total <strong>${esc(brl(pay.amount))}</strong>, sem taxa. ${legacyInfinitePay ? 'Esta cobrança antiga já tinha link da InfinitePay: pague por esse link existente. Novas cobranças são feitas somente pelo Mercado Pago.' : 'Pagamento pelo Mercado Pago.'} O colaborador só vê a premiação depois que o pagamento confirmar${paymentPanel.releaseAt ? ' e chegar a data programada' : ''}.</p>
+      : `<p>Total <strong>${esc(brl(pay.amount))}</strong>, sem taxa no Pix. ${infinitePay ? 'Pagamento pela InfinitePay, com nome, e-mail, telefone e endereço já preenchidos do cadastro quando disponíveis. Por segurança, a InfinitePay ainda pode pedir CPF/CNPJ e código de verificação.' : 'Esta cobrança antiga foi gerada pelo Mercado Pago; pague por ela para não duplicar.'} O colaborador só vê a premiação depois que o pagamento confirmar${paymentPanel.releaseAt ? ' e chegar a data programada' : ''}.</p>
       ${pay.qr_code_base64 ? `<div style="text-align:center"><img alt="QR Code Pix" width="260" height="260" style="max-width:100%;height:auto" src="data:image/png;base64,${esc(pay.qr_code_base64)}"></div>` : ''}
       ${pay.qr_code ? `<label>Pix copia e cola</label><textarea id="prm-pix-copy" readonly rows="3">${esc(pay.qr_code)}</textarea>
         <div class="prm-actions"><button type="button" class="prm-btn primary" id="prm-copy-pix">Copiar código Pix</button></div>` : ''}
-      ${pay.checkout_url && !pay.qr_code ? `<div class="prm-actions"><a class="prm-btn primary" href="${esc(pay.checkout_url)}" target="_blank" rel="noopener noreferrer">${legacyInfinitePay ? 'Pagar cobrança antiga (InfinitePay)' : 'Pagar com Pix no Mercado Pago'}</a></div>
-        <p class="sub">${legacyInfinitePay ? 'Abre o link já existente desta cobrança antiga; confirme o valor antes de pagar.' : 'Abre o pagamento seguro do Mercado Pago; escolha Pix e confirme o valor antes de pagar.'}</p>` : ''}
+      ${pay.checkout_url && !pay.qr_code ? `<div class="prm-actions"><a class="prm-btn primary" href="${esc(pay.checkout_url)}">${infinitePay ? 'Pagar agora na InfinitePay' : 'Pagar cobrança antiga'}</a></div>
+        <p class="sub">${infinitePay ? 'Abre o checkout seguro da InfinitePay já preenchido; escolha Pix e confirme o valor antes de pagar.' : 'Abre o link já existente desta cobrança antiga; confirme o valor antes de pagar.'}</p>` : ''}
       ${pay.expires_at ? `<p class="sub">Esta cobrança vence em ${esc(fmtDateTime(pay.expires_at))} (horário de Brasília).</p>` : ''}
       ${pay.message ? `<p>${esc(pay.message)}</p>` : ''}
-      ${['failed','expired','unavailable'].includes(pay.status) ? '<div class="prm-actions"><button type="button" class="prm-btn primary" id="prm-retry-payment">Gerar nova cobrança no Mercado Pago</button></div>' : ''}
+      ${['failed','expired','unavailable'].includes(pay.status) ? '<div class="prm-actions"><button type="button" class="prm-btn primary" id="prm-retry-payment">Gerar nova cobrança na InfinitePay</button></div>' : ''}
       <p class="sub" id="prm-payment-wait">Aguardando confirmação automática do pagamento…</p>`}
     </section>`;
   }
@@ -178,7 +178,7 @@ async function mount(root, ctx) {
     if (retry) retry.onclick = async () => {
       retry.disabled = true;
       try {
-        const d = await api('/api/rewards/campaigns/' + encodeURIComponent(paymentPanel.campaignId) + '/payment', { method: 'POST', body: JSON.stringify({ provider: 'mercadopago' }) });
+        const d = await api('/api/rewards/campaigns/' + encodeURIComponent(paymentPanel.campaignId) + '/payment', { method: 'POST', body: JSON.stringify({ provider: 'infinitepay' }) });
         paymentPanel = { ...paymentPanel, payment: d.payment, campaignStatus: d.campaign_status };
         draw(); pollPayment();
       } catch (e) { say(e.message, true); retry.disabled = false; }
@@ -299,7 +299,7 @@ async function mount(root, ctx) {
         <div class="sub" style="margin:6px 0">${esc(brl(c.amount_per_person))} por pessoa · total ${esc(brl(c.total_amount))} · ${c.mode === 'fixed_brand' ? 'marca definida' : c.mode === 'pix_free' ? 'saldo livre via Pix' : 'escolha do colaborador'}${Number(c.refund_due_amount || 0) > 0 ? ' · reembolso de ' + esc(brl(c.refund_due_amount)) + ' em processamento' : ''}${c.release_at ? ' · aparece ao colaborador em ' + esc(fmtDateTime(c.release_at)) : ''}${isScheduled(c) && c.status === 'awaiting_payment' ? ' · aguardando pagamento' : ''}</div>
         ${(c.awards || []).map((a) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0"><span>${esc(a.employee_name)}${a.brand_name ? ' · ' + esc(a.brand_name) : ''}${a.pix_due_at && a.status === 'pix_requested' ? ' · depósito até ' + esc(fmtDateTime(a.pix_due_at)) : ''}</span><span style="display:flex;gap:8px;align-items:center"><span class="prm-badge">${esc(statusLabel(a.status))}</span>${c.status === 'paid' && ['awaiting_choice', 'requested', 'issuing', 'error', 'pix_requested'].includes(a.status) ? `<button type="button" class="prm-btn" style="padding:7px 12px" data-cancel-award="${esc(c.id)}:${esc(a.id)}">Cancelar</button>` : ''}</span></div>`).join('')}
         <div class="prm-actions">
-        ${c.status === 'awaiting_payment' ? `<button type="button" class="prm-btn primary" data-pay-campaign="${esc(c.id)}">Pagar agora no Mercado Pago</button>` : ''}
+        ${c.status === 'awaiting_payment' ? `<button type="button" class="prm-btn primary" data-pay-campaign="${esc(c.id)}">Pagar agora na InfinitePay</button>` : ''}
         ${['awaiting_payment', 'paid'].includes(c.status) && !(c.awards || []).some((a) => ['available', 'revealed', 'pix_paid', 'pix_processing'].includes(a.status))
           ? `<button type="button" class="prm-btn" data-cancel="${esc(c.id)}">Cancelar premiação antes da entrega</button>` : ''}
         </div>
@@ -382,7 +382,7 @@ async function mount(root, ctx) {
     root.querySelectorAll('[data-pay-campaign]').forEach((b) => b.onclick = async () => {
       b.disabled = true;
       try {
-        const d = await api('/api/rewards/campaigns/' + encodeURIComponent(b.dataset.payCampaign) + '/payment', { method: 'POST', body: JSON.stringify({ provider: 'mercadopago' }) });
+        const d = await api('/api/rewards/campaigns/' + encodeURIComponent(b.dataset.payCampaign) + '/payment', { method: 'POST', body: JSON.stringify({ provider: 'infinitepay' }) });
         const camp = campaigns.find((x) => x.id === b.dataset.payCampaign);
         paymentPanel = { campaignId: b.dataset.payCampaign, payment: d.payment, campaignStatus: d.campaign_status, releaseAt: camp?.release_at || null };
         draw(); pollPayment();
@@ -414,7 +414,31 @@ async function mount(root, ctx) {
       } catch (err) { say(err.message, true); b.disabled = false; }
     });
   }
-  try { await load(); } catch (e) { root.innerHTML = `<div class="prm-card prm-empty">${esc(e.message)}</div>`; }
+  try {
+    await load();
+    const params = new URLSearchParams(window.location.search);
+    const returnCampaign = params.get('premiacoes_campaign');
+    const transactionNsu = params.get('transaction_nsu');
+    const slug = params.get('slug') || params.get('invoice_slug');
+    if (returnCampaign && transactionNsu && slug) {
+      try {
+        const d = await api('/api/rewards/campaigns/' + encodeURIComponent(returnCampaign) + '/payment/reconcile',
+          { method: 'POST', body: JSON.stringify({ transaction_nsu: transactionNsu, slug,
+            order_nsu: params.get('order_nsu') || '' }) });
+        paymentPanel = { campaignId: returnCampaign, payment: d.payment,
+          campaignStatus: d.campaign_status, releaseAt: d.release_at };
+        say(d.confirmed ? 'Pagamento confirmado. Premiação liberada.' : 'Pagamento ainda em confirmação.');
+        await load(); pollPayment();
+        root.querySelector('#prm-payment-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (e) { say(e.message, true); }
+      try {
+        const clean = new URL(window.location.href);
+        ['premiacoes_campaign', 'transaction_nsu', 'slug', 'invoice_slug', 'order_nsu',
+          'receipt_url', 'capture_method'].forEach((k) => clean.searchParams.delete(k));
+        window.history.replaceState({}, '', clean.toString());
+      } catch {}
+    }
+  } catch (e) { root.innerHTML = `<div class="prm-card prm-empty">${esc(e.message)}</div>`; }
 }
 
 /* ===== Colaborador: Meus benefícios ===== */
