@@ -5,6 +5,7 @@
 (() => {
 'use strict';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const findByData = (root, attr, value) => Array.from(root.querySelectorAll('[' + attr + ']')).find(el => el.getAttribute(attr) === String(value)) || null;
 const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const PAGE_SIZE = 20;
 const FILTERS = [
@@ -306,7 +307,7 @@ function bind(ctx) {
     b.disabled = true;
     try {
       const d = await ctx.apiWrite('/api/master/rewards/awards/' + encodeURIComponent(b.dataset.pixReveal) + '/pix-reveal-key', 'POST', { code });
-      const box = document.querySelector(`[data-pix-key="${CSS.escape(b.dataset.pixReveal)}"]`);
+      const box = findByData(document, 'data-pix-key', b.dataset.pixReveal);
       if (box) box.innerHTML = `<div style="background:#F6F5F6;border:1px solid #C77B9C;border-radius:12px;padding:12px;word-break:break-all">
         <strong>Chave ${esc(d.key_type)}:</strong> ${esc(d.key)}<br>
         <span class="sub">Titular esperado: ${esc(d.holder_name)} · CPF final ${esc(d.holder_cpf_last4)} · ${esc(brl(d.amount))} para ${esc(d.employee_name)} (${esc(d.company_name)})</span><br>

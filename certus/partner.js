@@ -25,6 +25,7 @@ const TOKEN_KEY = 'certus_partner_token';
 const USER_KEY = 'certus_partner_user';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '—').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const findByData = (root, attr, value) => Array.from(root.querySelectorAll('[' + attr + ']')).find(el => el.getAttribute(attr) === String(value)) || null;
 const money = v => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)))
   ? '—' : Number(v).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
 const moneyCents = v => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)))
@@ -979,7 +980,7 @@ function bindView() {
     }).catch(() => {});
   });
   document.querySelectorAll('[data-timeline]').forEach(b => b.onclick = () => {
-    const row = document.querySelector(`[data-timeline-row="${CSS.escape(b.dataset.timeline)}"]`);
+    const row = findByData(document, 'data-timeline-row', b.dataset.timeline);
     if (row) row.hidden = !row.hidden;
   });
   const filter = $('#ref-filter');

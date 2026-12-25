@@ -5,6 +5,7 @@
 (() => {
 'use strict';
 const esc = v => String(v ?? '').replace(/[&<>\"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const findByData = (root, attr, value) => Array.from(root.querySelectorAll('[' + attr + ']')).find(el => el.getAttribute(attr) === String(value)) || null;
 const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const STATUS = {
   awaiting_payment: 'Aguardando pagamento', paid: 'Liberada', cancelled: 'Cancelada',
@@ -596,7 +597,7 @@ async function mountEmployee(root, ctx) {
       try {
         const d = await api('/api/rewards/mine/' + encodeURIComponent(b.dataset.pixReceipt) + '/pix-receipt',
           { method: 'POST', body: JSON.stringify({ password }) });
-        const box = root.querySelector(`[data-receipt="${CSS.escape(b.dataset.pixReceipt)}"]`);
+        const box = findByData(root, 'data-receipt', b.dataset.pixReceipt);
         if (box && d.receipt_data_url) {
           box.innerHTML = d.receipt_data_url.startsWith('data:application/pdf')
             ? `<p><a href="${esc(d.receipt_data_url)}" download="comprovante-pix.pdf">Baixar comprovante (PDF)</a></p>`
@@ -638,7 +639,7 @@ async function mountEmployee(root, ctx) {
       try {
         const d = await api('/api/rewards/mine/' + encodeURIComponent(b.dataset.reveal) + '/reveal',
           { method: 'POST', body: JSON.stringify({ password }) });
-        const box = root.querySelector(`[data-code="${CSS.escape(b.dataset.reveal)}"]`);
+        const box = findByData(root, 'data-code', b.dataset.reveal);
         if (box) box.innerHTML = `<div class="prm-code">${esc(d.code)}</div>
           ${d.pin ? `<p style="text-align:center">Senha/PIN: <strong>${esc(d.pin)}</strong></p>` : ''}
           <div class="prm-actions" style="justify-content:center"><button type="button" class="prm-btn" data-copy>Copiar código</button></div>`;
