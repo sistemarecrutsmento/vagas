@@ -391,11 +391,11 @@ const ruleSummary = rule => {
 
 /* ---------- Aba 0: lista + ficha ---------- */
 async function loadList(apiGet) {
-  const qs = new URLSearchParams();
-  if (filter.q) qs.set('q', filter.q);
-  if (filter.type) qs.set('type', filter.type);
-  if (filter.status) qs.set('status', filter.status);
-  const d = await apiGet('/api/master/partners' + (qs.toString() ? '?' + qs : ''));
+  const qs = [];
+  if (filter.q) qs.push('q=' + encodeURIComponent(filter.q));
+  if (filter.type) qs.push('type=' + encodeURIComponent(filter.type));
+  if (filter.status) qs.push('status=' + encodeURIComponent(filter.status));
+  const d = await apiGet('/api/master/partners' + (qs.length ? '?' + qs.join('&') : ''));
   /* A API não filtra: filtro aplicado aqui, senão buscar não fazia nada. */
   const items = (d.items || []).filter(p =>
     (!filter.type || p.partner_type === filter.type)

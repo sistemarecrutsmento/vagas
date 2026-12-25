@@ -6,6 +6,45 @@
 'use strict';
 const esc = v => String(v ?? '').replace(/[&<>\"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const findByData = (root, attr, value) => Array.from(root.querySelectorAll('[' + attr + ']')).find(el => el.getAttribute(attr) === String(value)) || null;
+const removeNode = (node) => { if (!node) return; if (typeof node.remove === 'function') node.remove(); else if (node.parentNode) node.parentNode.removeChild(node); };
+const copyText = async (text) => {
+  if (window.navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    await navigator.clipboard.writeText(text); return;
+  }
+  const field = document.createElement('textarea');
+  field.value = String(text); field.setAttribute('readonly', '');
+  field.style.position = 'fixed'; field.style.opacity = '0';
+  document.body.appendChild(field); field.focus(); field.select();
+  try {
+    if (!document.execCommand || !document.execCommand('copy')) throw Error('copy_unavailable');
+  } finally { removeNode(field); }
+};
+const scrollToNode = (node) => {
+  if (!node || typeof node.scrollIntoView !== 'function') return;
+  try { node.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  catch { try { node.scrollIntoView(true); } catch {} }
+};
+const queryParam = (name) => {
+  const query = String(window.location.search || '').replace(/^\?/, '');
+  for (const pair of query.split('&')) {
+    if (!pair) continue;
+    const eq = pair.indexOf('=');
+    const key = eq < 0 ? pair : pair.slice(0, eq);
+    try {
+      if (decodeURIComponent(key.replace(/\+/g, ' ')) === name) {
+        return eq < 0 ? '' : decodeURIComponent(pair.slice(eq + 1).replace(/\+/g, ' '));
+      }
+    } catch { if (key === name) return eq < 0 ? '' : pair.slice(eq + 1); }
+  }
+  return null;
+};
+const readFileDataUrl = (file) => new Promise((resolve, reject) => {
+  if (typeof FileReader !== 'function') { reject(Error('Este aparelho não conseguiu ler o arquivo. Tente outro navegador.')); return; }
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.onerror = () => reject(Error('Não foi possível ler o arquivo selecionado.'));
+  reader.readAsDataURL(file);
+});
 const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const STATUS = {
   awaiting_payment: 'Aguardando pagamento', paid: 'Liberada', cancelled: 'Cancelada',
@@ -38,7 +77,7 @@ const isScheduled = c => c.release_at && new Date(c.release_at) > new Date() && 
   document.head.appendChild(st);
 })();
 
-const CSS = `
+const PREMIACOES_CSS = `
 .prm{max-width:980px;margin:0 auto;padding:4px 2px 40px;color:#191316}
 .prm h2{font-size:24px;margin:0 0 4px}.prm .sub{color:#343137;margin:0 0 18px;line-height:1.5}
 .prm-card{background:#fff;border:1px solid #e7e1e5;border-radius:20px;padding:20px;margin:0 0 16px;box-shadow:0 10px 30px rgba(25,19,22,.06)}
@@ -95,7 +134,7 @@ function modal({ title, bodyHtml, confirmLabel = 'Confirmar', cancelLabel = 'Vol
         <button type="button" class="prm-btn primary" data-x="ok">${esc(confirmLabel)}</button>
       </div></div>`;
     document.body.appendChild(wrap);
-    const done = (v) => { wrap.remove(); resolve(v); };
+    const done = (v) => { removeNode(wrap); resolve(v); };
     wrap.querySelector('[data-x=cancel]').onclick = () => done(false);
     wrap.querySelector('[data-x=ok]').onclick = () => done(true);
     wrap.addEventListener('click', (e) => { if (e.target === wrap) done(false); });
@@ -114,7 +153,7 @@ function passwordModal(title, text, confirmLabel = 'Revelar código') {
     document.body.appendChild(wrap);
     const input = wrap.querySelector('input');
     setTimeout(() => input.focus(), 50);
-    const done = (v) => { wrap.remove(); resolve(v); };
+    const done = (v) => { removeNode(wrap); resolve(v); };
     wrap.querySelector('[data-x=cancel]').onclick = () => done(null);
     wrap.querySelector('[data-x=ok]').onclick = () => done(input.value);
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') done(input.value); });
@@ -135,7 +174,7 @@ function makeApi(ctx) {
 }
 
 function renderPage() {
-  return `<style>${CSS}</style><div class="prm" id="premiacoes-root"><div class="prm-card">Carregando premiações…</div></div>`;
+  return `<style>${PREMIACOES_CSS}</style><div class="prm" id="premiacoes-root"><div class="prm-card">Carregando premiações…</div></div>`;
 }
 
 /* ===== Gestão / RH ===== */
@@ -172,7 +211,7 @@ async function mount(root, ctx) {
     const copy = root.querySelector('#prm-copy-pix');
     if (copy) copy.onclick = async () => {
       const field = root.querySelector('#prm-pix-copy');
-      try { await navigator.clipboard.writeText(field.value); say('Código Pix copiado.'); }
+      try { await copyText(field.value); say('Código Pix copiado.'); }
       catch { field.focus(); field.select(); say('Selecione e copie o código Pix.'); }
     };
     const retry = root.querySelector('#prm-retry-payment');
@@ -326,9 +365,9 @@ async function mount(root, ctx) {
     root.querySelector('#prm-logo').onchange = async (e) => {
       const file = e.target.files?.[0]; if (!file) return;
       if (file.size > 300 * 1024) { say('A logo precisa ter até 300 KB.', true); return; }
-      const dataUrl = await new Promise((resolve, reject) => {
-        const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(file);
-      });
+      let dataUrl;
+      try { dataUrl = await readFileDataUrl(file); }
+      catch (err) { say(err.message, true); return; }
       captureFields(); saveDraft();
       try {
         await api('/api/rewards/company-logo', { method: 'PUT', body: JSON.stringify({ logo_data_url: dataUrl }) });
@@ -377,7 +416,7 @@ async function mount(root, ctx) {
         form.selected.clear(); form.title = ''; form.reason = ''; form.message = '';
         form.brandKey = ''; form.releaseAt = ''; form.fiscalAck = false; form.idempotencyKey = newIdempotencyKey();
         await load(); pollPayment();
-        root.querySelector('#prm-payment-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        scrollToNode(root.querySelector('#prm-payment-panel'));
       } catch (err) { say(err.message, true); btn.disabled = false; }
     };
     root.querySelectorAll('[data-pay-campaign]').forEach((b) => b.onclick = async () => {
@@ -387,7 +426,7 @@ async function mount(root, ctx) {
         const camp = campaigns.find((x) => x.id === b.dataset.payCampaign);
         paymentPanel = { campaignId: b.dataset.payCampaign, payment: d.payment, campaignStatus: d.campaign_status, releaseAt: camp?.release_at || null };
         draw(); pollPayment();
-        root.querySelector('#prm-payment-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        scrollToNode(root.querySelector('#prm-payment-panel'));
       } catch (err) { say(err.message, true); b.disabled = false; }
     });
     root.querySelectorAll('[data-cancel]').forEach((b) => b.onclick = async () => {
@@ -417,26 +456,31 @@ async function mount(root, ctx) {
   }
   try {
     await load();
-    const params = new URLSearchParams(window.location.search);
-    const returnCampaign = params.get('premiacoes_campaign');
-    const transactionNsu = params.get('transaction_nsu');
-    const slug = params.get('slug') || params.get('invoice_slug');
+    const returnCampaign = queryParam('premiacoes_campaign');
+    const transactionNsu = queryParam('transaction_nsu');
+    const slug = queryParam('slug') || queryParam('invoice_slug');
     if (returnCampaign && transactionNsu && slug) {
       try {
         const d = await api('/api/rewards/campaigns/' + encodeURIComponent(returnCampaign) + '/payment/reconcile',
           { method: 'POST', body: JSON.stringify({ transaction_nsu: transactionNsu, slug,
-            order_nsu: params.get('order_nsu') || '' }) });
+            order_nsu: queryParam('order_nsu') || '' }) });
         paymentPanel = { campaignId: returnCampaign, payment: d.payment,
           campaignStatus: d.campaign_status, releaseAt: d.release_at };
         say(d.confirmed ? 'Pagamento confirmado. Premiação liberada.' : 'Pagamento ainda em confirmação.');
         await load(); pollPayment();
-        root.querySelector('#prm-payment-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        scrollToNode(root.querySelector('#prm-payment-panel'));
       } catch (e) { say(e.message, true); }
       try {
-        const clean = new URL(window.location.href);
-        ['premiacoes_campaign', 'transaction_nsu', 'slug', 'invoice_slug', 'order_nsu',
-          'receipt_url', 'capture_method'].forEach((k) => clean.searchParams.delete(k));
-        window.history.replaceState({}, '', clean.toString());
+        const removeKeys = ['premiacoes_campaign', 'transaction_nsu', 'slug', 'invoice_slug', 'order_nsu',
+          'receipt_url', 'capture_method'];
+        const kept = String(window.location.search || '').replace(/^\?/, '').split('&').filter((pair) => {
+          if (!pair) return false;
+          const key = pair.split('=')[0];
+          let decoded = key;
+          try { decoded = decodeURIComponent(key.replace(/\+/g, ' ')); } catch {}
+          return !removeKeys.includes(decoded);
+        });
+        window.history.replaceState({}, '', window.location.pathname + (kept.length ? '?' + kept.join('&') : '') + window.location.hash);
       } catch {}
     }
   } catch (e) { root.innerHTML = `<div class="prm-card prm-empty">${esc(e.message)}</div>`; }
@@ -644,7 +688,7 @@ async function mountEmployee(root, ctx) {
           ${d.pin ? `<p style="text-align:center">Senha/PIN: <strong>${esc(d.pin)}</strong></p>` : ''}
           <div class="prm-actions" style="justify-content:center"><button type="button" class="prm-btn" data-copy>Copiar código</button></div>`;
         box?.querySelector('[data-copy]')?.addEventListener('click', async () => {
-          try { await navigator.clipboard.writeText(d.code); say('Código copiado.'); }
+          try { await copyText(d.code); say('Código copiado.'); }
           catch { say('Não foi possível copiar. Anote o código da tela.', true); }
         });
       } catch (e) { say(e.message, true); }

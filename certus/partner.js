@@ -48,7 +48,7 @@ const referralLink = code => code
   ? 'https://vagasio.com.br/certus/cadastro.html?parceiro=' + encodeURIComponent(code) : '';
 
 const DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) || location.protocol === 'file:'
-  ? new URLSearchParams(location.search).get('demo') === '1' : false;
+  ? /(?:^|[?&])demo=1(?:&|$)/.test(location.search) : false;
 
 let token = sessionStorage.getItem(TOKEN_KEY) || '';
 let user = null;

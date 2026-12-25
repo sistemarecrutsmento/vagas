@@ -6,6 +6,13 @@
 'use strict';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const findByData = (root, attr, value) => Array.from(root.querySelectorAll('[' + attr + ']')).find(el => el.getAttribute(attr) === String(value)) || null;
+const readFileDataUrl = (file) => new Promise((resolve, reject) => {
+  if (typeof FileReader !== 'function') { reject(Error('Este aparelho não conseguiu ler o arquivo. Tente outro navegador.')); return; }
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.onerror = () => reject(Error('Não foi possível ler o arquivo selecionado.'));
+  reader.readAsDataURL(file);
+});
 const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const PAGE_SIZE = 20;
 const FILTERS = [
@@ -325,9 +332,11 @@ function bind(ctx) {
       }
       if (!txid && !file) { await alertMsg('Registre o ID da transação e/ou anexe o comprovante.'); return; }
       if (file && file.size > 700 * 1024) { await alertMsg('Comprovante de até 700 KB.'); return; }
-      const receiptDataUrl = file ? await new Promise((resolve, reject) => {
-        const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(file);
-      }) : null;
+      let receiptDataUrl = null;
+      if (file) {
+        try { receiptDataUrl = await readFileDataUrl(file); }
+        catch (err) { await alertMsg(err.message); return; }
+      }
       const code = await askTotp(); if (!code) return;
       const btn = form.querySelector('button[type=submit]'); btn.disabled = true;
       try {
