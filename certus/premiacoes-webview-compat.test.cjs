@@ -73,9 +73,9 @@ test('fluxos de Premiações evitam APIs modernas sem fallback em webview', () =
 });
 
 test('cache publicado aponta para os arquivos corrigidos', () => {
-  assert.match(read('index.html'), /premiacoes\.js\?v=premiacoes-20261225-v8-css-escape-fix/);
+  assert.match(read('index.html'), /premiacoes\.js\?v=premiacoes-20261225-v9-checkout-prefill/);
   assert.match(read('master.html'), /master-premiacoes\.js\?v=premiacoes-20261225-v7-css-escape-fix/);
-  assert.match(serviceWorker, /certus-static-v229-css-escape-fix-20261225-v1/);
-  assert.match(serviceWorker, /premiacoes\.js\?v=premiacoes-20261225-v8-css-escape-fix/);
+  assert.match(serviceWorker, /certus-static-v230-infinitepay-prefill-20261225-v1/);
+  assert.match(serviceWorker, /premiacoes\.js\?v=premiacoes-20261225-v9-checkout-prefill/);
   assert.match(serviceWorker, /master-premiacoes\.js\?v=premiacoes-20261225-v7-css-escape-fix/);
 });

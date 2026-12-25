@@ -183,7 +183,7 @@ async function mount(root, ctx) {
   const say = (m, bad) => ctx.onMessage?.(m, bad);
   let status; let employees = []; let campaigns = [];
   const form = { mode: 'employee_choice', amount: 50, amountPix: 50, fiscalAck: false, brandKey: '', selected: new Set(),
-    title: '', reason: '', message: '', releaseAt: '', idempotencyKey: '' };
+    title: '', reason: '', message: '', releaseAt: '', payerPhone: '', idempotencyKey: '' };
   let draftKey = '';
   let paymentPanel = null;
   let paymentTimer = null;
@@ -192,10 +192,16 @@ async function mount(root, ctx) {
     const pay = paymentPanel.payment || {};
     const paid = paymentPanel.campaignStatus === 'paid' || pay.status === 'paid';
     const infinitePay = pay.provider === 'infinitepay';
+    const prefill = pay.prefill || {};
+    const prefillText = infinitePay
+      ? (prefill.phone_number
+        ? 'Pagamento pela InfinitePay, com nome, e-mail e telefone já preenchidos do cadastro. Por segurança, a InfinitePay ainda pode pedir CPF/CNPJ e código de verificação.'
+        : 'Pagamento pela InfinitePay. Este link foi gerado sem telefone de contato salvo, então confira/preencha o telefone no checkout. Por segurança, a InfinitePay ainda pode pedir CPF/CNPJ e código de verificação.')
+      : 'Esta cobrança antiga foi gerada pelo Mercado Pago; pague por ela para não duplicar.';
     return `<section class="prm-card" id="prm-payment-panel" style="border:2px solid #7B0636">
       <h3 style="margin-top:0">${paid ? 'Pagamento confirmado' : 'Pague agora para liberar'}</h3>
       ${paid ? '<p><strong>Premiação liberada.</strong> Ela já aparece para os colaboradores' + (paymentPanel.releaseAt ? ' na data programada.' : '.') + '</p>'
-      : `<p>Total <strong>${esc(brl(pay.amount))}</strong>, sem taxa no Pix. ${infinitePay ? 'Pagamento pela InfinitePay, com nome, e-mail, telefone e endereço já preenchidos do cadastro quando disponíveis. Por segurança, a InfinitePay ainda pode pedir CPF/CNPJ e código de verificação.' : 'Esta cobrança antiga foi gerada pelo Mercado Pago; pague por ela para não duplicar.'} O colaborador só vê a premiação depois que o pagamento confirmar${paymentPanel.releaseAt ? ' e chegar a data programada' : ''}.</p>
+      : `<p>Total <strong>${esc(brl(pay.amount))}</strong>, sem taxa no Pix. ${prefillText} O colaborador só vê a premiação depois que o pagamento confirmar${paymentPanel.releaseAt ? ' e chegar a data programada' : ''}.</p>
       ${pay.qr_code_base64 ? `<div style="text-align:center"><img alt="QR Code Pix" width="260" height="260" style="max-width:100%;height:auto" src="data:image/png;base64,${esc(pay.qr_code_base64)}"></div>` : ''}
       ${pay.qr_code ? `<label>Pix copia e cola</label><textarea id="prm-pix-copy" readonly rows="3">${esc(pay.qr_code)}</textarea>
         <div class="prm-actions"><button type="button" class="prm-btn primary" id="prm-copy-pix">Copiar código Pix</button></div>` : ''}
@@ -218,7 +224,7 @@ async function mount(root, ctx) {
     if (retry) retry.onclick = async () => {
       retry.disabled = true;
       try {
-        const d = await api('/api/rewards/campaigns/' + encodeURIComponent(paymentPanel.campaignId) + '/payment', { method: 'POST', body: JSON.stringify({ provider: 'infinitepay' }) });
+        const d = await api('/api/rewards/campaigns/' + encodeURIComponent(paymentPanel.campaignId) + '/payment', { method: 'POST', body: JSON.stringify({ provider: 'infinitepay', payer_phone: form.payerPhone.trim() || undefined }) });
         paymentPanel = { ...paymentPanel, payment: d.payment, campaignStatus: d.campaign_status };
         draw(); pollPayment();
       } catch (e) { say(e.message, true); retry.disabled = false; }
@@ -246,6 +252,7 @@ async function mount(root, ctx) {
     const rel = root.querySelector('#prm-release'); if (rel) form.releaseAt = rel.value;
     const ap = root.querySelector('#prm-amount-pix'); if (ap) form.amountPix = Number(ap.value) || 0;
     const fa = root.querySelector('#prm-fiscal-ack'); if (fa) form.fiscalAck = fa.checked;
+    const pp = root.querySelector('#prm-payer-phone'); if (pp) form.payerPhone = pp.value;
   }
   function saveDraft() {
     captureFields();
@@ -254,7 +261,7 @@ async function mount(root, ctx) {
       mode: form.mode, amount: form.amount, brandKey: form.brandKey,
       selected: [...form.selected], title: form.title, reason: form.reason,
       amountPix: form.amountPix, fiscalAck: form.fiscalAck,
-      message: form.message, releaseAt: form.releaseAt, idempotencyKey: form.idempotencyKey,
+      message: form.message, releaseAt: form.releaseAt, payerPhone: form.payerPhone, idempotencyKey: form.idempotencyKey,
     })); } catch {}
   }
   function restoreDraft() {
@@ -270,7 +277,7 @@ async function mount(root, ctx) {
       form.selected = new Set((d.selected || []).filter((id) => employees.some((e) => e.id === id)));
       form.title = String(d.title || ''); form.reason = String(d.reason || '');
       form.message = String(d.message || '');
-      form.releaseAt = String(d.releaseAt || '');
+      form.releaseAt = String(d.releaseAt || ''); form.payerPhone = String(d.payerPhone || form.payerPhone || '');
       form.idempotencyKey = String(d.idempotencyKey || '');
     } catch {}
     if (!form.idempotencyKey) form.idempotencyKey = newIdempotencyKey();
@@ -283,9 +290,15 @@ async function mount(root, ctx) {
       api('/api/rewards/employees').then((d) => d.items || []),
       api('/api/rewards/campaigns').then((d) => d.items || []),
     ]);
+    if (!form.payerPhone && status.checkout_contact?.phone_number) {
+      form.payerPhone = status.checkout_contact.phone_number;
+    }
     if (!draftKey) {
       draftKey = 'certus-premiacoes-draft-' + (status.company?.id || 'empresa') + '-' + (ctx.user?.id || ctx.user?.sub || 'gestor');
       restoreDraft();
+      if (!form.payerPhone && status.checkout_contact?.phone_number) {
+        form.payerPhone = status.checkout_contact.phone_number;
+      }
     }
     draw();
   }
@@ -304,6 +317,9 @@ async function mount(root, ctx) {
       <label>Data programada para aparecer ao colaborador (opcional)</label>
       <input type="datetime-local" id="prm-release" value="${esc(form.releaseAt)}">
       <p class="sub" style="margin:6px 0 0">Horário de Brasília. Deixe em branco para aparecer após a confirmação do pagamento. Programada, ela só aparece na data e hora marcadas.</p>
+      <label>Telefone de contato para pagamento</label>
+      <input type="tel" id="prm-payer-phone" maxlength="24" inputmode="tel" autocomplete="tel" placeholder="(16) 99999-9999" value="${esc(form.payerPhone)}">
+      <p class="sub" style="margin:6px 0 0">Fica salvo na empresa e já vai preenchido no checkout da InfinitePay, junto com nome e e-mail do cadastro.</p>
       <label>Como o colaborador recebe?</label>
       <div class="prm-choices">
         <button type="button" class="prm-choice ${form.mode === 'employee_choice' ? 'sel' : ''}" data-mode="employee_choice"><b>Ele escolhe a marca</b><small>Saldo livre: cada um escolhe onde usar.</small></button>
@@ -346,7 +362,7 @@ async function mount(root, ctx) {
       </div>`).join('') : '<p class="prm-empty">Nenhuma premiação ainda. Crie a primeira acima.</p>'}
     </section>`;
     bindPaymentPanel();
-    ['#prm-title', '#prm-reason', '#prm-message', '#prm-release', '#prm-amount-pix'].forEach((sel) => {
+    ['#prm-title', '#prm-reason', '#prm-message', '#prm-release', '#prm-amount-pix', '#prm-payer-phone'].forEach((sel) => {
       const input = root.querySelector(sel);
       if (input) input.addEventListener('input', saveDraft);
     });
@@ -382,6 +398,11 @@ async function mount(root, ctx) {
       const title = form.title.trim();
       if (title.length < 2) { say('Informe o título da premiação.', true); root.querySelector('#prm-title')?.focus(); return; }
       if (!form.selected.size) { say('Selecione pelo menos um colaborador.', true); return; }
+      const payerDigits = form.payerPhone.replace(/\D/g, '');
+      if (![10, 11, 12, 13].includes(payerDigits.length)) {
+        say('Informe um telefone de contato válido com DDD para preencher o checkout da InfinitePay.', true);
+        root.querySelector('#prm-payer-phone')?.focus(); return;
+      }
       if (form.mode === 'fixed_brand' && !form.brandKey) { say('Escolha a marca.', true); return; }
       if (form.mode === 'pix_free') {
         if (!(form.amountPix >= status.pix_free.min_amount)) { say(`Valor por pessoa do saldo livre: mínimo de ${brl(status.pix_free.min_amount)}.`, true); root.querySelector('#prm-amount-pix')?.focus(); return; }
@@ -408,6 +429,7 @@ async function mount(root, ctx) {
           mode: form.mode, brand_key: form.mode === 'fixed_brand' ? form.brandKey : null,
           amount_per_person: perPerson, employee_ids: [...form.selected], release_at: releaseAtIso,
           fiscal_alert_ack: form.mode === 'pix_free' ? form.fiscalAck : undefined,
+          payer_phone: form.payerPhone.trim(),
           idempotency_key: form.idempotencyKey || (form.idempotencyKey = newIdempotencyKey()),
         }) });
         say(d.message || 'Premiação criada.');
@@ -422,7 +444,7 @@ async function mount(root, ctx) {
     root.querySelectorAll('[data-pay-campaign]').forEach((b) => b.onclick = async () => {
       b.disabled = true;
       try {
-        const d = await api('/api/rewards/campaigns/' + encodeURIComponent(b.dataset.payCampaign) + '/payment', { method: 'POST', body: JSON.stringify({ provider: 'infinitepay' }) });
+        const d = await api('/api/rewards/campaigns/' + encodeURIComponent(b.dataset.payCampaign) + '/payment', { method: 'POST', body: JSON.stringify({ provider: 'infinitepay', payer_phone: form.payerPhone.trim() || undefined }) });
         const camp = campaigns.find((x) => x.id === b.dataset.payCampaign);
         paymentPanel = { campaignId: b.dataset.payCampaign, payment: d.payment, campaignStatus: d.campaign_status, releaseAt: camp?.release_at || null };
         draw(); pollPayment();
