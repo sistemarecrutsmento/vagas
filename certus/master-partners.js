@@ -30,6 +30,7 @@ const API_BASE = 'https://certus-api.onrender.com';
    Master não persiste token (decisão do Fábio, 22/12). */
 const masterToken = () => window.CertusMasterSession?.getToken?.() || '';
 const esc = v => String(v ?? '—').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const findByData = (root, attr, value) => Array.from(root.querySelectorAll('[' + attr + ']')).find(el => el.getAttribute(attr) === String(value)) || null;
 const money = v => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)))
   ? '—' : Number(v).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
 const date = v => {
@@ -390,11 +391,11 @@ const ruleSummary = rule => {
 
 /* ---------- Aba 0: lista + ficha ---------- */
 async function loadList(apiGet) {
-  const qs = new URLSearchParams();
-  if (filter.q) qs.set('q', filter.q);
-  if (filter.type) qs.set('type', filter.type);
-  if (filter.status) qs.set('status', filter.status);
-  const d = await apiGet('/api/master/partners' + (qs.toString() ? '?' + qs : ''));
+  const qs = [];
+  if (filter.q) qs.push('q=' + encodeURIComponent(filter.q));
+  if (filter.type) qs.push('type=' + encodeURIComponent(filter.type));
+  if (filter.status) qs.push('status=' + encodeURIComponent(filter.status));
+  const d = await apiGet('/api/master/partners' + (qs.length ? '?' + qs.join('&') : ''));
   /* A API não filtra: filtro aplicado aqui, senão buscar não fazia nada. */
   const items = (d.items || []).filter(p =>
     (!filter.type || p.partner_type === filter.type)
@@ -949,8 +950,8 @@ function bind({apiGet, apiWrite, refresh}) {
     try {
       const {pixKey, holder} = await revealCommissionPix(apiWrite, partnerId, code,
         'Pagar comissão liberada na fila do Master');
-      const out = root.querySelector('[data-pix-revealed="' + CSS.escape(id) + '"]');
-      const copyBtn = root.querySelector('[data-pix-copy="' + CSS.escape(id) + '"]');
+      const out = findByData(root, 'data-pix-revealed', id);
+      const copyBtn = findByData(root, 'data-pix-copy', id);
       if (out) {
         out.textContent = pixKey + (holder ? ' · ' + holder : '');
         out.dataset.pixKey = pixKey;
@@ -964,7 +965,7 @@ function bind({apiGet, apiWrite, refresh}) {
     } catch (err) { await CertusDialog.alert(err.message); b.disabled = false; }
   });
   root.querySelectorAll('[data-pix-copy]').forEach(b => b.onclick = async () => {
-    const out = root.querySelector('[data-pix-revealed="' + CSS.escape(b.dataset.pixCopy) + '"]');
+    const out = findByData(root, 'data-pix-revealed', b.dataset.pixCopy);
     const pixKey = out?.dataset.pixKey || '';
     if (!pixKey) return;
     try { await navigator.clipboard.writeText(pixKey); b.textContent = 'Copiado ✓'; }
@@ -1046,7 +1047,7 @@ function bind({apiGet, apiWrite, refresh}) {
 
   root.querySelectorAll('[data-contract-evidence]').forEach(b => b.onclick = async () => {
     const id = b.dataset.contractEvidence;
-    const box = root.querySelector('[data-contract-evidence-box="' + CSS.escape(id) + '"]');
+    const box = findByData(root, 'data-contract-evidence-box', id);
     if (!box) return;
     box.querySelectorAll('img[data-evidence-blob]').forEach(img => URL.revokeObjectURL(img.src));
     b.disabled = true;

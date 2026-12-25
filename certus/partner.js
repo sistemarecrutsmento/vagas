@@ -25,6 +25,7 @@ const TOKEN_KEY = 'certus_partner_token';
 const USER_KEY = 'certus_partner_user';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '—').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const findByData = (root, attr, value) => Array.from(root.querySelectorAll('[' + attr + ']')).find(el => el.getAttribute(attr) === String(value)) || null;
 const money = v => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)))
   ? '—' : Number(v).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
 const moneyCents = v => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)))
@@ -47,7 +48,7 @@ const referralLink = code => code
   ? 'https://vagasio.com.br/certus/cadastro.html?parceiro=' + encodeURIComponent(code) : '';
 
 const DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) || location.protocol === 'file:'
-  ? new URLSearchParams(location.search).get('demo') === '1' : false;
+  ? /(?:^|[?&])demo=1(?:&|$)/.test(location.search) : false;
 
 let token = sessionStorage.getItem(TOKEN_KEY) || '';
 let user = null;
@@ -979,7 +980,7 @@ function bindView() {
     }).catch(() => {});
   });
   document.querySelectorAll('[data-timeline]').forEach(b => b.onclick = () => {
-    const row = document.querySelector(`[data-timeline-row="${CSS.escape(b.dataset.timeline)}"]`);
+    const row = findByData(document, 'data-timeline-row', b.dataset.timeline);
     if (row) row.hidden = !row.hidden;
   });
   const filter = $('#ref-filter');
