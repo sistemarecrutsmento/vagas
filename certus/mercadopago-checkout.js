@@ -10,11 +10,12 @@ function money(n){return Number(n).toLocaleString('pt-BR',{style:'currency',curr
 async function open({api,invoice,onClose,onPaid}){
  if(activeDialog||opening)throw Error('Já existe um checkout aberto.');
  if(invoice?.payment_review_required)throw Error('Pagamento em revisão financeira. Entre em contato com o suporte.');
+ if(invoice?.provider&&invoice.provider!=='mercadopago')throw Error('Esta é uma fatura antiga de outro provedor. Pague pelo link já existente dela; novas cobranças são somente pelo Mercado Pago.');
  if(!invoice?.id||!Number.isFinite(Number(invoice.amount))||Number(invoice.amount)<1)throw Error('Fatura inválida.');
- opening=true;let config;try{config=await api('/api/subscription/mercadopago/config')}finally{opening=false}if(!config?.enabled||!config.public_key)throw Error('Pagamento indisponível.');
+ opening=true;let config;try{config=await api('/api/subscription/mercadopago/config')}finally{opening=false}if(!config?.enabled||!config.public_key)throw Error('Pagamento pelo Mercado Pago indisponível agora. Tente novamente em instantes ou fale com o suporte.');
  const endpoint='/api/subscription/invoices/'+encodeURIComponent(invoice.id)+'/mercadopago/order';
- const dlg=el('dialog',{class:'certus-payment-dialog','aria-label':'Pagamento CERTUS'}),head=el('header'),title=el('h2',{},'Pagamento da assinatura'),close=el('button',{type:'button',class:'secondary'},'Fechar');
- head.append(title,close);dlg.append(head,el('p',{class:'muted'},'Fatura '+(invoice.invoice_number||'')+' · '+money(invoice.amount)),el('p',{class:'muted'},'Pagamento processado pelo Mercado Pago.'));
+ const dlg=el('dialog',{class:'certus-payment-dialog','aria-label':'Pagamento CERTUS'}),head=el('header'),title=el('h2',{},'Pagamento da assinatura — Mercado Pago'),close=el('button',{type:'button',class:'secondary'},'Fechar');
+ head.append(title,close);dlg.append(head,el('p',{class:'muted'},'Fatura '+(invoice.invoice_number||'')+' · '+money(invoice.amount)),el('p',{class:'muted'},'Novas cobranças são processadas somente pelo Mercado Pago: Pix, cartão de crédito ou boleto.'));
  const methods=el('div',{class:'certus-payment-methods',role:'group','aria-label':'Forma de pagamento'}),area=el('section'),status=el('p',{role:'status','aria-live':'polite'}),refresh=el('button',{type:'button',class:'secondary'},'Consultar pagamento');refresh.hidden=true;dlg.append(methods,area,status,refresh);document.body.append(dlg);activeDialog=dlg;
  let busy=false,brick=null,closed=false,started=Boolean(invoice.mercadopago_attempt_status),generation=0;
  async function unmount(){if(brick){const b=brick;brick=null;await b.unmount()}}
