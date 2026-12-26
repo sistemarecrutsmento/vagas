@@ -473,3 +473,58 @@ body:has(.layout.employee-layout) .dialog-card .actions .primary{background:#7B0
  .layout.employee-layout .worker-time-line{margin-top:17px!important}
  .employee-bottom-nav button{font-size:10px!important}
 }
+
+
+/* Lapidação final 2026-12-26 — topo compacto e hierarquia profissional. */
+.layout.employee-layout>.main{padding-bottom:calc(92px + env(safe-area-inset-bottom))!important}
+.layout.employee-layout>.main>header{
+  min-height:64px!important;margin-bottom:16px!important;
+  padding-top:calc(8px + env(safe-area-inset-top))!important;padding-bottom:8px!important;
+}
+.layout.employee-layout .employee-brand-logo{width:112px!important;max-width:38vw!important}
+.layout.employee-layout .worker-welcome{margin:0 2px 14px!important}
+.layout.employee-layout .worker-welcome h2{font-size:clamp(25px,6vw,34px)!important;margin:4px 0 3px!important}
+.layout.employee-layout .worker-welcome p{margin:0!important;font-size:14px!important;line-height:1.4!important}
+.layout.employee-layout .worker-card{padding:18px!important;border-radius:20px!important}
+.layout.employee-layout .worker-card-head{gap:6px!important}
+.layout.employee-layout .worker-card-head h3{margin:2px 0 0!important;font-size:17px!important}
+.layout.employee-layout .worker-status.waiting{
+  background:#F6F5F6!important;color:#343137!important;border:1px solid rgba(52,49,55,.18)!important;
+  min-height:28px!important;padding:5px 9px!important;font-size:11px!important;font-weight:700!important;
+}
+.layout.employee-layout .worker-status.waiting i{background:#C77B9C!important}
+.layout.employee-layout .worker-live-clock{margin:14px 0 4px!important}
+.layout.employee-layout .worker-shift-summary{gap:14px!important;margin-top:14px!important;padding-top:14px!important}
+.layout.employee-layout .worker-shift-summary strong{font-size:14px!important;line-height:1.35!important;overflow-wrap:anywhere}
+.layout.employee-layout .worker-timeline{margin:16px 0 10px!important}
+.layout.employee-layout .worker-next-wrap{margin-top:16px!important}
+.layout.employee-layout .employee-shortcuts{margin:12px 0 18px!important}
+.layout.employee-layout .worker-section{margin-top:20px!important}
+.layout.employee-layout #content .card{padding:18px!important;border-radius:20px!important}
+.layout.employee-layout.employee-more-open>.side{
+  inset-top:64px!important;padding:12px clamp(16px,4vw,34px) 20px!important;
+}
+.layout.employee-layout>.side .side-heading{min-height:44px!important;margin:0 0 10px!important}
+.layout.employee-layout>.side .brand-logo{width:112px!important;max-width:38vw!important}
+.layout.employee-layout>.side .close-menu{width:40px!important;height:40px!important;flex:0 0 40px!important}
+.layout.employee-layout>.side .org{
+  grid-template-columns:42px minmax(0,1fr)!important;column-gap:12px!important;
+  padding:13px 14px!important;margin-bottom:12px!important;border-radius:16px!important;
+}
+.layout.employee-layout>.side .org::before{width:42px!important;height:42px!important;flex-basis:42px!important;border-radius:12px!important}
+.layout.employee-layout>.side .org small{font-size:9px!important;letter-spacing:.14em!important}
+.layout.employee-layout>.side .org b{font-size:15px!important}
+.layout.employee-layout>.side nav,.layout.employee-layout>.side .account-menu{
+  padding:4px!important;margin-bottom:10px!important;border-radius:16px!important;
+}
+.layout.employee-layout>.side nav button,.layout.employee-layout>.side .account-menu button{
+  min-height:54px!important;padding:8px 10px!important;gap:11px!important;font-size:14px!important;
+}
+.layout.employee-layout .employee-menu-icon{width:36px!important;height:36px!important;flex-basis:36px!important;border-radius:11px!important}
+.layout.employee-layout .employee-menu-icon svg{width:19px!important;height:19px!important}
+.layout.employee-layout>.side .logout{min-height:48px!important}
+@media(max-width:560px){
+  .layout.employee-layout>.main>header{margin-bottom:14px!important}
+  .layout.employee-layout.employee-more-open>.side{inset-top:64px!important;padding-top:12px!important}
+  .layout.employee-layout .worker-card{padding:16px!important}
+}
