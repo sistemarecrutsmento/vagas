@@ -11,7 +11,7 @@ const terminalCss = read('terminal-audit.css');
 const terminalHtml = read('terminal.html');
 const sw = read('service-worker.js');
 
-assert.ok(index.includes('employee-visual.css?v=menu-uma-barra-20261226-v10'));
+assert.ok(index.includes('employee-visual.css?v=colaborador-vivo-20261226-v11'));
 assert.ok(index.includes('employee-visual.js?v=colaborador-acabamento-20261226-v3'));
 assert.match(css, /\.layout\.employee-layout\{/);
 assert.match(css, /\.employee-bottom-nav\{[^}]*position:fixed/);
@@ -28,15 +28,15 @@ assert.ok(terminalJs.includes('class="camera-cancel"'));
 assert.ok(terminalJs.includes("querySelector('.camera-cancel').onclick=()=>dialog.close()"));
 assert.match(terminalCss, /\.camera-modal \.camera-box\{[^}]*border-radius:50%/);
 assert.match(terminalCss, /\.camera-modal \.face-guide\{[^}]*border-radius:48%/);
-assert.ok(sw.includes('certus-static-v272-menu-uma-barra-20261226-v1'));
-assert.ok(sw.includes('employee-visual.css?v=menu-uma-barra-20261226-v10'));
+assert.ok(sw.includes('certus-static-v273-colaborador-vivo-20261226-v1'));
+assert.ok(sw.includes('employee-visual.css?v=colaborador-vivo-20261226-v11'));
 assert.ok(sw.includes('employee-visual.js?v=colaborador-acabamento-20261226-v3'));
 assert.ok(sw.includes('captura-facial-visual-20261226-v1'));
 assert.match(css, /header-notification-button svg\{[^}]*color:var\(--emp-wine\)!important/);
 assert.match(css, /header-account-avatar\{[^}]*background:var\(--emp-wine\)!important[^}]*color:#fff!important/);
 assert.match(css, /employee-more-open>\.side\{[^}]*overflow-y:auto!important/);
 assert.match(css, />\.side nav,[\s\S]*?flex:0 0 auto!important/);
-assert.match(css, />\.side \.brand-logo\{filter:none!important/);
+assert.match(css, />\.side \.brand-logo\{[^}]*filter:brightness\(0\) invert\(1\)!important/);
 assert.match(css, /body:has\(\.layout\.employee-layout\) \.dialog-card \.actions>\*\{[^}]*height:50px!important[^}]*max-height:50px!important/);
 assert.match(css, /Acabamento profissional[\s\S]*background:#F6F5F6!important;background-image:none!important/);
 assert.match(css, />\.main>header\{[\s\S]*?box-shadow:none!important/);
@@ -52,7 +52,7 @@ assert.ok(js.includes('ensureTimelineIcons(root)'), 'cronologia usa ícones SVG 
 assert.ok(js.includes('entryMark') && js.includes('breakMark') && js.includes('exitMark'));
 assert.match(css, /worker-card-head\{[\s\S]*?grid-template-columns:minmax\(0,1fr\) auto!important/);
 assert.match(css, /worker-live-clock strong\{[\s\S]*?clamp\(42px,11vw,56px\)!important/);
-assert.match(css, /\.employee-bottom-nav button\[aria-current=\"page\"\]\{background:#F7EAF0!important/);
+assert.match(css, /\.employee-bottom-nav button\[aria-current=\"page\"\]\{background:rgba\(255,255,255,\.16\)!important/);
 
 
 assert.match(css, /worker-live-clock strong\{[\s\S]*?clamp\(42px,11vw,56px\)!important/);
@@ -64,3 +64,7 @@ assert.match(css,/worker-status\.waiting\{\s*background:#7B0636!important;color:
 assert.match(css,/employee-more-open>\.side\{[\s\S]*?inset-top:64px!important/);
 
 assert.match(css,/employee-more-open>\.side\{top:0!important;z-index:39!important/);
+
+assert.match(css,/Colaborador vivo[\s\S]*linear-gradient\(105deg,#191316,#7B0636/);
+assert.match(css,/\.employee-bottom-nav\{[\s\S]*?background:linear-gradient\(105deg,#191316,#7B0636\)!important/);
+assert.match(css,/worker-next-action\{[\s\S]*?min-height:72px!important/);

@@ -571,3 +571,98 @@ body:has(.layout.employee-layout) .dialog-card .actions .primary{background:#7B0
   padding:calc(8px + env(safe-area-inset-top)) clamp(16px,4vw,34px) 8px!important;
 }
 @media(max-width:560px){.layout.employee-layout.employee-more-open>.side{top:0!important;padding-top:0!important}}
+
+/* Colaborador vivo 2026-12-26 — mesmo padrão do modo compartilhado:
+   topo vinho escuro, cartão branco sobreposto, relógio vinho em painel
+   gelo, ação principal em gradiente vinho e navegação inferior vinho.
+   Somente apresentação; nenhuma função, rota ou regra alterada. */
+.layout.employee-layout{background:#F6F5F6!important}
+.layout.employee-layout>.main>header{
+  min-height:84px!important;margin-bottom:18px!important;
+  padding-top:calc(14px + env(safe-area-inset-top))!important;padding-bottom:22px!important;
+  background:radial-gradient(ellipse at 82% -30%,#7B0636 0 34%,transparent 35%),linear-gradient(105deg,#191316,#7B0636 78%)!important;
+  border-bottom:0!important;border-radius:0 0 30px 30px!important;
+  box-shadow:0 14px 30px rgba(123,6,54,.20)!important;color:#FFFFFF!important;
+}
+.layout.employee-layout .employee-brand-logo{width:124px!important;filter:brightness(0) invert(1)!important}
+.layout.employee-layout>.main>header .header-notification-button{
+  border:1px solid rgba(255,255,255,.38)!important;background:rgba(255,255,255,.14)!important;color:#FFFFFF!important;
+}
+.layout.employee-layout>.main>header .header-notification-button svg{color:#FFFFFF!important}
+.layout.employee-layout>.main>header .header-notification-button #dashboard-unread-count{
+  background:#FFFFFF!important;color:#7B0636!important;border-color:#7B0636!important;
+}
+.layout.employee-layout>.main>header .header-account-avatar{
+  border:1px solid rgba(255,255,255,.42)!important;background:rgba(255,255,255,.16)!important;color:#FFFFFF!important;
+}
+.layout.employee-layout .worker-welcome h2{color:#191316!important}
+.layout.employee-layout .worker-eyebrow{color:#7B0636!important}
+.layout.employee-layout #content .card,
+.layout.employee-layout #content .worker-card,
+.layout.employee-layout #content .worker-list-card,
+.layout.employee-layout #content .worker-request-card,
+.layout.employee-layout #content .hol-card,
+.layout.employee-layout #content .prm-card{
+  border:1px solid rgba(199,123,156,.22)!important;border-radius:24px!important;
+  box-shadow:0 12px 32px rgba(52,19,38,.10)!important;
+}
+.layout.employee-layout .worker-card{border-top:0!important;padding:20px 18px!important}
+.layout.employee-layout .worker-live-clock{
+  margin:18px 0 6px!important;padding:22px 14px 18px!important;border-radius:24px!important;
+  background:#F6F5F6!important;
+}
+.layout.employee-layout .worker-live-clock strong{color:#7B0636!important;font-weight:850!important}
+.layout.employee-layout .worker-live-clock small{color:#343137!important}
+.layout.employee-layout .worker-time-dot{
+  border:0!important;border-radius:50%!important;background:#7B0636!important;color:#FFFFFF!important;
+  box-shadow:0 8px 18px rgba(123,6,54,.24)!important;
+}
+.layout.employee-layout .worker-time-line{background:rgba(123,6,54,.32)!important;height:2px!important}
+.layout.employee-layout .worker-next-action{
+  min-height:72px!important;border:0!important;border-radius:19px!important;
+  background:linear-gradient(105deg,#7B0636,#191316)!important;color:#FFFFFF!important;
+  font-size:16px!important;box-shadow:0 10px 22px rgba(123,6,54,.28)!important;
+}
+.layout.employee-layout .employee-shortcuts button{
+  border:1px solid rgba(199,123,156,.30)!important;border-top:4px solid #7B0636!important;
+  border-radius:20px!important;box-shadow:0 10px 26px rgba(52,19,38,.08)!important;
+}
+.layout.employee-layout .employee-shortcuts svg{color:#7B0636!important}
+.layout.employee-layout .worker-section-head h2{color:#7B0636!important}
+.layout.employee-layout .worker-record-icon{background:#7B0636!important;color:#FFFFFF!important;border-radius:50%!important}
+.layout.employee-layout #content button.primary,.layout.employee-layout #content .primary{
+  background:linear-gradient(105deg,#7B0636,#191316)!important;border-color:#7B0636!important;
+}
+.employee-bottom-nav{
+  background:linear-gradient(105deg,#191316,#7B0636)!important;border-top:0!important;
+  box-shadow:0 -12px 30px rgba(25,19,22,.24)!important;
+}
+.employee-bottom-nav button{color:rgba(255,255,255,.72)!important}
+.employee-bottom-nav button[aria-current="page"]{background:rgba(255,255,255,.16)!important;color:#FFFFFF!important}
+.layout.employee-layout.employee-more-open>.side{background:#F6F5F6!important}
+.layout.employee-layout.employee-more-open>.side .side-heading{
+  background:radial-gradient(ellipse at 82% -30%,#7B0636 0 34%,transparent 35%),linear-gradient(105deg,#191316,#7B0636 78%)!important;
+  border-bottom:0!important;border-radius:0 0 24px 24px!important;color:#FFFFFF!important;
+}
+.layout.employee-layout>.side .brand-logo{width:124px!important;filter:brightness(0) invert(1)!important}
+.layout.employee-layout>.side .close-menu{
+  border:1px solid rgba(255,255,255,.38)!important;background:rgba(255,255,255,.14)!important;color:#FFFFFF!important;
+}
+.layout.employee-layout>.side .org,
+.layout.employee-layout>.side nav,
+.layout.employee-layout>.side .account-menu{
+  border:1px solid rgba(199,123,156,.24)!important;border-radius:20px!important;
+  box-shadow:0 12px 30px rgba(52,19,38,.09)!important;
+}
+.layout.employee-layout .employee-menu-icon{
+  border:0!important;border-radius:50%!important;background:#7B0636!important;color:#FFFFFF!important;
+}
+.layout.employee-layout>.side .logout{
+  border:0!important;background:linear-gradient(105deg,#7B0636,#191316)!important;color:#FFFFFF!important;
+  box-shadow:0 10px 22px rgba(123,6,54,.24)!important;
+}
+@media(max-width:560px){
+  .layout.employee-layout>.main>header{min-height:80px!important;border-radius:0 0 26px 26px!important}
+  .layout.employee-layout .employee-brand-logo,.layout.employee-layout>.side .brand-logo{width:116px!important}
+  .layout.employee-layout .worker-next-action{min-height:68px!important}
+}
