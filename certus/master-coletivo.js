@@ -1,6 +1,7 @@
 /* CERTUS Master — Acordo coletivo (lote A, item 4).
    Só o Master cadastra e aprova, após analisar o documento: referência,
-   PDF (hash SHA-256 calculado no servidor) ou hash informado, vigência,
+   PDF real anexado (hash calculado no servidor; hash sozinho não vale),
+   vigência com fim obrigatório de até 2 anos (CLT, art. 614, §3º),
    escopos declarados um a um, justificativa e código do autenticador.
    Interjornada de 11h nunca é liberável. Sem modal nativo do navegador:
    confirmações e código usam o diálogo próprio Certus.
@@ -21,6 +22,24 @@ const FALLBACK_SCOPES = [
   ['banco_coletivo', 'Banco de horas coletivo (até 12 meses)'],
   ['compensacao', 'Compensação de jornada'],
 ];
+const EFFECTIVE_LABEL = {
+  in_force: ['Vigente', ''],
+  expired: ['Vencido — não autoriza nada', 'red'],
+  not_yet_effective: ['Ainda não vigente', 'warm'],
+  nonconforming: ['Fora do padrão — não autoriza nada', 'red'],
+};
+/* Fim obrigatório e teto de 2 anos: valid_to < início + 2 anos
+   (ex.: 01/01/2026 a 31/12/2027). 29/02 clampa para 28/02. */
+function validityError(validFrom, validTo) {
+  if (!validFrom) return 'Informe o início da vigência.';
+  if (!validTo) return 'Informe o fim da vigência: acordo sem data final não vale.';
+  if (validTo < validFrom) return 'O fim da vigência não pode ser antes do início.';
+  const [y, m, d] = validFrom.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(y + 2, m, 0)).getUTCDate();
+  const limit = `${y + 2}-${String(m).padStart(2, '0')}-${String(Math.min(d, lastDay)).padStart(2, '0')}`;
+  if (validTo >= limit) return 'A vigência passa de 2 anos: acordo coletivo vale no máximo 2 anos.';
+  return null;
+}
 const STATUS_LABEL = {
   approved: ['Aprovado', ''],
   pending_review: ['Aguardando análise', 'warm'],
@@ -53,18 +72,23 @@ function itemHtml(item) {
   if (item.status === 'approved') {
     actions.push(`<button type="button" class="demo-button mc-action" data-action="revoke" data-id="${esc(item.id)}">Revogar</button>`);
   }
+  const validity = item.validity || {};
+  const conforming = validity.conforming !== false && item.has_document !== false && Boolean(item.valid_to);
   if (item.status === 'pending_review') {
-    actions.push(`<button type="button" class="demo-button mc-action" data-action="approve" data-id="${esc(item.id)}">Aprovar</button>`);
+    if (conforming) actions.push(`<button type="button" class="demo-button mc-action" data-action="approve" data-id="${esc(item.id)}">Aprovar</button>`);
     actions.push(`<button type="button" class="demo-button mc-action" data-action="reject" data-id="${esc(item.id)}">Rejeitar</button>`);
   }
+  const [effLabel, effPill] = EFFECTIVE_LABEL[validity.effective_status] || [null, ''];
   return `<article class="demo-card mc-item">
     <div class="mc-item-head">
       <div><h3>${esc(item.instrument_reference || 'Acordo coletivo')}</h3>
-      <p class="sub">${esc(item.company_name || 'Empresa')} · vigência ${dateBr(item.valid_from)} a ${item.valid_to ? dateBr(item.valid_to) : 'sem fim informado'}</p></div>
-      <span class="pill ${pill}">${esc(label)}</span>
+      <p class="sub">${esc(item.company_name || 'Empresa')} · vigência ${dateBr(item.valid_from)} a ${item.valid_to ? dateBr(item.valid_to) : 'sem fim (não vale)'}</p></div>
+      <span class="pill ${pill}">${esc(label)}</span>${effLabel ? ` <span class="pill ${effPill}">${esc(effLabel)}</span>` : ''}
     </div>
     <p class="sub"><b>Escopos liberados:</b> ${esc(scopeText(item.scopes))}</p>
-    <p class="sub"><b>Documento:</b> ${esc(item.document_name || 'hash informado')}${item.has_document ? ' (PDF anexado)' : ''} · hash ${esc(String(item.document_sha256 || '').slice(0, 16))}…</p>
+    <p class="sub"><b>Documento:</b> ${item.has_document ? `${esc(item.document_name || 'PDF anexado')} (PDF anexado)` : 'sem PDF anexado (não vale)'} · hash ${esc(String(item.document_sha256 || '').slice(0, 16))}…</p>
+    ${validity.expiry_warning ? `<p class="sub"><b>Atenção:</b> ${esc(validity.expiry_warning)}</p>` : ''}
+    ${item.status === 'pending_review' && !conforming ? '<p class="sub">Sem PDF ou sem fim de até 2 anos não dá para aprovar: recadastre com o documento e a vigência.</p>' : ''}
     ${item.justification ? `<p class="sub"><b>Justificativa:</b> ${esc(item.justification)}</p>` : ''}
     ${actions.length ? `<div class="mc-actions">${actions.join('')}</div>` : ''}
   </article>`;
@@ -91,7 +115,7 @@ async function load(ctx) {
   </article>
   <article class="demo-card">
     <h3>Cadastrar e aprovar acordo</h3>
-    <p class="sub">Anexe o PDF analisado (o hash é calculado no servidor) ou informe o hash SHA-256 do documento.</p>
+    <p class="sub">Anexe o PDF analisado: só o código (hash), sem o documento, não é aceito. A vigência precisa de fim, de no máximo 2 anos.</p>
     <form id="mc-form" class="mc-form" novalidate>
       <label>Empresa
         <select name="company_id" required>
@@ -102,15 +126,12 @@ async function load(ctx) {
       <label>Referência do acordo/convenção
         <input name="instrument_reference" required maxlength="240" placeholder="Ex.: CCT 2026/2027 do sindicato da categoria">
       </label>
-      <label>Documento em PDF (até 5 MB)
-        <input name="document" type="file" accept="application/pdf,.pdf">
-      </label>
-      <label>Ou hash SHA-256 do documento analisado
-        <input name="document_sha256" maxlength="64" placeholder="64 caracteres hexadecimais" autocomplete="off">
+      <label>Documento em PDF (obrigatório, até 5 MB)
+        <input name="document" type="file" accept="application/pdf,.pdf" required>
       </label>
       <div class="mc-dates">
         <label>Início da vigência <input name="valid_from" type="date" required></label>
-        <label>Fim da vigência <input name="valid_to" type="date"></label>
+        <label>Fim da vigência (obrigatório, até 2 anos) <input name="valid_to" type="date" required></label>
       </div>
       <fieldset class="mc-scopes">
         <legend>Escopos liberados (um a um)</legend>
@@ -156,13 +177,12 @@ function bind(ctx) {
       const companyId = String(data.get('company_id') || '');
       const scopes = data.getAll('scopes').map(String);
       const file = form.elements.document?.files?.[0] || null;
-      const sha = String(data.get('document_sha256') || '').trim().toLowerCase();
       if (!companyId) return fail('Selecione a empresa.');
       if (!String(data.get('instrument_reference') || '').trim()) return fail('Informe a referência do acordo/convenção.');
-      if (!file && !/^[a-f0-9]{64}$/.test(sha)) return fail('Anexe o PDF do acordo ou informe o hash SHA-256 do documento analisado.');
-      if (file && file.size > 5 * 1024 * 1024) return fail('O documento precisa ter até 5 MB.');
-      if (!data.get('valid_from')) return fail('Informe o início da vigência.');
-      if (data.get('valid_to') && String(data.get('valid_to')) < String(data.get('valid_from'))) return fail('O fim da vigência não pode ser antes do início.');
+      if (!file) return fail('Anexe o PDF do acordo: só o código (hash), sem o documento, não é aceito.');
+      if (file.size > 5 * 1024 * 1024) return fail('O documento precisa ter até 5 MB.');
+      const vigError = validityError(String(data.get('valid_from') || ''), String(data.get('valid_to') || ''));
+      if (vigError) return fail(vigError);
       if (!scopes.length) return fail('Marque pelo menos um escopo. Acordo sem escopo não libera nada.');
       if (String(data.get('justification') || '').trim().length < 8) return fail('Informe a justificativa da análise (mínimo 8 caracteres).');
       const code = await askCode();
@@ -172,16 +192,13 @@ function bind(ctx) {
         const payload = {
           instrument_reference: String(data.get('instrument_reference')).trim(),
           valid_from: String(data.get('valid_from')),
-          valid_to: data.get('valid_to') ? String(data.get('valid_to')) : null,
+          valid_to: String(data.get('valid_to')),
           scopes,
           justification: String(data.get('justification')).trim(),
           code,
         };
-        if (file) {
-          payload.document_name = file.name;
-          payload.document_base64 = await fileToBase64(file);
-        }
-        if (sha) payload.document_sha256 = sha;
+        payload.document_name = file.name;
+        payload.document_base64 = await fileToBase64(file);
         const result = await ctx.apiWrite(
           '/api/master/companies/' + encodeURIComponent(companyId) + '/collective-instruments', 'POST', payload);
         await alertMsg(result.note || 'Acordo aprovado e vigente dentro da vigência e dos escopos declarados.');
