@@ -88,6 +88,9 @@
 .records-closure-card{display:grid;gap:9px;min-width:0;padding:12px;border:1px solid #e4dce0;border-top:2px solid var(--records-wine);border-radius:9px;background:#fff;box-shadow:0 2px 9px rgba(34,21,28,.04);}
 .records-closure-heading{display:flex;align-items:center;gap:8px;}
 .records-closure-heading h3{margin:0;color:#4d2030;font-size:12px;font-weight:800;}
+.records-closure-toggle{margin-left:auto;padding:5px 8px;border:1px solid #e4dce0;border-radius:999px;background:#fff;color:#6e1838;font-size:9px;font-weight:800;cursor:pointer;}
+.records-closure-body{display:grid;gap:9px;min-width:0;}
+.records-closure-body[hidden]{display:none;}
 .records-closure-icon{display:grid;place-items:center;flex:0 0 27px;width:27px;height:27px;border:1px solid #eadce2;border-radius:7px;background:#faf3f6;color:var(--records-wine);}
 .records-closure-icon svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.8;}
 .records-closure-content{display:grid;gap:7px;min-width:0;}
