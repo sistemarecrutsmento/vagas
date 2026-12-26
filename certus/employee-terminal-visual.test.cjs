@@ -28,7 +28,7 @@ assert.ok(terminalJs.includes('class="camera-cancel"'));
 assert.ok(terminalJs.includes("querySelector('.camera-cancel').onclick=()=>dialog.close()"));
 assert.match(terminalCss, /\.camera-modal \.camera-box\{[^}]*border-radius:50%/);
 assert.match(terminalCss, /\.camera-modal \.face-guide\{[^}]*border-radius:48%/);
-assert.ok(sw.includes('certus-static-v258-employee-layout-finish-20261226-v1'));
+assert.ok(sw.includes('certus-static-v261-facial-contradicao-20261226-v1'));
 assert.ok(sw.includes('employee-visual.css?v=colaborador-acabamento-20261226-v5'));
 assert.ok(sw.includes('employee-visual.js?v=colaborador-acabamento-20261226-v3'));
 assert.ok(sw.includes('captura-facial-visual-20261226-v1'));
@@ -56,3 +56,5 @@ assert.match(css, /\.employee-bottom-nav button\[aria-current=\"page\"\]\{backgr
 
 assert.match(css, /Reformulação visual perceptível do cartão/);
 assert.match(css, /worker-card-head\{[\s\S]*?background:linear-gradient\(135deg,#68072F 0%,#8E174D 100%\)!important/);
+
+assert.match(css, /worker-live-clock strong\{[\s\S]*?color:#fff!important;font-size:clamp\(44px,11vw,58px\)!important/);
