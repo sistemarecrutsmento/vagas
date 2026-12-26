@@ -528,3 +528,23 @@ body:has(.layout.employee-layout) .dialog-card .actions .primary{background:#7B0
   .layout.employee-layout.employee-more-open>.side{inset-top:64px!important;padding-top:12px!important}
   .layout.employee-layout .worker-card{padding:16px!important}
 }
+
+/* Menu Mais 2026-12-26 — logo na mesma linha do sino/avatar. */
+.layout.employee-layout.employee-more-open>.side{
+  inset-top:0!important;
+  padding-top:calc(10px + env(safe-area-inset-top))!important;
+}
+.layout.employee-layout.employee-more-open>.side .side-heading{
+  min-height:44px!important;margin:calc(-10px - env(safe-area-inset-top)) clamp(-34px,-4vw,-16px) 12px!important;
+  padding:calc(10px + env(safe-area-inset-top)) clamp(16px,4vw,34px) 10px!important;
+  align-items:center!important;justify-content:flex-start!important;
+  background:#FFFFFF!important;border-bottom:1px solid rgba(123,6,54,.18)!important;
+}
+.layout.employee-layout.employee-more-open>.side .close-menu{
+  margin-left:auto!important;margin-right:108px!important;
+}
+@media(max-width:560px){
+  .layout.employee-layout.employee-more-open>.side{
+    inset-top:0!important;padding-top:calc(10px + env(safe-area-inset-top))!important;
+  }
+}
