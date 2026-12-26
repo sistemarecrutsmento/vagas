@@ -17,5 +17,5 @@ for (const file of ['operacao.js', 'operacao-schedules-v2.js']) {
   assert.ok(src.includes('status.hidden=false;status.textContent='), file);
 }
 const sw = fs.readFileSync(path.join(__dirname, 'service-worker.js'), 'utf8');
-assert.ok(sw.includes('certus-static-v245-rosto-aviso-20261226-v1'));
+assert.match(sw,/certus-static-v246-colaborador-terminal-visual-20261226-v1/);
 console.log('face-status-transient: ok');
