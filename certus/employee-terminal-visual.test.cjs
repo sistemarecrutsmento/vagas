@@ -11,7 +11,7 @@ const terminalCss = read('terminal-audit.css');
 const terminalHtml = read('terminal.html');
 const sw = read('service-worker.js');
 
-assert.ok(index.includes('employee-visual.css?v=colaborador-vivo-20261226-v11'));
+assert.ok(index.includes('employee-visual.css?v=colaborador-vivo-20261226-v12'));
 assert.ok(index.includes('employee-visual.js?v=colaborador-acabamento-20261226-v3'));
 assert.match(css, /\.layout\.employee-layout\{/);
 assert.match(css, /\.employee-bottom-nav\{[^}]*position:fixed/);
@@ -28,8 +28,8 @@ assert.ok(terminalJs.includes('class="camera-cancel"'));
 assert.ok(terminalJs.includes("querySelector('.camera-cancel').onclick=()=>dialog.close()"));
 assert.match(terminalCss, /\.camera-modal \.camera-box\{[^}]*border-radius:50%/);
 assert.match(terminalCss, /\.camera-modal \.face-guide\{[^}]*border-radius:48%/);
-assert.ok(sw.includes('certus-static-v273-colaborador-vivo-20261226-v1'));
-assert.ok(sw.includes('employee-visual.css?v=colaborador-vivo-20261226-v11'));
+assert.ok(sw.includes('certus-static-v274-colaborador-sem-sombra-topo-20261226-v1'));
+assert.ok(sw.includes('employee-visual.css?v=colaborador-vivo-20261226-v12'));
 assert.ok(sw.includes('employee-visual.js?v=colaborador-acabamento-20261226-v3'));
 assert.ok(sw.includes('captura-facial-visual-20261226-v1'));
 assert.match(css, /header-notification-button svg\{[^}]*color:var\(--emp-wine\)!important/);
@@ -68,3 +68,6 @@ assert.match(css,/employee-more-open>\.side\{top:0!important;z-index:39!importan
 assert.match(css,/Colaborador vivo[\s\S]*linear-gradient\(105deg,#191316,#7B0636/);
 assert.match(css,/\.employee-bottom-nav\{[\s\S]*?background:linear-gradient\(105deg,#191316,#7B0636\)!important/);
 assert.match(css,/worker-next-action\{[\s\S]*?min-height:72px!important/);
+
+assert.ok(!css.includes('radial-gradient'), 'topo do colaborador sem brilho/sombra vermelha');
+assert.match(css,/Colaborador vivo[\s\S]*?>\.main>header\{[\s\S]*?box-shadow:none!important/);
