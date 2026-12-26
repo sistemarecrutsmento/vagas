@@ -17,3 +17,4 @@ test('modelos faciais sao cache-first com integridade',()=>{
  assert.ok(seg.indexOf('cache.match(request)')<seg.indexOf('fetch(request)'));
  assert.match(seg,/faceResponseValid\(cached,url\)/);
 });
+test('evidencia usa horario do servidor e cache novo',()=>{assert.match(s,/captured_at:new Date\(Date\.now\(\)\+serverClockOffset\)/);assert.match(sw,/certus-static-v264-facial-banco-20261226-v1/)});
