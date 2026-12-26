@@ -580,9 +580,9 @@ body:has(.layout.employee-layout) .dialog-card .actions .primary{background:#7B0
 .layout.employee-layout>.main>header{
   min-height:84px!important;margin-bottom:18px!important;
   padding-top:calc(14px + env(safe-area-inset-top))!important;padding-bottom:22px!important;
-  background:radial-gradient(ellipse at 82% -30%,#7B0636 0 34%,transparent 35%),linear-gradient(105deg,#191316,#7B0636 78%)!important;
+  background:linear-gradient(105deg,#191316,#7B0636 78%)!important;
   border-bottom:0!important;border-radius:0 0 30px 30px!important;
-  box-shadow:0 14px 30px rgba(123,6,54,.20)!important;color:#FFFFFF!important;
+  box-shadow:none!important;color:#FFFFFF!important;
 }
 .layout.employee-layout .employee-brand-logo{width:124px!important;filter:brightness(0) invert(1)!important}
 .layout.employee-layout>.main>header .header-notification-button{
@@ -641,8 +641,8 @@ body:has(.layout.employee-layout) .dialog-card .actions .primary{background:#7B0
 .employee-bottom-nav button[aria-current="page"]{background:rgba(255,255,255,.16)!important;color:#FFFFFF!important}
 .layout.employee-layout.employee-more-open>.side{background:#F6F5F6!important}
 .layout.employee-layout.employee-more-open>.side .side-heading{
-  background:radial-gradient(ellipse at 82% -30%,#7B0636 0 34%,transparent 35%),linear-gradient(105deg,#191316,#7B0636 78%)!important;
-  border-bottom:0!important;border-radius:0 0 24px 24px!important;color:#FFFFFF!important;
+  background:linear-gradient(105deg,#191316,#7B0636 78%)!important;
+  border-bottom:0!important;border-radius:0 0 24px 24px!important;box-shadow:none!important;color:#FFFFFF!important;
 }
 .layout.employee-layout>.side .brand-logo{width:124px!important;filter:brightness(0) invert(1)!important}
 .layout.employee-layout>.side .close-menu{
