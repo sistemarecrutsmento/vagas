@@ -32,7 +32,8 @@ test('tela principal linka para a pagina separada, sem toggle', () => {
   assert.doesNotMatch(operacao, /login-accounting-toggle/);
 });
 test('service worker novo precacheia a pagina', () => {
-  assert.match(sw, /v217-reconciliacao-1256/);
+  assert.match(sw, /certus-static-v237-cache-por-portal-20261225-v1/);
+  assert.match(sw, /"contabilidade": \[/);
   assert.match(sw, /\.\/contabilidade\.html/);
   assert.match(sw, /contabilidade\.js\?v=contabilidade-20261224-v4/);
 });
@@ -44,7 +45,8 @@ test('so as seis cores oficiais', () => {
 
 test('login profissional: marca vinho, beneficios, primeiro acesso e celular', () => {
   const html2 = html, css2 = css;
-  assert.match(html2, /A folha das suas empresas, num lugar só/);
+  assert.match(html2, /Holerites e espelhos das suas empresas, num lugar só/);
+  assert.doesNotMatch(html2, /A folha das suas empresas/);
   assert.match(html2, /Minhas empresas/);
   assert.match(html2, /Espelhos de ponto/);
   assert.match(html2, /aguardando fechamento/);

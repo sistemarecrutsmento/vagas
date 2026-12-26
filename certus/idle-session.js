@@ -130,4 +130,17 @@
   });
   markActivity();
   global.setInterval(tick, 15000);
+  // Cache por portal (item 24): registra o SW e pede só o shell deste
+  // portal. A contabilidade não carrega pwa.js, então o pedido nasce aqui.
+  if ('serviceWorker' in navigator && global.location.protocol === 'https:') {
+    var cachePortal = portal === 'accounting' ? 'contabilidade' : portal;
+    navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' })
+      .then(function (reg) {
+        var ask = function () {
+          var target = reg.active || navigator.serviceWorker.controller;
+          if (target) target.postMessage({ type: 'certus-precache', portal: cachePortal });
+        };
+        ask(); navigator.serviceWorker.ready.then(ask);
+      }).catch(function () {});
+  }
 })(typeof window !== 'undefined' ? window : globalThis);
