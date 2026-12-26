@@ -1,0 +1,25 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const read = (name) => fs.readFileSync(path.join(__dirname, name), 'utf8');
+const css = read('employee-visual.css');
+const js = read('employee-visual.js');
+const index = read('index.html');
+const sw = read('service-worker.js');
+
+assert.match(css, /\.layout\.employee-layout \.worker-card-head\{[\s\S]*?grid-template-columns:minmax\(0,1fr\)!important/);
+assert.match(css, /worker-live-clock strong\{[\s\S]*?clamp\(42px,11vw,56px\)!important/);
+assert.match(css, /\.layout\.employee-layout>\.side \.org\{[\s\S]*?grid-template-columns:46px minmax\(0,1fr\)!important/);
+assert.match(css, /\.employee-bottom-nav button\[aria-current="page"\]\{background:#F7EAF0!important/);
+assert.match(js, /function ensureTimelineIcons\(root\)/);
+for (const icon of ['entryMark', 'breakMark', 'exitMark']) assert.ok(js.includes(icon), icon);
+assert.match(js, /source\.click\(\)/, 'navigation remains existing behavior');
+assert.doesNotMatch(js, /\/api\//, 'visual script does not call API');
+assert.ok(index.includes('employee-visual.css?v=colaborador-acabamento-20261226-v4'));
+assert.ok(index.includes('employee-visual.js?v=colaborador-acabamento-20261226-v3'));
+assert.ok(sw.includes('certus-static-v258-employee-layout-finish-20261226-v1'));
+assert.ok(sw.includes('employee-visual.css?v=colaborador-acabamento-20261226-v4'));
+assert.ok(sw.includes('employee-visual.js?v=colaborador-acabamento-20261226-v3'));
+assert.equal(css.split('{').length, css.split('}').length, 'CSS braces balanced');
+console.log('employee visual polish checks: ok');
