@@ -28,7 +28,7 @@ assert.ok(terminalJs.includes('class="camera-cancel"'));
 assert.ok(terminalJs.includes("querySelector('.camera-cancel').onclick=()=>dialog.close()"));
 assert.match(terminalCss, /\.camera-modal \.camera-box\{[^}]*border-radius:50%/);
 assert.match(terminalCss, /\.camera-modal \.face-guide\{[^}]*border-radius:48%/);
-assert.ok(sw.includes('certus-static-v277-menu-mais-solicitacoes-20261226-v1'));
+assert.ok(sw.includes('certus-static-v278-registros-24h-20261226-v1'));
 assert.ok(sw.includes('employee-visual.css?v=menu-mais-ajuste-20261226-v13'));
 assert.ok(sw.includes('employee-visual.js?v=menu-mais-solicitacoes-20261226-v5'));
 assert.ok(sw.includes('captura-facial-visual-20261226-v1'));
@@ -92,3 +92,12 @@ assert.match(css, /\.employee-shortcuts\{display:none!important\}/, 'atalhos dup
 assert.ok(js.includes('ensureMoreRequests(root)') && js.includes('Minhas solicitações'), 'Minhas solicitações no Menu Mais');
 assert.ok(js.includes('employee-more-requests') && js.includes('adjust.after(button)'), 'item logo depois de Solicitar ajuste');
 assert.ok(js.includes('requestsSection()') && js.includes('scrollToRequests(section)'), 'leva à seção ACOMPANHAMENTO existente da tela Ponto');
+
+// Registros 24h (26/12): sem Ver todos/menos, lista e tabela só ultimas 24h
+const operacaoV2=require('fs').readFileSync(require('path').join(__dirname,'operacao-schedules-v2.js'),'utf8');
+assert.ok(operacaoV2.includes('ÚLTIMAS 24 HORAS'));
+assert.ok(operacaoV2.includes('Date.now()-24*60*60*1000'));
+assert.ok(!operacaoV2.includes('worker-see-records'));
+assert.ok(!operacaoV2.includes('workerRecordsExpanded'));
+assert.ok(operacaoV2.includes('<tbody>${recent.map'));
+assert.ok(index.includes('registros-24h=20261226-v1'));
