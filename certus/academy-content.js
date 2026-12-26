@@ -3152,5 +3152,419 @@ window.CERTUS_ACADEMY_DATA = [
         "meaning": "O Plus Code ajuda a indicar a localização; o raio define a área aceita para o registro de ponto."
       }
     ]
+  }  ,
+  {
+    "id": "holerites-gestao",
+    "category": "Holerites e contabilidade",
+    "title": "Enviar, conferir e publicar holerites",
+    "summary": "O PDF vem do sistema de folha ou da contabilidade; o Certus separa, confere com você, publica para cada colaborador e registra a ciência. O Certus não calcula folha nem férias.",
+    "audience": [
+      "Administrador titular",
+      "Gerente",
+      "RH"
+    ],
+    "minutes": 5,
+    "flow": [
+      "Holerites",
+      "Enviar PDF",
+      "Conferir",
+      "Publicar"
+    ],
+    "image": "./assets/academy/tour-relatorios.png",
+    "imageAlt": "Tela do Certus relacionada a enviar, conferir e publicar holerites",
+    "imageCaption": "Captura demonstrativa com dados fictícios; os dados da sua conta podem ser diferentes.",
+    "before": [
+      "Tenha o PDF de holerites da competência gerado fora do Certus (sistema de folha ou contabilidade).",
+      "Confira competência e tipo (mensal, 13º, férias, rescisão ou outro) antes de enviar."
+    ],
+    "sections": [
+      {
+        "title": "Passo a passo",
+        "steps": [
+          [
+            "Envie o lote",
+            "Em Holerites, escolha competência e tipo e envie um PDF único (separado por página) ou vários PDFs, um por colaborador. O casamento é pelo CPF; sem casamento seguro, o item fica sem colaborador — nunca publica para a pessoa errada."
+          ],
+          [
+            "Confira antes de publicar",
+            "Use Visualizar PDF em cada item para abrir e conferir sem baixar. Baixar é um botão separado dentro da visualização."
+          ],
+          [
+            "Atribua manualmente quando precisar",
+            "Se um item não casou ou casou errado, use Atribuir/Trocar colaborador e informe o motivo. Fica registrado quem atribuiu e de quem para quem foi, na conferência e na auditoria."
+          ],
+          [
+            "Publique",
+            "Titular, gerente ou RH publica o lote conferido. Cada colaborador vê só o seu holerite e dá ciência com a própria senha. Republicar gera nova versão e a ciência anterior não vale para a nova."
+          ]
+        ]
+      }
+    ],
+    "faqs": [
+      {
+        "question": "O Certus calcula o holerite ou a folha?",
+        "answer": "Não. O valor vem pronto no PDF gerado pelo sistema de folha ou pela contabilidade. O Certus distribui com conferência, controle de acesso e registro de ciência."
+      },
+      {
+        "question": "Holerite depende do plano?",
+        "answer": "Não: as funções são as mesmas em todos os planos; o que muda entre planos são os limites de acessos."
+      },
+      {
+        "question": "A contabilidade pode publicar?",
+        "answer": "Quem publica é a gestão da empresa (titular, gerente ou RH). A contabilidade envia e confere; a publicação é da empresa."
+      }
+    ],
+    "keywords": [
+      "holerite",
+      "contracheque",
+      "publicar holerite",
+      "ciência",
+      "atribuição manual",
+      "motivo"
+    ],
+    "related": [
+      "relatorios",
+      "espelho-e-simbolos",
+      "contabilidade-portal"
+    ],
+    "checks": [
+      "Competência e tipo conferidos.",
+      "Cada item visualizado antes de publicar.",
+      "Atribuições manuais com motivo registrado.",
+      "Publicação feita pela gestão."
+    ],
+    "note": "Holerite publicado é imutável; correção é nova versão em novo lote.",
+    "ifDifferent": [
+      {
+        "symptom": "A tela não mostra a opção descrita",
+        "check": "Confira seu perfil, a empresa aberta e se o módulo está liberado para a empresa.",
+        "next": "Se continuar diferente, abra um chamado de suporte informando a tela e o horário; não repita a operação às cegas."
+      }
+    ]
+  },
+  {
+    "id": "contabilidade-portal",
+    "category": "Holerites e contabilidade",
+    "title": "Portal da contabilidade: convite, holerites e espelhos",
+    "summary": "A contabilidade entra com login próprio e 2FA, atende várias empresas isoladas, envia/confere holerites e consulta espelhos fechados. Não é sistema de folha: o cálculo continua fora do Certus.",
+    "audience": [
+      "Administrador titular",
+      "Gerente",
+      "RH"
+    ],
+    "minutes": 5,
+    "flow": [
+      "Convidar",
+      "Contabilidade confirma",
+      "Enviar e conferir",
+      "Espelho fechado"
+    ],
+    "image": "./assets/academy/tour-ajuda.png",
+    "imageAlt": "Tela do Certus relacionada a portal da contabilidade: convite, holerites e espelhos",
+    "imageCaption": "Captura demonstrativa com dados fictícios; os dados da sua conta podem ser diferentes.",
+    "before": [
+      "Só o administrador titular convida ou revoga a contabilidade, em Holerites → Cadastrar contabilidade."
+    ],
+    "sections": [
+      {
+        "title": "Passo a passo",
+        "steps": [
+          [
+            "Convite pelo e-mail dela",
+            "O titular informa o e-mail da contabilidade. Ela recebe o link, define a própria senha e confirma o vínculo — ninguém da empresa cria senha por ela. Conta que já existe também só ganha o vínculo após confirmar pelo e-mail."
+          ],
+          [
+            "Login próprio com 2FA",
+            "A contabilidade entra em contabilidade.html só com e-mail e senha, mais o código do autenticador (obrigatório). As empresas vinculadas aparecem no painel, cada uma isolada. A sessão pausa após 30 minutos sem uso."
+          ],
+          [
+            "Holerites",
+            "Ela envia o PDF e confere colaborador por colaborador, inclusive atribuição manual com motivo. Quem publica para os colaboradores é a gestão da empresa."
+          ],
+          [
+            "Espelhos de ponto",
+            "Por período: fechado, ela consulta e baixa; aberto, parcial ou futuro aparece como aguardando fechamento, sem dados do mês vivo. Ressalvas do fechamento sobem para a contabilidade tratar/pagar."
+          ]
+        ]
+      }
+    ],
+    "faqs": [
+      {
+        "question": "A contabilidade vê o ponto do mês aberto?",
+        "answer": "Não. Só período fechado fica disponível; o restante aparece como aguardando fechamento, sem lista nem download."
+      },
+      {
+        "question": "Ela acessa a Gestão da empresa?",
+        "answer": "Não. O login da contabilidade só acessa holerites e espelhos das empresas vinculadas."
+      }
+    ],
+    "keywords": [
+      "contabilidade",
+      "convite",
+      "espelho fechado",
+      "aguardando fechamento",
+      "2FA"
+    ],
+    "related": [
+      "holerites-gestao",
+      "relatorios",
+      "seguranca-conta"
+    ],
+    "checks": [
+      "Convite enviado ao e-mail certo.",
+      "Vínculo confirmado pela contabilidade.",
+      "2FA ativo.",
+      "Empresa certa selecionada antes de enviar."
+    ],
+    "note": "Sem confirmação pelo e-mail, não há acesso: convite pendente não libera nada.",
+    "ifDifferent": [
+      {
+        "symptom": "A tela não mostra a opção descrita",
+        "check": "Confira seu perfil, a empresa aberta e se o módulo está liberado para a empresa.",
+        "next": "Se continuar diferente, abra um chamado de suporte informando a tela e o horário; não repita a operação às cegas."
+      }
+    ]
+  },
+  {
+    "id": "premiacoes-beneficios",
+    "category": "Premiações e benefícios",
+    "title": "Premiações e Certus Benefícios",
+    "summary": "Titular ou RH premia com vale-presente de marcas ou saldo livre via Pix. Sem taxa no Pix à vista; no cartão, a taxa é da empresa. O colaborador só vê depois do pagamento confirmado.",
+    "audience": [
+      "Administrador titular",
+      "RH",
+      "Colaborador"
+    ],
+    "minutes": 5,
+    "flow": [
+      "Premiações",
+      "Pagar",
+      "Colaborador solicita",
+      "Recebe"
+    ],
+    "image": "./assets/academy/tour-portal-colaborador.png",
+    "imageAlt": "Tela do Certus relacionada a premiações e certus benefícios",
+    "imageCaption": "Captura demonstrativa com dados fictícios; os dados da sua conta podem ser diferentes.",
+    "before": [
+      "O módulo aparece quando liberado para a sua empresa. Quem cria campanha é titular ou RH."
+    ],
+    "sections": [
+      {
+        "title": "Passo a passo",
+        "steps": [
+          [
+            "Crie a premiação",
+            "Escolha marca definida, escolha do colaborador ou saldo livre via Pix, o valor por pessoa e quem recebe. Pode programar a data em que aparece ao colaborador."
+          ],
+          [
+            "Pague para liberar",
+            "O pagamento é gerado na criação. Sem taxa no Pix à vista: você paga só o valor dos prêmios. Se pagar no cartão, a taxa do cartão é da empresa e aparece no checkout antes de confirmar. O colaborador não vê nada antes da confirmação do pagamento (e da data programada, se houver)."
+          ],
+          [
+            "Colaborador solicita",
+            "Em Meus benefícios, ele tem 60 dias para solicitar. Vale-presente fica disponível em até 1 dia útil; saldo livre cai na conta Pix do próprio CPF dele em até 24 horas da solicitação. O código é pessoal: a gestão nunca vê o código."
+          ],
+          [
+            "Cancelamento",
+            "Só antes da emissão do cartão ou da transferência do Pix. Depois da entrega, não há troca nem reembolso."
+          ]
+        ]
+      }
+    ],
+    "faqs": [
+      {
+        "question": "Tem taxa?",
+        "answer": "No Pix à vista, não: você paga só o valor dos prêmios. No cartão, a taxa do cartão é da empresa e aparece no checkout antes de confirmar."
+      },
+      {
+        "question": "Premiação em dinheiro tem reflexo trabalhista/fiscal?",
+        "answer": "Pode ter, conforme a natureza da premiação. O sistema mostra o alerta e pede ciência; valide o tratamento com a sua contabilidade."
+      }
+    ],
+    "keywords": [
+      "premiação",
+      "benefícios",
+      "vale-presente",
+      "saldo livre",
+      "Pix",
+      "taxa cartão"
+    ],
+    "related": [
+      "pagamentos-assinatura-beneficios",
+      "holerites-gestao"
+    ],
+    "checks": [
+      "Valor e pessoas conferidos.",
+      "Pagamento confirmado antes de avisar a equipe.",
+      "Prazo de 60 dias comunicado."
+    ],
+    "note": "Código de vale-presente é pessoal e revelado só pelo colaborador, com a senha dele.",
+    "ifDifferent": [
+      {
+        "symptom": "A tela não mostra a opção descrita",
+        "check": "Confira seu perfil, a empresa aberta e se o módulo está liberado para a empresa.",
+        "next": "Se continuar diferente, abra um chamado de suporte informando a tela e o horário; não repita a operação às cegas."
+      }
+    ]
+  },
+  {
+    "id": "parceiro-indicacoes",
+    "category": "Parceiros",
+    "title": "Portal do Parceiro e indicações",
+    "summary": "Parceiro indica empresas, acompanha a indicação e recebe comissão quando a empresa indicada paga a primeira mensalidade.",
+    "audience": [
+      "Administrador titular",
+      "RH"
+    ],
+    "minutes": 5,
+    "flow": [
+      "Cadastrar parceiro",
+      "Indicar",
+      "Empresa entra",
+      "Comissão"
+    ],
+    "image": "./assets/academy/tour-configuracoes.png",
+    "imageAlt": "Tela do Certus relacionada a portal do parceiro e indicações",
+    "imageCaption": "Captura demonstrativa com dados fictícios; os dados da sua conta podem ser diferentes.",
+    "before": [
+      "O parceiro acessa pelo Portal do Parceiro (partner.html) com login próprio e aceita o contrato dentro do portal."
+    ],
+    "sections": [
+      {
+        "title": "Passo a passo",
+        "steps": [
+          [
+            "Indicação registrada",
+            "A indicação vale por 90 dias e fica vinculada ao parceiro no portal, com acompanhamento do andamento."
+          ],
+          [
+            "Benefício da empresa indicada",
+            "Primeiro mês grátis e 40% de desconto enquanto durarem a parceria e a relação da empresa com o Certus, nas condições do contrato do parceiro."
+          ],
+          [
+            "Comissão",
+            "20% da primeira mensalidade paga pela empresa indicada, com teto de R$ 50, paga em até 5 dias úteis na chave Pix cadastrada no portal, após o aceite do contrato."
+          ],
+          [
+            "Uso próprio",
+            "O parceiro também pode usar o Certus sem custo na própria empresa, até o teto do plano Premium (30 acessos)."
+          ]
+        ]
+      }
+    ],
+    "faqs": [
+      {
+        "question": "A comissão é mensal?",
+        "answer": "Não: é única, sobre a primeira mensalidade paga, com teto de R$ 50."
+      },
+      {
+        "question": "Quando a comissão fica retida?",
+        "answer": "Enquanto o contrato não for aceito no portal ou faltar a chave Pix."
+      }
+    ],
+    "keywords": [
+      "parceiro",
+      "indicação",
+      "comissão",
+      "portal do parceiro"
+    ],
+    "related": [
+      "assinatura-faturas",
+      "pagamentos-assinatura-beneficios"
+    ],
+    "checks": [
+      "Contrato aceito no portal.",
+      "Chave Pix cadastrada.",
+      "Indicação dentro dos 90 dias."
+    ],
+    "note": "Condições completas estão no contrato aceito dentro do Portal do Parceiro.",
+    "ifDifferent": [
+      {
+        "symptom": "A tela não mostra a opção descrita",
+        "check": "Confira seu perfil, a empresa aberta e se o módulo está liberado para a empresa.",
+        "next": "Se continuar diferente, abra um chamado de suporte informando a tela e o horário; não repita a operação às cegas."
+      }
+    ]
+  },
+  {
+    "id": "pagamentos-assinatura-beneficios",
+    "category": "Assinatura",
+    "title": "Pagamentos: assinatura e benefícios",
+    "summary": "Assinatura pelo Mercado Pago (Pix, cartão ou boleto). Benefícios pela InfinitePay: sem taxa no Pix à vista; no cartão, a taxa é da empresa.",
+    "audience": [
+      "Administrador titular",
+      "RH"
+    ],
+    "minutes": 5,
+    "flow": [
+      "Assinatura",
+      "Benefícios",
+      "Confirmação automática"
+    ],
+    "image": "./assets/academy/tour-configuracoes.png",
+    "imageAlt": "Tela do Certus relacionada a pagamentos: assinatura e benefícios",
+    "imageCaption": "Captura demonstrativa com dados fictícios; os dados da sua conta podem ser diferentes.",
+    "before": [
+      "Quem paga a assinatura é o administrador titular. Planos têm as mesmas funções; mudam os limites de acessos."
+    ],
+    "sections": [
+      {
+        "title": "Passo a passo",
+        "steps": [
+          [
+            "Assinatura",
+            "Pagamento pelo Mercado Pago, em Pix, cartão ou boleto. A confirmação é automática; se a tela não atualizar na hora, aguarde alguns instantes e atualize — não pague de novo."
+          ],
+          [
+            "Benefícios (premiações)",
+            "Pagamento pela InfinitePay. Sem taxa no Pix à vista: a empresa paga só o valor dos prêmios. Se pagar no cartão, a taxa do cartão é da empresa e aparece no checkout antes de confirmar. A premiação só libera após a confirmação."
+          ],
+          [
+            "Cobrança vencida",
+            "Link/cobrança expirada não renova sozinha: gere uma nova cobrança na tela. Cobrança antiga válida é preservada para não duplicar pagamento."
+          ],
+          [
+            "Pagou e não liberou?",
+            "Não pague outra vez. Guarde o comprovante e fale com o suporte informando o horário: a confirmação é reconciliada pelo sistema."
+          ]
+        ]
+      }
+    ],
+    "faqs": [
+      {
+        "question": "Posso pagar benefícios no cartão?",
+        "answer": "Pode, mas a taxa do cartão é da empresa e aparece no checkout antes de confirmar. No Pix à vista não há taxa."
+      },
+      {
+        "question": "Funcionário perde o ponto se a assinatura vencer?",
+        "answer": "Não: o colaborador continua marcando ponto e vendo o próprio espelho. A restrição por falta de pagamento atinge a gestão."
+      }
+    ],
+    "keywords": [
+      "pagamento",
+      "assinatura",
+      "Mercado Pago",
+      "InfinitePay",
+      "Pix",
+      "taxa cartão",
+      "boleto"
+    ],
+    "related": [
+      "assinatura-faturas",
+      "premiacoes-beneficios"
+    ],
+    "checks": [
+      "Valor conferido antes de confirmar.",
+      "Comprovante guardado.",
+      "Sem pagamento duplicado."
+    ],
+    "note": "Confirmação de pagamento é automática e reconciliada; pagamento duplicado vira reembolso devido, nunca liberação em dobro.",
+    "ifDifferent": [
+      {
+        "symptom": "A tela não mostra a opção descrita",
+        "check": "Confira seu perfil, a empresa aberta e se o módulo está liberado para a empresa.",
+        "next": "Se continuar diferente, abra um chamado de suporte informando a tela e o horário; não repita a operação às cegas."
+      }
+    ]
   }
 ];
