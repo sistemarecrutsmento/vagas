@@ -199,3 +199,132 @@
 .layout.employee-layout>.side nav button[data-view="myPayslips"]::before{content:"▤"}
 .layout.employee-layout>.side nav button[data-view="myBenefits"]::before{content:"♡"}
 .layout.employee-layout>.side .account-menu button[data-view="password"]::before{content:"♢"}
+
+/* Polimento mobile 2026-12-26 — contraste, sino/avatar, menu Mais e modais.
+   Corrige regras mobile antigas pensadas para cabeçalho/menu escuros. */
+.layout.employee-layout{
+  background:linear-gradient(180deg,rgba(199,123,156,.20),var(--emp-ice) 240px)!important;
+}
+.layout.employee-layout>.main{background:transparent!important}
+.layout.employee-layout>.main>header{
+  border-bottom:3px solid var(--emp-wine)!important;
+  box-shadow:0 10px 28px rgba(123,6,54,.10)!important;
+}
+.layout.employee-layout>.main>header .header-notification-button{
+  position:relative!important;flex:0 0 44px!important;width:44px!important;height:44px!important;min-height:44px!important;
+  border:1.5px solid rgba(123,6,54,.38)!important;background:#fff!important;color:var(--emp-wine)!important;
+  visibility:visible!important;opacity:1!important;
+}
+.layout.employee-layout>.main>header .header-notification-button svg{
+  display:block!important;width:23px!important;height:23px!important;color:var(--emp-wine)!important;
+  stroke:currentColor!important;visibility:visible!important;opacity:1!important;
+}
+.layout.employee-layout>.main>header .header-notification-button #dashboard-unread-count{
+  position:absolute!important;top:-6px!important;right:-6px!important;z-index:2;display:grid!important;place-items:center!important;
+  min-width:20px!important;height:20px!important;padding:0 5px!important;border:2px solid #fff!important;border-radius:999px!important;
+  background:var(--emp-wine)!important;color:#fff!important;font-size:10px!important;font-weight:900!important;line-height:1!important;
+}
+.layout.employee-layout>.main>header .header-notification-button #dashboard-unread-count[hidden]{display:none!important}
+.layout.employee-layout>.main>header .header-account-menu summary{padding:0!important}
+.layout.employee-layout>.main>header .header-account-avatar{
+  flex:0 0 44px!important;width:44px!important;height:44px!important;border:2px solid rgba(199,123,156,.55)!important;
+  background:var(--emp-wine)!important;color:#fff!important;font-size:14px!important;font-weight:900!important;
+  visibility:visible!important;opacity:1!important;
+}
+.layout.employee-layout .header-account-popover strong,
+.layout.employee-layout .header-account-popover small{color:var(--emp-ink)!important;opacity:1!important}
+.layout.employee-layout .header-account-popover small{color:var(--emp-graphite)!important}
+.layout.employee-layout .header-account-popover button{background:var(--emp-ice)!important;color:var(--emp-wine)!important;font-weight:800!important}
+.layout.employee-layout .notification-quick-panel{color:var(--emp-ink)!important;border-color:rgba(123,6,54,.28)!important}
+.layout.employee-layout .notification-quick-head h2{color:var(--emp-wine)!important}
+
+/* Mais cor sem pesar: vinho marca estrutura e ação; grafite sustenta texto. */
+.layout.employee-layout #content .card,
+.layout.employee-layout #content .worker-card,
+.layout.employee-layout #content .worker-list-card,
+.layout.employee-layout #content .worker-request-card,
+.layout.employee-layout #content .hol-card,
+.layout.employee-layout #content .prm-card{
+  border-color:rgba(123,6,54,.24)!important;box-shadow:0 14px 36px rgba(25,19,22,.11)!important;
+}
+.layout.employee-layout .worker-card{border-top:5px solid var(--emp-wine)!important}
+.layout.employee-layout .worker-welcome h2{color:var(--emp-ink)!important}
+.layout.employee-layout .worker-welcome p,
+.layout.employee-layout .worker-shift-summary small,
+.layout.employee-layout .worker-time-point small{color:var(--emp-graphite)!important}
+.layout.employee-layout .worker-status{background:var(--emp-wine)!important;color:#fff!important;font-weight:800!important}
+.layout.employee-layout .worker-status i{background:#fff!important}
+.layout.employee-layout .worker-live-clock strong{color:var(--emp-wine)!important}
+.layout.employee-layout .worker-time-dot{background:var(--emp-wine)!important;color:#fff!important;box-shadow:0 8px 20px rgba(123,6,54,.24)!important}
+.layout.employee-layout .worker-time-line{background:rgba(123,6,54,.34)!important;height:2px!important}
+.layout.employee-layout .employee-shortcuts button{border-color:rgba(123,6,54,.24)!important;color:var(--emp-ink)!important}
+.layout.employee-layout .employee-shortcuts svg{color:var(--emp-wine)!important}
+.layout.employee-layout .worker-section-head h2,
+.layout.employee-layout #content h2,
+.layout.employee-layout #content h3{color:var(--emp-ink)!important}
+.layout.employee-layout .worker-record-icon{background:rgba(199,123,156,.34)!important;color:var(--emp-wine)!important}
+.layout.employee-layout #content input,
+.layout.employee-layout #content select,
+.layout.employee-layout #content textarea{border-color:rgba(52,49,55,.38)!important}
+.layout.employee-layout #content button.secondary,
+.layout.employee-layout #content .secondary{
+  border:1.5px solid rgba(123,6,54,.42)!important;background:#fff!important;color:var(--emp-wine)!important;font-weight:800!important;
+}
+.employee-bottom-nav{border-top:2px solid rgba(123,6,54,.34);box-shadow:0 -14px 36px rgba(25,19,22,.13)}
+.employee-bottom-nav button{color:var(--emp-graphite,#343137);font-weight:800}
+.employee-bottom-nav button[aria-current="page"]{background:rgba(199,123,156,.24);color:#7B0636}
+
+/* Menu Mais: filhos não encolhem; a página rola inteira, sem sobreposição. */
+.layout.employee-layout.employee-more-open>.side{
+  display:flex!important;flex-direction:column!important;gap:0!important;
+  overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;
+  background:linear-gradient(180deg,rgba(199,123,156,.20),var(--emp-ice) 230px)!important;
+}
+.layout.employee-layout>.side .side-heading,
+.layout.employee-layout>.side .org,
+.layout.employee-layout>.side nav,
+.layout.employee-layout>.side .account-menu,
+.layout.employee-layout>.side .side-bottom{flex:0 0 auto!important;min-height:0!important}
+.layout.employee-layout>.side nav,
+.layout.employee-layout>.side .account-menu{
+  height:auto!important;max-height:none!important;overflow:visible!important;align-content:start!important;
+}
+.layout.employee-layout>.side .brand-logo{filter:none!important;opacity:1!important}
+.layout.employee-layout>.side .close-menu{border-color:rgba(123,6,54,.38)!important;color:var(--emp-wine)!important;font-weight:900!important}
+.layout.employee-layout>.side .org{border-color:rgba(123,6,54,.24)!important}
+.layout.employee-layout>.side nav button,
+.layout.employee-layout>.side .account-menu button{min-height:62px!important;color:var(--emp-ink)!important}
+.layout.employee-layout>.side nav button::before,
+.layout.employee-layout>.side .account-menu button::before{
+  background-color:rgba(199,123,156,.34)!important;color:var(--emp-wine)!important;border:1px solid rgba(123,6,54,.20);
+}
+.layout.employee-layout>.side .logout{border:1.5px solid rgba(123,6,54,.42)!important;background:#fff!important}
+
+/* Modais do colaborador: Cancelar/Salvar compactos, lado a lado no celular. */
+body:has(.layout.employee-layout) .dialog{width:min(94vw,560px)!important;max-height:calc(100dvh - 24px)!important}
+body:has(.layout.employee-layout) .dialog-card{
+  max-height:calc(100dvh - 24px)!important;overflow-y:auto!important;padding:20px 18px!important;
+  border-top:5px solid #7B0636!important;border-radius:22px!important;color:#191316!important;
+}
+body:has(.layout.employee-layout) .dialog-card h2{color:#191316!important;margin-right:44px!important}
+body:has(.layout.employee-layout) .dialog-card label{color:#343137!important;margin:14px 0!important}
+body:has(.layout.employee-layout) .dialog-card input,
+body:has(.layout.employee-layout) .dialog-card select,
+body:has(.layout.employee-layout) .dialog-card textarea{
+  min-height:48px!important;border-color:rgba(52,49,55,.38)!important;border-radius:14px!important;color:#191316!important;
+}
+body:has(.layout.employee-layout) .dialog-card .actions{
+  display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;gap:10px!important;margin-top:18px!important;
+}
+body:has(.layout.employee-layout) .dialog-card .actions>*{
+  flex:1 1 130px!important;width:auto!important;height:50px!important;min-height:50px!important;max-height:50px!important;
+  padding:0 16px!important;border-radius:14px!important;font-size:15px!important;font-weight:850!important;
+}
+body:has(.layout.employee-layout) .dialog-card .actions .secondary{
+  border:1.5px solid rgba(123,6,54,.42)!important;background:#fff!important;color:#7B0636!important;
+}
+body:has(.layout.employee-layout) .dialog-card .actions .primary{background:#7B0636!important;color:#fff!important}
+@media(max-width:360px){
+  body:has(.layout.employee-layout) .dialog-card .actions>*{flex-basis:112px!important}
+  .layout.employee-layout .employee-brand-logo{width:108px!important}
+}
