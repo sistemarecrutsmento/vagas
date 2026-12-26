@@ -16,10 +16,15 @@ assert.match(js, /function ensureTimelineIcons\(root\)/);
 for (const icon of ['entryMark', 'breakMark', 'exitMark']) assert.ok(js.includes(icon), icon);
 assert.match(js, /source\.click\(\)/, 'navigation remains existing behavior');
 assert.doesNotMatch(js, /\/api\//, 'visual script does not call API');
-assert.ok(index.includes('employee-visual.css?v=colaborador-acabamento-20261226-v4'));
+assert.ok(index.includes('employee-visual.css?v=colaborador-acabamento-20261226-v5'));
 assert.ok(index.includes('employee-visual.js?v=colaborador-acabamento-20261226-v3'));
-assert.ok(sw.includes('certus-static-v258-employee-layout-finish-20261226-v1'));
-assert.ok(sw.includes('employee-visual.css?v=colaborador-acabamento-20261226-v4'));
+assert.ok(sw.includes('certus-static-v260-employee-visual-redesign-20261226-v1'));
+assert.ok(sw.includes('employee-visual.css?v=colaborador-acabamento-20261226-v5'));
 assert.ok(sw.includes('employee-visual.js?v=colaborador-acabamento-20261226-v3'));
 assert.equal(css.split('{').length, css.split('}').length, 'CSS braces balanced');
 console.log('employee visual polish checks: ok');
+
+assert.match(css, /Reformulação visual perceptível do cartão/);
+assert.match(css, /worker-card-head\{[\s\S]*?background:linear-gradient\(135deg,#68072F 0%,#8E174D 100%\)!important/);
+assert.ok(index.includes('employee-visual.css?v=colaborador-acabamento-20261226-v5'));
+assert.ok(sw.includes('certus-static-v260-employee-visual-redesign-20261226-v1'));
