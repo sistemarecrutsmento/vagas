@@ -673,3 +673,33 @@ body:has(.layout.employee-layout) .dialog-card .actions .primary{background:#7B0
    e os atalhos duplicados da tela Ponto também. */
 .layout.employee-layout>.side nav:not(.account-menu){display:none!important}
 .layout.employee-layout .employee-shortcuts{display:none!important}
+
+/* Minhas solicitações dentro do Mais (2026-12-26): a seção real
+   ACOMPANHAMENTO mora no Mais, cartões no mesmo padrão vivo. */
+.layout.employee-layout>.side .employee-more-requests-section{margin:4px 0 12px!important}
+.layout.employee-layout>.side .employee-more-requests-section .worker-section-head{margin:0 2px 10px!important}
+.layout.employee-layout>.side .employee-more-requests-section .worker-eyebrow{color:#7B0636!important}
+.layout.employee-layout>.side .employee-more-requests-section .worker-section-head h2{color:#7B0636!important;font-size:20px!important;margin:2px 0 0!important}
+.layout.employee-layout>.side .worker-request-list{display:grid;gap:10px}
+.layout.employee-layout>.side .worker-request-card,
+.layout.employee-layout>.side .worker-empty{
+  background:#FFFFFF!important;border:1px solid rgba(199,123,156,.24)!important;
+  border-radius:20px!important;box-shadow:0 12px 30px rgba(52,19,38,.09)!important;
+  padding:16px!important;color:#191316!important;
+}
+.layout.employee-layout>.side .worker-request-card summary{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  cursor:pointer;list-style:none;
+}
+.layout.employee-layout>.side .worker-request-card summary::-webkit-details-marker{display:none}
+.layout.employee-layout>.side .worker-request-card summary b{display:block;font-size:15px}
+.layout.employee-layout>.side .worker-request-card summary small{display:block;color:#343137;margin-top:2px}
+.layout.employee-layout>.side .worker-status-chip{
+  flex:0 0 auto;padding:5px 10px;border-radius:999px;font-size:11px;font-weight:800;
+  background:#F6F5F6;color:#343137;border:1px solid rgba(52,49,55,.18);
+}
+.layout.employee-layout>.side .worker-status-chip.approved{background:#7B0636;color:#FFFFFF;border-color:#7B0636}
+.layout.employee-layout>.side .worker-status-chip.rejected{background:#191316;color:#FFFFFF;border-color:#191316}
+.layout.employee-layout>.side .worker-request-detail{margin-top:12px;color:#343137;font-size:14px;line-height:1.5}
+.layout.employee-layout>.side .worker-request-detail small{color:#7B0636;font-weight:800;letter-spacing:.08em;font-size:10px}
+.layout.employee-layout>.side .worker-request-detail p{margin:4px 0 10px}

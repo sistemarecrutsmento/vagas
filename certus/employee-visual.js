@@ -137,39 +137,34 @@
     if (!account || account.querySelector('.employee-more-adjust')) return;
     account.prepend(moreButton('employee-more-adjust', 'adjust', 'Solicitar ajuste', () => openAdjust(root)));
   }
-  /* Minhas solicitações no Mais (2026-12-26): leva à seção existente
-     ACOMPANHAMENTO · Minhas solicitações da tela Ponto, sem tela nova. */
-  function requestsSection() {
-    return Array.from(document.querySelectorAll('.worker-section'))
+  /* Minhas solicitações DENTRO do Mais (2026-12-26, correção do Fábio):
+     não é botão que leva pra tela Ponto e rola — é a mesma seção
+     ACOMPANHAMENTO · Minhas solicitações, movida pra dentro do Mais.
+     Move o nó real renderizado pela tela Ponto (lista, status e o
+     botão Editar e reenviar seguem os existentes, com os handlers).
+     A cada nova renderização do Ponto, a seção nova substitui a
+     anterior no Mais; navegando pra outra tela, ela continua no Mais. */
+  function requestsSectionIn(scope) {
+    return Array.from(scope.querySelectorAll('.worker-section'))
       .find((el) => {
         const title = el.querySelector('h2');
         return title && title.textContent.trim() === 'Minhas solicitações';
       }) || null;
   }
-  function scrollToRequests(section) {
-    const y = section.getBoundingClientRect().top + window.scrollY - 84;
-    window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
-  }
-  function openRequests(root) {
-    closeMore(root);
-    setActive(root, 'worker');
-    const existing = requestsSection();
-    if (existing) { scrollToRequests(existing); return; }
-    go(root, 'worker');
-    let tries = 0;
-    const timer = setInterval(() => {
-      const section = requestsSection();
-      if (section) { clearInterval(timer); scrollToRequests(section); }
-      else if (++tries > 80) clearInterval(timer);
-    }, 100);
-  }
-  function ensureMoreRequests(root) {
-    const account = root.querySelector('.side .account-menu');
-    if (!account || account.querySelector('.employee-more-requests')) return;
-    const button = moreButton('employee-more-requests', 'requests', 'Minhas solicitações', () => openRequests(root));
-    const adjust = account.querySelector('.employee-more-adjust');
-    if (adjust) adjust.after(button);
-    else account.prepend(button);
+  function ensureRequestsInMore(root) {
+    const side = root.querySelector('.side');
+    const main = root.querySelector('.main');
+    if (!side || !main) return;
+    const fresh = requestsSectionIn(main);
+    if (!fresh) return;
+    const previous = requestsSectionIn(side);
+    fresh.classList.add('employee-more-requests-section');
+    if (previous && previous !== fresh) previous.replaceWith(fresh);
+    else if (!previous) {
+      const account = side.querySelector('.account-menu');
+      if (account) account.after(fresh);
+      else side.appendChild(fresh);
+    }
   }
   function syncTitle(root) {
     const title = root.querySelector('#title');
@@ -184,7 +179,7 @@
     ensureTimelineIcons(root);
     ensureMenuIcons(root);
     ensureMoreAdjust(root);
-    ensureMoreRequests(root);
+    ensureRequestsInMore(root);
     root.querySelectorAll('.employee-shortcuts').forEach((el) => el.remove());
     syncTitle(root);
     const close = root.querySelector('.side .close-menu');
