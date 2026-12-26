@@ -4,7 +4,9 @@ on:
     branches: [feature/employee-portal-visual-v3-20261226]
     paths:
       - 'certus/employee-visual.css'
-      - 'certus/employee-terminal-visual.test.cjs'
+      - 'certus/index.html'
+      - 'certus/service-worker.js'
+      - 'certus/employee-visual-v3.test.cjs'
       - '.github/workflows/employee-visual-v3.yml'
 jobs:
   visual:
@@ -14,4 +16,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test certus/employee-terminal-visual.test.cjs
+      - run: node --test certus/employee-visual-v3.test.cjs
