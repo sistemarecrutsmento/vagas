@@ -1,30 +1,20 @@
 'use strict';
-const test=require('node:test');
-const assert=require('node:assert/strict');
-const fs=require('node:fs');
-const ui=fs.readFileSync('certus/operacao.js','utf8');
-const css=fs.readFileSync('certus/operacao.css','utf8');
-
-test('offline marks show their validation state while preserving # and manual * markers',()=>{
- assert.match(ui,/function isOfflineMark\(m\)/);
- assert.match(ui,/function timesheetMarkSymbol\(m\)/);
- assert.match(ui,/function timesheetMarkStatus\(m\)/);
- assert.match(ui,/timesheetMarkSymbol\(m\)/);
- assert.match(ui,/Horário não confirmado — pendente de conferência/);
- assert.match(ui,/Offline validada — horário confirmado/);
- assert.match(ui,/# Marcação offline/);
- assert.doesNotMatch(ui,/Marcas reconhecidas no terminal bloqueado são confirmadas automaticamente/);
- assert.match(css,/timesheet-mark-symbol\{font-size:\.72em;[^}]*vertical-align:super/);
- assert.match(css,/timesheet-mark-status\.pending/);
- assert.match(css,/timesheet-mark-status\.validated/);
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');
+const ui=fs.readFileSync('certus/operacao-schedules-v2.js','utf8');const css=fs.readFileSync('certus/operacao.css','utf8');
+test('espelho mostra só símbolo e cor na célula, detalhe em title/aria e legenda',()=>{
+ assert.match(ui,/function timesheetMarkState\(m\)/);assert.match(ui,/function timesheetMarkEntry\(m,timeText\)/);
+ assert.match(ui,/timesheet-mark-entry \$\{state\}/);assert.match(ui,/title="\$\{esc\(detail\)\}" aria-label=/);
+ assert.match(ui,/Âmbar\/laranja = pendente de análise\/aprovação/);assert.match(ui,/cinza\/vermelho discreto = rejeitada\/desconsiderada/);
+ assert.doesNotMatch(ui,/timesheetMarkSymbol\(m\)\}\$\{timesheetMarkStatus\(m\)\}<\/span>`\)\.join\(' \| '\)/);
+ assert.match(css,/\.timesheet-mark-entry\.pending\{background:#fff0c2;color:#6b3d00/);
+ assert.match(css,/\.timesheet-mark-entry\.rejected\{background:#f1e7e9;color:#7a2434/);
 });
-
-test('employee and management views identify pending offline marks; manager totals stay unknown for pending marks',()=>{
- const rows=ui.slice(ui.indexOf('function timesheetRows'),ui.indexOf('function timesheetDocument'));
- const at=ui.indexOf('const dayRows=visibleDays.map');
- const end=ui.indexOf('return `<section class="records-page">',at);
- const management=ui.slice(at,end);
- assert.match(rows,/timesheetMarkStatus\(m\)/);
- assert.match(management,/timesheetMarkStatus\(m\)/);
- assert.match(ui,/hasPendingOfflineMark\?null:visibleDays\.reduce/);
+test('fechamento visível com antecedência e pendência lista motivo e caminho',()=>{
+ assert.match(ui,/closurePanel=`<section class="records-closure-card"/);
+ assert.doesNotMatch(ui,/closurePanel=\(closureDueToday\|\|closureHistoricalMonth\)/);
+ assert.match(ui,/Não é possível fechar o ponto\/espelho: há marcação\(ões\) pendente\(s\)/);
+ assert.match(ui,/i\.employee_name,date,i\.time,i\.kind\|\|i\.type/);
+ assert.match(ui,/Trate em \$\{x\.treatment_path\}/);
+ assert.match(ui,/O fechamento fica disponível no fim do mês\./);
+ assert.doesNotMatch(ui,/certifique[^<]*inativo/i);
 });
