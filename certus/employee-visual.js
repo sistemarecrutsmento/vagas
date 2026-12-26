@@ -1,0 +1,135 @@
+/* Portal do colaborador — camada visual 2026-12-26.
+   Não cria rota nem regra: cada botão aciona o botão existente do menu,
+   preservando permissões, capability de benefícios, idle e notificações. */
+(() => {
+  'use strict';
+  const ICONS = {
+    worker: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    timesheet: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+    myPayslips: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h5M10 13h5M10 17h5"/>',
+    myBenefits: '<rect x="3" y="8" width="18" height="4"/><path d="M5 12v9h14v-9M12 8v13M12 8H7.5a2.5 2.5 0 1 1 2.5-2.5V8Zm0 0h4.5A2.5 2.5 0 1 0 14 5.5V8Z"/>',
+    more: '<circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/>'
+  };
+  const ITEMS = [
+    ['worker', 'Ponto'], ['timesheet', 'Espelho'], ['myPayslips', 'Holerites'],
+    ['myBenefits', 'Benefícios'], ['more', 'Mais']
+  ];
+  const TITLE_VIEW = {
+    'Meu ponto': 'worker', 'Espelho de ponto': 'timesheet',
+    'Meus holerites': 'myPayslips', 'Meus benefícios': 'myBenefits',
+    'Segurança': 'more', 'Notificações': 'more'
+  };
+  const icon = (name) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + '</svg>';
+  let activeView = 'worker';
+
+  function layout() { return document.querySelector('.layout.employee-layout'); }
+  function sourceButton(root, view) {
+    return Array.from(root.querySelectorAll('.side [data-view]'))
+      .find((button) => button.getAttribute('data-view') === view) || null;
+  }
+  function setActive(root, view) {
+    activeView = view;
+    root.querySelectorAll('.employee-bottom-nav button').forEach((button) => {
+      if (button.dataset.employeeNav === view) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
+  }
+  function closeMore(root) { root.classList.remove('employee-more-open'); }
+  function go(root, view) {
+    if (view === 'more') {
+      root.classList.add('employee-more-open');
+      setActive(root, 'more');
+      const close = root.querySelector('.side .close-menu');
+      if (close) close.focus({ preventScroll: true });
+      return;
+    }
+    const source = sourceButton(root, view);
+    if (!source) return;
+    closeMore(root);
+    setActive(root, view);
+    source.click();
+  }
+  function ensureHeader(root) {
+    const header = root.querySelector('.main > header');
+    if (!header || header.querySelector('.employee-brand-logo')) return;
+    const logo = document.createElement('img');
+    logo.className = 'employee-brand-logo';
+    logo.src = './certus-logo-color.png';
+    logo.alt = 'Certus by VagasIO';
+    header.prepend(logo);
+    const sideLogo = root.querySelector('.side .brand-logo');
+    if (sideLogo) sideLogo.src = './certus-logo-color.png';
+  }
+  function ensureBottomNav(root) {
+    if (root.querySelector('.employee-bottom-nav')) return;
+    const nav = document.createElement('nav');
+    nav.className = 'employee-bottom-nav';
+    nav.setAttribute('aria-label', 'Navegação do colaborador');
+    ITEMS.forEach(([view, label]) => {
+      if (view !== 'more' && !sourceButton(root, view)) return;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.employeeNav = view;
+      button.innerHTML = icon(view) + '<span>' + label + '</span>';
+      button.addEventListener('click', () => go(root, view));
+      nav.appendChild(button);
+    });
+    root.appendChild(nav);
+    setActive(root, activeView);
+  }
+  function ensureShortcuts(root) {
+    const page = root.querySelector('.worker-page');
+    if (!page || page.querySelector('.employee-shortcuts')) return;
+    const adjust = page.querySelector('.worker-adjust');
+    if (!adjust) return;
+    const shortcuts = document.createElement('div');
+    shortcuts.className = 'employee-shortcuts';
+    shortcuts.setAttribute('aria-label', 'Atalhos');
+    [['timesheet', 'Espelho de ponto'], ['myPayslips', 'Meus holerites'], ['myBenefits', 'Meus benefícios']]
+      .forEach(([view, label]) => {
+        if (!sourceButton(root, view)) return;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.innerHTML = icon(view) + '<span>' + label + '</span>';
+        button.addEventListener('click', () => go(root, view));
+        shortcuts.appendChild(button);
+      });
+    if (shortcuts.children.length) adjust.after(shortcuts);
+  }
+  function syncTitle(root) {
+    const title = root.querySelector('#title');
+    const view = title && TITLE_VIEW[String(title.textContent || '').trim()];
+    if (view && !root.classList.contains('employee-more-open')) setActive(root, view);
+  }
+  function enhance() {
+    const root = layout();
+    if (!root) return;
+    ensureHeader(root);
+    ensureBottomNav(root);
+    ensureShortcuts(root);
+    syncTitle(root);
+    const close = root.querySelector('.side .close-menu');
+    if (close && !close.dataset.employeeVisualBound) {
+      close.dataset.employeeVisualBound = '1';
+      close.addEventListener('click', () => { closeMore(root); syncTitle(root); });
+    }
+    root.querySelectorAll('.side [data-view]').forEach((button) => {
+      if (button.dataset.employeeVisualBound) return;
+      button.dataset.employeeVisualBound = '1';
+      button.addEventListener('click', () => {
+        closeMore(root);
+        const view = button.getAttribute('data-view');
+        setActive(root, TITLE_VIEW[button.textContent.trim()] || view || 'more');
+      });
+    });
+  }
+  const observer = new MutationObserver(enhance);
+  observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  document.addEventListener('keydown', (event) => {
+    const root = layout();
+    if (event.key === 'Escape' && root && root.classList.contains('employee-more-open')) {
+      closeMore(root); syncTitle(root);
+    }
+  });
+  enhance();
+})();
