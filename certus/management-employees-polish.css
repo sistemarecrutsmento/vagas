@@ -4,7 +4,7 @@
 .employee-intro-icon{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border:1px solid #f0dfe6;border-radius:11px;background:#fff3f7;color:#830b38;}
 .employee-intro-icon svg,.employee-summary-icon svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
 .employee-intro-copy{flex:1;min-width:0;}
-.employee-eyebrow{display:block;margin:0 0 2px;color:#850b35;font-size:9px;font-weight:800;letter-spacing:.1em;}
+.employee-eyebrow{display:block;margin:0 0 2px;color:#7B0636;font-size:9px;font-weight:800;letter-spacing:.1em;}
 .employee-intro-copy h2{margin:0;color:#27141d;font-size:20px;line-height:1.2;letter-spacing:-.02em;}
 .employee-intro-copy p{margin:4px 0 0;color:#6e6268;font-size:11px;line-height:1.4;}
 .employee-intro-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;}

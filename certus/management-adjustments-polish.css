@@ -7,7 +7,7 @@
 .request-summary-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:11px;min-width:0;}
 .request-summary-card{display:flex;align-items:center;gap:11px;min-width:0;min-height:72px;padding:12px 14px;border:1px solid #ece7e9;border-radius:13px;background:linear-gradient(145deg,#fff 0%,#fcfbfb 100%);box-shadow:0 5px 16px rgba(37,16,25,.045);}
 .request-summary-icon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid currentColor;border-radius:11px;background:currentColor;font-size:16px;font-weight:800;}
-.request-summary-card.total .request-summary-icon{color:#fff;background:#70092f;border-color:#70092f;}
+.request-summary-card.total .request-summary-icon{color:#fff;background:#7B0636;border-color:#7B0636;}
 .request-summary-card.pending .request-summary-icon{color:#93671c;background:#fff5d9;border-color:#ead8ad;}
 .request-summary-card.approved .request-summary-icon{color:#277245;background:#eaf7ee;border-color:#cfe8d6;}
 .request-summary-card.rejected .request-summary-icon{color:#a23843;background:#fff0f0;border-color:#f0d2d4;}
@@ -42,7 +42,7 @@
 .request-status.needs_info{border-color:#e2d8ef;background:#f7f2fc;color:#70509b;}
 #content:has(#requests-search) .table-wrap .small{min-height:32px;padding:6px 10px;border:1px solid #eadce2;border-radius:8px;background:#fff;color:#701038;font-weight:700;transition:background .15s ease,border-color .15s ease,transform .15s ease;}
 #content:has(#requests-search) .table-wrap .small:hover{transform:translateY(-1px);border-color:#c998aa;background:#fbf2f6;}
-#content:has(#requests-search) .table-wrap .small[data-review]{border-color:#70092f;background:#70092f;color:#fff;}
+#content:has(#requests-search) .table-wrap .small[data-review]{border-color:#7B0636;background:#7B0636;color:#fff;}
 #content:has(#requests-search) .table-wrap .small[data-review]:hover{border-color:#530723;background:#530723;}
 #content:has(#requests-search)>.table-wrap td[colspan="7"]{height:110px;text-align:center;color:#766970;}
 @media(max-width:1050px){.request-summary-grid{grid-template-columns:repeat(3,minmax(0,1fr));}#content:has(#requests-search)>.filter-row{grid-template-columns:minmax(180px,1.5fr) minmax(135px,.8fr) minmax(140px,.9fr) minmax(140px,.9fr);}#content:has(#requests-search)>.filter-row .muted{grid-column:1/-1;justify-self:start;}}
