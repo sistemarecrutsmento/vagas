@@ -328,3 +328,92 @@ body:has(.layout.employee-layout) .dialog-card .actions .primary{background:#7B0
   body:has(.layout.employee-layout) .dialog-card .actions>*{flex-basis:112px!important}
   .layout.employee-layout .employee-brand-logo{width:108px!important}
 }
+
+
+/* Acabamento profissional 2026-12-26 — fundo limpo, sem gradiente/sombra
+   enorme, ícones SVG consistentes e contraste correto no espelho. */
+.layout.employee-layout,
+.layout.employee-layout>.main,
+.layout.employee-layout.employee-more-open>.side{
+  background:#F6F5F6!important;background-image:none!important;
+}
+.layout.employee-layout>.main>header{
+  background:#FFFFFF!important;border-bottom:1px solid rgba(123,6,54,.18)!important;
+  box-shadow:none!important;backdrop-filter:none!important;
+}
+.layout.employee-layout #content .card,
+.layout.employee-layout #content .worker-card,
+.layout.employee-layout #content .worker-list-card,
+.layout.employee-layout #content .worker-request-card,
+.layout.employee-layout #content .hol-card,
+.layout.employee-layout #content .prm-card,
+.layout.employee-layout>.side .org,
+.layout.employee-layout>.side nav,
+.layout.employee-layout>.side .account-menu{
+  border:1px solid rgba(52,49,55,.14)!important;
+  box-shadow:0 2px 10px rgba(25,19,22,.05)!important;
+}
+.layout.employee-layout .worker-card{border-top:1px solid rgba(52,49,55,.14)!important}
+.layout.employee-layout .worker-next-action{box-shadow:none!important}
+.layout.employee-layout .worker-time-dot{box-shadow:none!important}
+.layout.employee-layout .employee-shortcuts button{box-shadow:0 2px 10px rgba(25,19,22,.05)!important}
+.employee-bottom-nav{
+  background:#FFFFFF!important;border-top:1px solid rgba(52,49,55,.16)!important;
+  box-shadow:0 -2px 12px rgba(25,19,22,.06)!important;backdrop-filter:none!important;
+}
+.employee-bottom-nav svg,
+.layout.employee-layout .employee-shortcuts svg{stroke-width:2.1}
+.layout.employee-layout>.side .org::before{
+  background-color:#7B0636!important;border:1px solid rgba(123,6,54,.16);
+  box-shadow:inset 0 0 0 46px rgba(199,123,156,.16);
+}
+.layout.employee-layout>.side nav button::before,
+.layout.employee-layout>.side .account-menu button::before{display:none!important;content:none!important}
+.layout.employee-layout .employee-menu-icon{
+  display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:13px;
+  border:1px solid rgba(123,6,54,.18);background:rgba(199,123,156,.16);color:#7B0636;
+}
+.layout.employee-layout .employee-menu-icon svg{width:22px;height:22px;stroke-width:2.05}
+.layout.employee-layout>.side nav button,
+.layout.employee-layout>.side .account-menu button{min-height:64px!important;padding:10px 12px!important}
+.layout.employee-layout>.side nav button::after,
+.layout.employee-layout>.side .account-menu button::after{color:#7B0636!important;font-size:22px!important}
+/* Espelho: títulos sobre vinho sempre brancos; blocos alinhados e legíveis. */
+.layout.employee-layout #content .timesheet-document{
+  border:1px solid rgba(52,49,55,.14)!important;border-radius:18px!important;
+  box-shadow:none!important;padding:18px 16px!important;
+}
+.layout.employee-layout #content .timesheet-identity section,
+.layout.employee-layout #content .timesheet-contract{
+  border:1px solid rgba(52,49,55,.16)!important;border-radius:14px!important;
+  padding:0 14px 14px!important;background:#FFFFFF!important;overflow:hidden;
+}
+.layout.employee-layout #content .timesheet-identity h3,
+.layout.employee-layout #content .timesheet-contract h3,
+.layout.employee-layout #content .timesheet-subhead{
+  display:block!important;margin:0 -14px 12px!important;padding:10px 14px!important;
+  background:#7B0636!important;color:#FFFFFF!important;font-size:13px!important;
+  font-weight:800!important;line-height:1.25!important;letter-spacing:.01em;
+}
+.layout.employee-layout #content .timesheet-subhead{margin:18px 0 10px!important;border-radius:10px!important}
+.layout.employee-layout #content .timesheet-identity p,
+.layout.employee-layout #content .timesheet-contract p{
+  color:#343137!important;font-size:12px!important;line-height:1.65!important;
+}
+.layout.employee-layout #content .timesheet-identity p b,
+.layout.employee-layout #content .timesheet-contract p b{color:#191316!important}
+.layout.employee-layout #content .timesheet-document-table th{
+  background:#7B0636!important;color:#FFFFFF!important;border-color:rgba(255,255,255,.28)!important;
+}
+.layout.employee-layout #content .timesheet-doc-head{border-bottom:2px solid #7B0636!important}
+.layout.employee-layout #content .timesheet-doc-head>div{
+  border:1px solid rgba(123,6,54,.28)!important;border-radius:12px!important;background:#F6F5F6!important;
+}
+@media(max-width:560px){
+  .layout.employee-layout #content .timesheet-document{padding:14px 12px!important}
+  .layout.employee-layout #content .timesheet-identity{grid-template-columns:1fr!important;gap:12px!important}
+  .layout.employee-layout #content .timesheet-identity section,
+  .layout.employee-layout #content .timesheet-contract{padding:0 12px 12px!important}
+  .layout.employee-layout #content .timesheet-identity h3,
+  .layout.employee-layout #content .timesheet-contract h3{margin:0 -12px 10px!important;padding:10px 12px!important}
+}

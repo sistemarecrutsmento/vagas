@@ -8,6 +8,7 @@
     timesheet: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>',
     myPayslips: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h5M10 13h5M10 17h5"/>',
     myBenefits: '<rect x="3" y="8" width="18" height="4"/><path d="M5 12v9h14v-9M12 8v13M12 8H7.5a2.5 2.5 0 1 1 2.5-2.5V8Zm0 0h4.5A2.5 2.5 0 1 0 14 5.5V8Z"/>',
+    password: '<path d="M12 3l7 3v5c0 4.6-2.9 8-7 10-4.1-2-7-5.4-7-10V6z"/><path d="M9.5 12l2 2 3.5-4"/>',
     more: '<circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/>'
   };
   const ITEMS = [
@@ -77,6 +78,18 @@
     root.appendChild(nav);
     setActive(root, activeView);
   }
+  function ensureMenuIcons(root) {
+    root.querySelectorAll('.side [data-view]').forEach((button) => {
+      if (button.querySelector('.employee-menu-icon')) return;
+      const view = button.getAttribute('data-view');
+      if (!ICONS[view]) return;
+      const holder = document.createElement('span');
+      holder.className = 'employee-menu-icon';
+      holder.setAttribute('aria-hidden', 'true');
+      holder.innerHTML = icon(view);
+      button.prepend(holder);
+    });
+  }
   function ensureShortcuts(root) {
     const page = root.querySelector('.worker-page');
     if (!page || page.querySelector('.employee-shortcuts')) return;
@@ -106,6 +119,7 @@
     if (!root) return;
     ensureHeader(root);
     ensureBottomNav(root);
+    ensureMenuIcons(root);
     ensureShortcuts(root);
     syncTitle(root);
     const close = root.querySelector('.side .close-menu');
