@@ -548,3 +548,17 @@ body:has(.layout.employee-layout) .dialog-card .actions .primary{background:#7B0
     inset-top:0!important;padding-top:calc(10px + env(safe-area-inset-top))!important;
   }
 }
+
+/* Jornada não vinculada ao lado do título — compacta, com destaque. */
+.layout.employee-layout .worker-card-head{
+  grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;column-gap:10px!important;
+}
+.layout.employee-layout .worker-card-head>div{min-width:0!important}
+.layout.employee-layout .worker-card-head .worker-status{
+  justify-self:end!important;max-width:48vw!important;min-height:30px!important;
+  padding:6px 9px!important;font-size:11px!important;line-height:1.15!important;
+}
+.layout.employee-layout .worker-status.waiting{
+  background:#7B0636!important;color:#FFFFFF!important;border:0!important;font-weight:800!important;
+}
+.layout.employee-layout .worker-status.waiting i{background:#FFFFFF!important}

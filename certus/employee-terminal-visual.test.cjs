@@ -11,7 +11,7 @@ const terminalCss = read('terminal-audit.css');
 const terminalHtml = read('terminal.html');
 const sw = read('service-worker.js');
 
-assert.ok(index.includes('employee-visual.css?v=menu-logo-topo-20261226-v8'));
+assert.ok(index.includes('employee-visual.css?v=jornada-ao-lado-20261226-v9'));
 assert.ok(index.includes('employee-visual.js?v=colaborador-acabamento-20261226-v3'));
 assert.match(css, /\.layout\.employee-layout\{/);
 assert.match(css, /\.employee-bottom-nav\{[^}]*position:fixed/);
@@ -28,8 +28,8 @@ assert.ok(terminalJs.includes('class="camera-cancel"'));
 assert.ok(terminalJs.includes("querySelector('.camera-cancel').onclick=()=>dialog.close()"));
 assert.match(terminalCss, /\.camera-modal \.camera-box\{[^}]*border-radius:50%/);
 assert.match(terminalCss, /\.camera-modal \.face-guide\{[^}]*border-radius:48%/);
-assert.ok(sw.includes('certus-static-v270-menu-logo-topo-20261226-v1'));
-assert.ok(sw.includes('employee-visual.css?v=menu-logo-topo-20261226-v8'));
+assert.ok(sw.includes('certus-static-v271-jornada-ao-lado-20261226-v1'));
+assert.ok(sw.includes('employee-visual.css?v=jornada-ao-lado-20261226-v9'));
 assert.ok(sw.includes('employee-visual.js?v=colaborador-acabamento-20261226-v3'));
 assert.ok(sw.includes('captura-facial-visual-20261226-v1'));
 assert.match(css, /header-notification-button svg\{[^}]*color:var\(--emp-wine\)!important/);
@@ -50,7 +50,7 @@ console.log('employee-terminal-visual: ok');
 
 assert.ok(js.includes('ensureTimelineIcons(root)'), 'cronologia usa ícones SVG coerentes');
 assert.ok(js.includes('entryMark') && js.includes('breakMark') && js.includes('exitMark'));
-assert.match(css, /worker-card-head\{[\s\S]*?grid-template-columns:minmax\(0,1fr\)!important/);
+assert.match(css, /worker-card-head\{[\s\S]*?grid-template-columns:minmax\(0,1fr\) auto!important/);
 assert.match(css, /worker-live-clock strong\{[\s\S]*?clamp\(42px,11vw,56px\)!important/);
 assert.match(css, /\.employee-bottom-nav button\[aria-current=\"page\"\]\{background:#F7EAF0!important/);
 
@@ -60,5 +60,5 @@ assert.match(css, /worker-live-clock strong\{[\s\S]*?clamp\(42px,11vw,56px\)!imp
 
 assert.ok(operacaoJs.includes("unclassified:'Aguardando conferência'"));
 assert.ok(!operacaoJs.includes("||String(v||'—');const requestLabel"));
-assert.match(css,/worker-status\.waiting\{[\s\S]*?background:#F6F5F6!important;color:#343137!important/);
+assert.match(css,/worker-status\.waiting\{\s*background:#7B0636!important;color:#FFFFFF!important/);
 assert.match(css,/employee-more-open>\.side\{[\s\S]*?inset-top:64px!important/);
