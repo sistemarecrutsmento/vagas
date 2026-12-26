@@ -12,7 +12,7 @@ const terminalHtml = read('terminal.html');
 const sw = read('service-worker.js');
 
 assert.ok(index.includes('employee-visual.css?v=menu-mais-ajuste-20261226-v13'));
-assert.ok(index.includes('employee-visual.js?v=menu-mais-ajuste-20261226-v4'));
+assert.ok(index.includes('employee-visual.js?v=menu-mais-solicitacoes-20261226-v5'));
 assert.match(css, /\.layout\.employee-layout\{/);
 assert.match(css, /\.employee-bottom-nav\{[^}]*position:fixed/);
 assert.match(css, /employee-more-open>\.side/);
@@ -28,9 +28,9 @@ assert.ok(terminalJs.includes('class="camera-cancel"'));
 assert.ok(terminalJs.includes("querySelector('.camera-cancel').onclick=()=>dialog.close()"));
 assert.match(terminalCss, /\.camera-modal \.camera-box\{[^}]*border-radius:50%/);
 assert.match(terminalCss, /\.camera-modal \.face-guide\{[^}]*border-radius:48%/);
-assert.ok(sw.includes('certus-static-v276-menu-mais-ajuste-20261226-v1'));
+assert.ok(sw.includes('certus-static-v277-menu-mais-solicitacoes-20261226-v1'));
 assert.ok(sw.includes('employee-visual.css?v=menu-mais-ajuste-20261226-v13'));
-assert.ok(sw.includes('employee-visual.js?v=menu-mais-ajuste-20261226-v4'));
+assert.ok(sw.includes('employee-visual.js?v=menu-mais-solicitacoes-20261226-v5'));
 assert.ok(sw.includes('captura-facial-visual-20261226-v1'));
 assert.match(css, /header-notification-button svg\{[^}]*color:var\(--emp-wine\)!important/);
 assert.match(css, /header-account-avatar\{[^}]*background:var\(--emp-wine\)!important[^}]*color:#fff!important/);
@@ -87,3 +87,8 @@ assert.ok(js.includes('ensureMoreAdjust(root)') && js.includes('Solicitar ajuste
 assert.ok(js.includes("document.querySelector('#new-adjustment')"), 'reaproveita o botão existente de ajuste');
 assert.match(css, />\.side nav:not\(\.account-menu\)\{display:none!important\}/, 'bloco duplicado do Mais escondido');
 assert.match(css, /\.employee-shortcuts\{display:none!important\}/, 'atalhos duplicados escondidos');
+
+// Minhas solicitações no Menu Mais (2026-12-26)
+assert.ok(js.includes('ensureMoreRequests(root)') && js.includes('Minhas solicitações'), 'Minhas solicitações no Menu Mais');
+assert.ok(js.includes('employee-more-requests') && js.includes('adjust.after(button)'), 'item logo depois de Solicitar ajuste');
+assert.ok(js.includes('requestsSection()') && js.includes('scrollToRequests(section)'), 'leva à seção ACOMPANHAMENTO existente da tela Ponto');
