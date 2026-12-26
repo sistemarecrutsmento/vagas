@@ -11,7 +11,7 @@ const terminalCss = read('terminal-audit.css');
 const terminalHtml = read('terminal.html');
 const sw = read('service-worker.js');
 
-assert.ok(index.includes('employee-visual.css?v=colaborador-acabamento-20261226-v4'));
+assert.ok(index.includes('employee-visual.css?v=colaborador-acabamento-20261226-v5'));
 assert.ok(index.includes('employee-visual.js?v=colaborador-acabamento-20261226-v3'));
 assert.match(css, /\.layout\.employee-layout\{/);
 assert.match(css, /\.employee-bottom-nav\{[^}]*position:fixed/);
@@ -28,8 +28,8 @@ assert.ok(terminalJs.includes('class="camera-cancel"'));
 assert.ok(terminalJs.includes("querySelector('.camera-cancel').onclick=()=>dialog.close()"));
 assert.match(terminalCss, /\.camera-modal \.camera-box\{[^}]*border-radius:50%/);
 assert.match(terminalCss, /\.camera-modal \.face-guide\{[^}]*border-radius:48%/);
-assert.ok(sw.includes('certus-static-v258-employee-layout-finish-20261226-v1'));
-assert.ok(sw.includes('employee-visual.css?v=colaborador-acabamento-20261226-v4'));
+assert.ok(sw.includes('certus-static-v259-employee-layout-redesign-20261226-v1'));
+assert.ok(sw.includes('employee-visual.css?v=colaborador-acabamento-20261226-v5'));
 assert.ok(sw.includes('employee-visual.js?v=colaborador-acabamento-20261226-v3'));
 assert.ok(sw.includes('captura-facial-visual-20261226-v1'));
 assert.match(css, /header-notification-button svg\{[^}]*color:var\(--emp-wine\)!important/);
@@ -53,3 +53,7 @@ assert.ok(js.includes('entryMark') && js.includes('breakMark') && js.includes('e
 assert.match(css, /worker-card-head\{[\s\S]*?grid-template-columns:minmax\(0,1fr\)!important/);
 assert.match(css, /worker-live-clock strong\{[\s\S]*?clamp\(42px,11vw,56px\)!important/);
 assert.match(css, /\.employee-bottom-nav button\[aria-current=\"page\"\]\{background:#F7EAF0!important/);
+
+assert.match(css, /Reformulação visual perceptível do cartão/);
+assert.match(css, /worker-card-head\{[\s\S]*?background:linear-gradient\(135deg,#68072F 0%,#8E174D 100%\)!important/);
+assert.match(css, /worker-live-clock strong\{[\s\S]*?color:#fff!important/);
