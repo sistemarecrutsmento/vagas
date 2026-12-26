@@ -61,7 +61,7 @@ test('item 24: sem variantes velhas duplicadas no shell', () => {
 
 test('item 24: precache só do próprio portal, sem download em massa', () => {
   const sw = read('service-worker.js');
-  assert.match(sw, /certus-static-v269-colaborador-lapidada-20261226-v1/);
+  assert.match(sw, /certus-static-v270-menu-logo-topo-20261226-v1/);
   assert.match(sw, /certus-precache/);
   assert.doesNotMatch(sw, /SHELL\.map/);
   assert.match(read('pwa.js'), /certus-precache/);
