@@ -28,7 +28,7 @@ assert.ok(terminalJs.includes('class="camera-cancel"'));
 assert.ok(terminalJs.includes("querySelector('.camera-cancel').onclick=()=>dialog.close()"));
 assert.match(terminalCss, /\.camera-modal \.camera-box\{[^}]*border-radius:50%/);
 assert.match(terminalCss, /\.camera-modal \.face-guide\{[^}]*border-radius:48%/);
-assert.ok(sw.includes('certus-static-v248-colaborador-polish-20261226-v1'));
+assert.ok(sw.includes('certus-static-v252-operacional-20261226-v1'));
 assert.ok(sw.includes('employee-visual.css?v=colaborador-polish-20261226-v2'));
 assert.ok(sw.includes('captura-facial-visual-20261226-v1'));
 assert.match(css, /header-notification-button svg\{[^}]*color:var\(--emp-wine\)!important/);

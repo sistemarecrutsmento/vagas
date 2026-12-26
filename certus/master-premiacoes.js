@@ -223,6 +223,16 @@ async function load(ctx) {
       <button type="button" class="demo-button" data-pix-reject="${esc(a.id)}">Devolver p/ corrigir chave</button>
     </form></div>`).join('') || '<p>Fila Pix vazia.</p>'}
   </article>
+  <article class="demo-card"><h3>Pagamentos em revisão / chargeback</h3>
+  <p class="sub">Campanhas seguradas porque o líquido recebido não fechou com o valor de face
+  (taxa do cartão não repassada) ou porque o provedor reverteu/estornou o pagamento, inclusive
+  depois da emissão. Código já entregue não é desfeito sozinho: confira, cobre a empresa ou
+  confirme o pagamento manualmente com dois fatores quando o dinheiro tiver entrado.</p>
+  ${(queue.payment_alerts || []).map((c) => `<div style="border-top:1px solid #e7e1e5;padding:14px 0">
+    <strong>${esc(c.company_name)}</strong> · ${esc(c.title)} · <strong>${esc(brl(c.total_amount))}</strong>
+    <br><span class="sub">${esc(c.provider || 'provedor')} · pagamento ${esc(c.payment_status || '—')}${c.failure_code ? ` · motivo ${esc(c.failure_code)}` : ''} · prêmios já entregues: ${esc(c.delivered_count ?? 0)} de ${esc(c.awards_count ?? '—')} · atualizado em ${esc(new Date(c.payment_updated_at || c.updated_at).toLocaleString('pt-BR'))}</span>
+  </div>`).join('') || '<p>Nenhum pagamento de benefícios em revisão.</p>'}
+  </article>
   <article class="demo-card"><h3>Reembolsos devidos às empresas</h3>
   <p class="sub">Cancelamentos antes da emissão/transferência de campanhas já pagas. Devolva o valor à empresa e confirme com dois fatores.</p>
   ${(queue.refunds || []).map((c) => `<div style="border-top:1px solid #e7e1e5;padding:14px 0">
