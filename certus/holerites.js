@@ -341,11 +341,56 @@ function infoModal({ title, bodyHtml, okLabel = 'Entendi' }) {
   });
 }
 /* Pré-visualização de PDF em modal próprio: abre e confere SEM baixar.
-   O arquivo vem como blob autenticado (ou arquivo local ainda não enviado)
-   e aparece num iframe blob: (a CSP do portal já permite frame-src blob:).
-   Baixar é ação separada e explícita, no botão "Baixar PDF" do modal.
-   Se o navegador do celular não mostrar o PDF embutido, "Abrir em nova
-   aba" mostra o mesmo blob sem forçar download. */
+   O Chrome Android não renderiza PDF em iframe blob: (mostra o ícone de
+   arquivo quebrado do print de 2026-12-26), então as páginas são
+   desenhadas em canvas com PDF.js servido pelo próprio portal
+   (vendor/pdfjs, sem CDN). Baixar continua ação separada e explícita;
+   "Abrir em nova aba" só aparece se a renderização falhar. */
+let pdfJsPromise = null;
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if (!pdfJsPromise) {
+    pdfJsPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = './vendor/pdfjs/pdf.min.js?v=pdfjs-3.11.174';
+      script.onload = () => {
+        if (!window.pdfjsLib) { pdfJsPromise = null; reject(Error('Visualizador de PDF indisponível.')); return; }
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = './vendor/pdfjs/pdf.worker.min.js?v=pdfjs-3.11.174';
+        resolve(window.pdfjsLib);
+      };
+      script.onerror = () => { pdfJsPromise = null; reject(Error('Não foi possível carregar o visualizador de PDF.')); };
+      document.head.append(script);
+    });
+  }
+  return pdfJsPromise;
+}
+async function renderPdfPages(blob, container, isAlive) {
+  const pdfjs = await loadPdfJs();
+  const data = await blob.arrayBuffer();
+  const task = pdfjs.getDocument({ data, standardFontDataUrl: './vendor/pdfjs/standard_fonts/' });
+  const pdf = await task.promise;
+  try {
+    const width = Math.max(260, container.clientWidth - 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    for (let n = 1; n <= pdf.numPages; n++) {
+      if (!isAlive()) return;
+      const page = await pdf.getPage(n);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: (width / base.width) * dpr });
+      const canvas = document.createElement('canvas');
+      canvas.className = 'hol-pdf-page';
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+      canvas.setAttribute('role', 'img');
+      canvas.setAttribute('aria-label', 'Página ' + n + ' de ' + pdf.numPages + ' do PDF');
+      container.append(canvas);
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      page.cleanup();
+    }
+  } finally {
+    try { await pdf.destroy(); } catch { /* documento já fechado */ }
+  }
+}
 function pdfPreviewModal({ title, subtitle = '', loadBlob, downloadName = 'holerite.pdf' }) {
   let objectUrl = '';
   return openModal((card, close) => {
@@ -363,23 +408,11 @@ function pdfPreviewModal({ title, subtitle = '', loadBlob, downloadName = 'holer
     card.querySelectorAll('[data-close]').forEach(b => b.onclick = () => close(null));
     const body = card.querySelector('.hol-pdf-body');
     const actions = card.querySelector('.hol-actions');
-    Promise.resolve().then(loadBlob).then(blob => {
+    Promise.resolve().then(loadBlob).then(async blob => {
       if (!card.isConnected) return;
       if (!blob || !blob.size) throw Error('O PDF veio vazio. Tente de novo; se continuar, peça para a contabilidade reenviar o arquivo.');
-      objectUrl = URL.createObjectURL(blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' }));
-      body.innerHTML = '';
-      const frame = document.createElement('iframe');
-      frame.className = 'hol-pdf-frame';
-      frame.title = 'Pré-visualização do PDF: ' + String(title || 'Holerite');
-      frame.src = objectUrl + '#toolbar=0&navpanes=0';
-      const fallback = document.createElement('p');
-      fallback.className = 'hol-pdf-fallback';
-      fallback.append('Não apareceu o PDF aqui dentro? ');
-      const openTab = document.createElement('a');
-      openTab.href = objectUrl; openTab.target = '_blank'; openTab.rel = 'noopener';
-      openTab.textContent = 'Abrir em nova aba';
-      fallback.append(openTab, ' — continua sendo só visualização, sem baixar.');
-      body.append(frame, fallback);
+      const pdfBlob = blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' });
+      objectUrl = URL.createObjectURL(pdfBlob);
       /* Baixar é botão separado e explícito, fora da visualização. */
       actions.innerHTML = '';
       const closeBtn = document.createElement('button');
@@ -391,6 +424,26 @@ function pdfPreviewModal({ title, subtitle = '', loadBlob, downloadName = 'holer
       downloadLink.download = String(downloadName || 'holerite.pdf');
       downloadLink.textContent = 'Baixar PDF';
       actions.append(closeBtn, downloadLink);
+      const pages = document.createElement('div');
+      pages.className = 'hol-pdf-pages';
+      body.innerHTML = '';
+      body.append(pages);
+      try {
+        await renderPdfPages(pdfBlob, pages, () => card.isConnected);
+        if (!card.isConnected) return;
+        if (!pages.querySelector('canvas')) throw Error('Nenhuma página renderizada.');
+      } catch (renderError) {
+        if (!card.isConnected) return;
+        pages.remove();
+        const fallback = document.createElement('p');
+        fallback.className = 'hol-pdf-fallback';
+        fallback.append('Não foi possível mostrar o PDF aqui dentro. ');
+        const openTab = document.createElement('a');
+        openTab.href = objectUrl; openTab.target = '_blank'; openTab.rel = 'noopener';
+        openTab.textContent = 'Abrir em nova aba';
+        fallback.append(openTab, ' — continua sendo só visualização, sem baixar.');
+        body.append(fallback);
+      }
     }).catch(e => {
       if (!card.isConnected) return;
       body.innerHTML = '';
