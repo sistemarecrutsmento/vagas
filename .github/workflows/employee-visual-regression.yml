@@ -1,0 +1,30 @@
+name: CERTUS employee portal visual regression
+on:
+  pull_request:
+    paths:
+      - 'certus/employee-visual.css'
+      - 'certus/employee-visual.js'
+      - 'certus/index.html'
+      - 'certus/service-worker.js'
+      - 'certus/employee-terminal-visual.test.cjs'
+      - 'certus/employee-visual-polish.test.cjs'
+      - '.github/workflows/employee-visual-regression.yml'
+  push:
+    branches: [main, 'feature/employee-portal-visual-polish-20261226']
+    paths:
+      - 'certus/employee-visual.css'
+      - 'certus/employee-visual.js'
+      - 'certus/index.html'
+      - 'certus/service-worker.js'
+      - 'certus/employee-terminal-visual.test.cjs'
+      - 'certus/employee-visual-polish.test.cjs'
+      - '.github/workflows/employee-visual-regression.yml'
+jobs:
+  employee-visual:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test certus/employee-terminal-visual.test.cjs certus/employee-visual-polish.test.cjs
