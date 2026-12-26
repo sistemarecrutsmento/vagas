@@ -435,6 +435,32 @@ function pickModal({ title, hint = '', options, selectedId = '', searchable = fa
     if (search) search.oninput = () => draw(search.value);
   });
 }
+/* Motivo obrigatório da atribuição manual (item 22): fica registrado
+   com quem fez e de quem para quem o holerite foi atribuído. */
+function assignReasonModal({ fromLabel, toLabel }) {
+  return openModal((card, close) => {
+    card.innerHTML = '<h2>Motivo da atribuição manual</h2>' +
+      '<p>De <strong>' + esc(fromLabel || 'sem colaborador') + '</strong> para <strong>' + esc(toLabel) + '</strong>. ' +
+      'O motivo fica registrado com o seu nome nesta atribuição.</p>' +
+      '<label>Motivo<textarea class="hol-input" data-reason rows="3" maxlength="500" data-autofocus ' +
+      'placeholder="Ex.: CPF do PDF estava com dígito trocado; conferido com o RH."></textarea></label>' +
+      '<p class="hol-block-reason" data-error hidden></p>' +
+      '<div class="hol-actions"><button type="button" class="hol-btn" data-cancel>Voltar</button>' +
+      '<button type="button" class="hol-btn primary" data-ok>Atribuir com este motivo</button></div>';
+    const field = card.querySelector('[data-reason]');
+    const error = card.querySelector('[data-error]');
+    card.querySelector('[data-cancel]').onclick = () => close(null);
+    card.querySelector('[data-ok]').onclick = () => {
+      const reason = field.value.trim();
+      if (reason.length < 5) {
+        error.hidden = false;
+        error.textContent = 'Informe o motivo (pelo menos 5 caracteres) para registrar a atribuição.';
+        field.focus(); return;
+      }
+      close(reason);
+    };
+  });
+}
 /* Seletor próprio de competência (mês/ano) — nunca o calendário nativo. */
 function competenceModal(current) {
   return openModal((card, close) => {
@@ -777,7 +803,10 @@ function mount(root, ctx) {
       const matched = i.status === 'matched', discarded = i.status === 'discarded', published = i.status === 'published';
       const chip = published ? ['Publicado', 'ok'] : matched ? ['Casado', 'ok'] : discarded ? ['Descartado', 'dark'] : ['Sem colaborador', 'warn'];
       return '<div class="hol-row"><div class="hol-row-main"><b>' + esc(i.employee_name || i.source_file_name || 'Holerite sem nome') + '</b>' +
-        '<small>' + [i.cpf_masked ? 'CPF ' + esc(maskCpfDisplay(i.cpf_masked)) : '', employeeStatusLabel(i.employee_status), i.source_file_name ? esc(i.source_file_name) : '', i.page_number ? 'página ' + esc(i.page_number) : '', discarded || published || matched ? '' : esc(i.reason_label || 'Não casou com nenhum colaborador.')].filter(Boolean).join(' · ') + '</small></div>' +
+        '<small>' + [i.cpf_masked ? 'CPF ' + esc(maskCpfDisplay(i.cpf_masked)) : '', employeeStatusLabel(i.employee_status), i.source_file_name ? esc(i.source_file_name) : '', i.page_number ? 'página ' + esc(i.page_number) : '', discarded || published || matched ? '' : esc(i.reason_label || 'Não casou com nenhum colaborador.')].filter(Boolean).join(' · ') + '</small>' +
+        (i.manual_assign ? '<small>Atribuído manualmente por ' + esc(i.manual_assign.by_label || i.manual_assign.by_type || 'gestão') +
+          ': de ' + esc(i.manual_assign.from_name || 'sem colaborador') + ' para ' + esc(i.employee_name || 'colaborador') +
+          ' — motivo: ' + esc(i.manual_assign.reason || '') + '</small>' : '') + '</div>' +
         '<span class="hol-chip ' + chip[1] + '">' + chip[0] + '</span>' +
         '<div class="hol-actions"><button type="button" class="hol-btn" data-preview-item="' + esc(i.id) + '" ' + (state.busyPreview ? 'disabled' : '') + '>' +
           (state.busyPreview === String(i.id) ? 'Abrindo…' : 'Visualizar PDF') + '</button>' +
@@ -849,10 +878,15 @@ function mount(root, ctx) {
       options: state.employeesCache.map(e => ({ id: e.id, label: e.name, sub: e.sub })),
     });
     if (!picked) return;
+    const reason = await assignReasonModal({
+      fromLabel: item?.employee_name || item?.source_file_name || 'sem colaborador',
+      toLabel: picked.label,
+    });
+    if (!reason) return;
     state.busy = true; draw();
     try {
       await client.request('/api/payslips/batches/' + encodeURIComponent(state.batch.id) + '/items/' + encodeURIComponent(itemId) + '/assign',
-        { method: 'POST', body: { employee_id: picked.id } });
+        { method: 'POST', body: { employee_id: picked.id, reason } });
       say('Holerite atribuído a ' + picked.label + '.');
       await openBatch(state.batch.id);
     } catch (e) { say(friendlyError(e), true); }
