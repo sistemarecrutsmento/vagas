@@ -315,3 +315,14 @@ test('closure blockers render only short user messages without technical reason 
  assert.doesNotMatch(activeUi,/Impedimentos da prévia/);
  assert.doesNotMatch(activeUi,/reasonLabels|past incomplete|bank policy changes/);
 });
+
+test('closure panel minimizes with session state and dedupes fallback blockers',()=>{
+ assert.match(activeUi,/records-closure-toggle/);
+ assert.match(activeUi,/certus-closure-panel-minimized/);
+ assert.match(activeUi,/sessionStorage\.setItem\('certus-closure-panel-minimized'/);
+ assert.match(activeUi,/aria-expanded/);
+ assert.match(activeUi,/codes\.has\('pending_marks'\)/);
+ assert.match(activeUi,/Informe a carga semanal na escala em Jornadas/);
+ assert.doesNotMatch(activeUi,/Cálculo de horas extras precisa de revisão/);
+ assert.doesNotMatch(activeUi,/Símbolos e cores: # offline/);
+});
