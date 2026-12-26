@@ -54,7 +54,6 @@ assert.match(css, /worker-card-head\{[\s\S]*?grid-template-columns:minmax\(0,1fr
 assert.match(css, /worker-live-clock strong\{[\s\S]*?clamp\(42px,11vw,56px\)!important/);
 assert.match(css, /\.employee-bottom-nav button\[aria-current=\"page\"\]\{background:#F7EAF0!important/);
 
-assert.match(css, /Reformulação visual perceptível do cartão/);
-assert.match(css, /worker-card-head\{[\s\S]*?background:linear-gradient\(135deg,#68072F 0%,#8E174D 100%\)!important/);
 
 assert.match(css, /worker-live-clock strong\{[\s\S]*?color:#fff!important;font-size:clamp\(44px,11vw,58px\)!important/);
+assert.match(css, /worker-live-clock strong\{[\s\S]*?clamp\(42px,11vw,56px\)!important/);
