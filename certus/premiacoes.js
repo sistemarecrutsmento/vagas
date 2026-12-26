@@ -201,7 +201,7 @@ async function mount(root, ctx) {
     return `<section class="prm-card" id="prm-payment-panel" style="border:2px solid #7B0636">
       <h3 style="margin-top:0">${paid ? 'Pagamento confirmado' : 'Pague agora para liberar'}</h3>
       ${paid ? '<p><strong>Premiação liberada.</strong> Ela já aparece para os colaboradores' + (paymentPanel.releaseAt ? ' na data programada.' : '.') + '</p>'
-      : `<p>Total <strong>${esc(brl(pay.amount))}</strong>, sem taxa no Pix. ${prefillText} O colaborador só vê a premiação depois que o pagamento confirmar${paymentPanel.releaseAt ? ' e chegar a data programada' : ''}.</p>
+      : `<p>Total <strong>${esc(brl(pay.amount))}</strong>, sem taxa no Pix à vista. Se pagar no cartão, a taxa do cartão é da empresa e aparece no checkout antes de confirmar. ${prefillText} O colaborador só vê a premiação depois que o pagamento confirmar${paymentPanel.releaseAt ? ' e chegar a data programada' : ''}.</p>
       ${pay.qr_code_base64 ? `<div style="text-align:center"><img alt="QR Code Pix" width="260" height="260" style="max-width:100%;height:auto" src="data:image/png;base64,${esc(pay.qr_code_base64)}"></div>` : ''}
       ${pay.qr_code ? `<label>Pix copia e cola</label><textarea id="prm-pix-copy" readonly rows="3">${esc(pay.qr_code)}</textarea>
         <div class="prm-actions"><button type="button" class="prm-btn primary" id="prm-copy-pix">Copiar código Pix</button></div>` : ''}
@@ -308,7 +308,7 @@ async function mount(root, ctx) {
     const total = perPerson * form.selected.size;
     const brand = (status.brands || []).find((b) => b.key === form.brandKey);
     root.innerHTML = `
-    <h2>Premiações</h2><p class="sub">Reconheça sua equipe com vale-presente das marcas que eles escolhem ou saldo livre direto na conta Pix do colaborador. Sem taxa: você paga só o valor dos prêmios.</p>
+    <h2>Premiações</h2><p class="sub">Reconheça sua equipe com vale-presente das marcas que eles escolhem ou saldo livre direto na conta Pix do colaborador. Sem taxa no Pix à vista: você paga só o valor dos prêmios. Se pagar no cartão, a taxa do cartão é da empresa e aparece no checkout antes de confirmar.</p>
     ${paymentHtml()}
     <section class="prm-card"><h3 style="margin-top:0">Nova premiação</h3>
       <label>Título</label><input type="text" id="prm-title" maxlength="160" placeholder="Ex.: Reconhecimento de dezembro" value="${esc(form.title)}">
@@ -344,7 +344,7 @@ async function mount(root, ctx) {
         : '<p class="prm-empty">Nenhum colaborador ativo cadastrado.</p>'}</div>
       <p style="margin-top:16px">Prévia do criativo que o colaborador recebe:</p>
       ${creative({ company: status.company, amount: perPerson, brandName: form.mode === 'pix_free' ? 'Saldo livre via Pix' : form.mode === 'fixed_brand' ? (brand?.name || 'Escolha a marca') : 'Vale-presente para escolher', personName: 'Nome do colaborador', reason: 'Reconhecimento', validity: form.mode === 'pix_free' ? 'depósito em até 24h da solicitação' : form.mode === 'fixed_brand' ? brand?.validity : 'conforme a marca escolhida' })}
-      <p><strong>Total: ${esc(brl(total))}</strong> (${form.selected.size} × ${esc(brl(perPerson))}), sem taxa. A premiação é liberada após a confirmação do pagamento. Depois que o cartão for emitido ou o Pix for transferido, não há troca nem reembolso.</p>
+      <p><strong>Total: ${esc(brl(total))}</strong> (${form.selected.size} × ${esc(brl(perPerson))}), sem taxa no Pix à vista (no cartão, a taxa é da empresa e aparece no checkout). A premiação é liberada após a confirmação do pagamento. Depois que o cartão for emitido ou o Pix for transferido, não há troca nem reembolso.</p>
       <div class="prm-actions"><button type="button" class="prm-btn primary" id="prm-create">Confirmar premiação</button>
       <label class="prm-btn" style="margin:0">Logo da empresa<input type="file" id="prm-logo" accept="image/png,image/jpeg,image/webp" hidden></label></div>
       <p class="sub" style="margin-top:10px">A logo aparece no criativo ao lado da marca Certus.</p>
@@ -417,7 +417,7 @@ async function mount(root, ctx) {
       }
       btn.disabled = true;
       const ok = await modal({ title: 'Confirmar premiação?',
-        bodyHtml: `<p>${form.selected.size} colaborador(es) × ${esc(brl(perPerson))} = <strong>${esc(brl(total))}</strong>, sem taxa.</p>
+        bodyHtml: `<p>${form.selected.size} colaborador(es) × ${esc(brl(perPerson))} = <strong>${esc(brl(total))}</strong>, sem taxa no Pix à vista. Se pagar no cartão, a taxa do cartão é da empresa e aparece no checkout antes de confirmar.</p>
         ${form.mode === 'pix_free' ? '<p><strong>Saldo livre via Pix:</strong> cada colaborador solicita o depósito na própria conta (CPF dele) e recebe em até 24 horas da solicitação.</p>' : ''}
         ${releaseAtIso ? `<p><strong>Programada:</strong> aparece ao colaborador em ${esc(fmtDateTime(releaseAtIso))} (horário de Brasília), após a confirmação do pagamento.</p>` : '<p>A premiação é liberada após a confirmação do pagamento.</p>'}<p>O colaborador tem 60 dias para solicitar a partir da liberação. Depois que o cartão for emitido ou o Pix for transferido, não há troca nem reembolso.</p>`,
         confirmLabel: 'Confirmar' });
