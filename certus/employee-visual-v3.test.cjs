@@ -1,0 +1,14 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const css = fs.readFileSync('certus/employee-visual.css','utf8');
+const index = fs.readFileSync('certus/index.html','utf8');
+const sw = fs.readFileSync('certus/service-worker.js','utf8');
+assert.ok(css.includes('Reformulação visual perceptível do cartão'));
+assert.ok(css.includes('background:linear-gradient(135deg,#68072F 0%,#8E174D 100%)!important'));
+assert.ok(css.includes('color:#fff!important;font-size:clamp(44px,11vw,58px)!important'));
+assert.ok(css.includes('.worker-shift-summary>div{min-width:0;padding:12px;border-radius:14px;background:#F8F3F5}'));
+assert.ok(index.includes('employee-visual.css?v=colaborador-acabamento-20261226-v5'));
+assert.ok(sw.includes('certus-static-v259-employee-layout-redesign-20261226-v1'));
+assert.ok(sw.includes('employee-visual.css?v=colaborador-acabamento-20261226-v5'));
+console.log('employee portal v3 visual assertions passed');
