@@ -15,7 +15,9 @@ if('serviceWorker'in navigator&&location.protocol==='https:'){
   btn.addEventListener('click',()=>location.reload());
   document.body.append(btn);
  });
- navigator.serviceWorker.register('./service-worker.js',{updateViaCache:'none'}).then(r=>r.update()).catch(e=>errors.push('Não foi possível ativar o modo offline: '+String(e?.message||e)));
+ const portalCache=/master\.html$/.test(location.pathname)?'master':/(partner|cadastro)\.html$/.test(location.pathname)?'partner':'gestao';
+ const askPrecache=reg=>{const target=reg?.active||navigator.serviceWorker.controller;target?.postMessage({type:'certus-precache',portal:portalCache})};
+ navigator.serviceWorker.register('./service-worker.js',{updateViaCache:'none'}).then(async r=>{await r.update();askPrecache(r);navigator.serviceWorker.ready.then(askPrecache)}).catch(e=>errors.push('Não foi possível ativar o modo offline: '+String(e?.message||e)));
 }
 window.addEventListener('error',e=>errors.push(e.message||e.target?.src||'erro no script'));
 window.addEventListener('unhandledrejection',e=>errors.push(String(e.reason?.stack||e.reason||'promise rejeitada')));

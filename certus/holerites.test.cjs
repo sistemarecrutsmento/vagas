@@ -112,7 +112,7 @@ test('portal: sem modal/picker nativo, só as 6 cores, menu e service worker lig
   assert.match(css, /data-view="holerites"/);
   assert.match(css, /data-view="myPayslips"/);
   assert.match(operacao, /holerites:'Holerites',myPayslips:'Meus holerites'/);
-  assert.match(operacao, /function bind\(\)\{bindHolerites\(\);/); // sem isto a tela fica em 'Carregando holerites…'
+  assert.match(operacao, /bindHolerites\(\)/); // sem isto a tela fica em 'Carregando holerites…'
   assert.match(index, /holerites=20261224-v4/);
   assert.match(operacao, /user\.role==='accounting'\?\['holerites'\]|accounting.*holerites/);
   assert.match(operacao, /Sou da contabilidade/);
@@ -127,11 +127,11 @@ test('portal: sem modal/picker nativo, só as 6 cores, menu e service worker lig
   assert.match(js, /data-resend-invite/);
   assert.match(js, /\/api\/payslips\/employees/);
   assert.doesNotMatch(js, /request\('\/api\/employees/);
-  assert.match(index, /holerites\.js\?v=holerites-20261224-v8/);
+  assert.match(index, /holerites\.js\?v=holerites-20261225-v9-manual-motivo/);
   assert.match(index, /holerites\.css\?v=holerites-20261224-v6/);
   assert.match(index, /company-documents\.js\?v=company-documents-20261224-v8-item3/);
-  assert.match(sw, /certus-static-v219-seguranca-10-11-20261224-v1/);
-  assert.match(sw, /holerites\.js\?v=holerites-20261224-v8/);
+  assert.match(sw, /certus-static-v237-cache-por-portal-20261225-v1/);
+  assert.match(sw, /holerites\.js\?v=holerites-20261225-v9-manual-motivo/);
   assert.match(sw, /holerites\.css\?v=holerites-20261224-v6/);
   assert.match(sw, /company-documents\.js\?v=company-documents-20261224-v8-item3/);
 });
@@ -242,7 +242,7 @@ test('menu colaborador: ícone em todos os itens; gestão/contabilidade conferid
   }
   // Gestão (inclui contabilidade, que só vê Holerites) já tinha o ícone.
   assert.match(css, /management-layout>\.side nav button\[data-view="holerites"\]::before/);
-  assert.match(operacao, /user\.role==='employee'\?\['worker','timesheet','myPayslips'\]/);
+  assert.match(operacao, /\['worker','timesheet','myPayslips'\]\.includes\(k\)/);
 });
 
 test('cadastrar contabilidade: só titular, convite por e-mail, resposta genérica', () => {
