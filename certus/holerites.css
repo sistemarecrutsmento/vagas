@@ -213,8 +213,11 @@
 .hol-pdf-close{flex:none;width:44px;height:44px;border:1px solid #F6F5F6;border-radius:10px;
   background:#F6F5F6;color:#7B0636;font:inherit;font-size:22px;font-weight:800;cursor:pointer;line-height:1}
 .hol-pdf-body{margin-top:6px}
-.hol-pdf-frame{display:block;width:100%;height:min(62dvh,720px);border:1px solid #F6F5F6;
-  border-radius:10px;background:#F6F5F6}
+.hol-pdf-pages{display:block;width:100%;max-height:min(62dvh,720px);overflow-y:auto;
+  border:1px solid #F6F5F6;border-radius:10px;background:#F6F5F6;padding:6px;box-sizing:border-box}
+.hol-pdf-page{display:block;width:100%;height:auto;background:#fff;margin:0 auto 6px;
+  box-shadow:0 1px 4px rgba(25,19,22,.18)}
+.hol-pdf-page:last-child{margin-bottom:0}
 .hol-pdf-fallback{font-size:13px;margin-top:10px}
 .hol-pdf-fallback a{color:#7B0636;font-weight:700}
 .hol-modal .hol-btn-link{text-decoration:none}
@@ -223,7 +226,7 @@
 @media (max-width:520px){
   .hol-overlay{padding:10px}
   .hol-modal-wide{padding:16px 14px}
-  .hol-pdf-frame{height:58dvh}
+  .hol-pdf-pages{max-height:58dvh}
   .hol .hol-file{align-items:flex-start}
   .hol .hol-file-actions{flex-direction:column;align-items:flex-end}
 }
