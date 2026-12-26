@@ -31,7 +31,7 @@ test('shared-terminal queue and offline facial roster are sealed in the credenti
  assert.match(ui,/OFFLINE_TEMPLATES='templates'/);
  assert.match(ui,/saveTerminalOfflineFaceCache\(payload\)[\s\S]*?sealOfflineRecord/);
  assert.match(ui,/loadTerminalOfflineFaceCache\(\)[\s\S]*?openOfflineRecord/);
- assert.match(ui,/function matchOfflineFace\(descriptor,cache\)[\s\S]*?matches\[0\]\.distance>\.60[\s\S]*?\.08/);
+ assert.match(ui,/function matchOfflineFace\(descriptor,cache\)[\s\S]*?matches\[0\]\.distance>\.50[\s\S]*?\.10/);
  assert.match(ui,/expected_employee_id:matched\.employee_id/);
  assert.ok(ui.indexOf('if(!matched)')<ui.indexOf('await queueTerminalOfflineMark(queued)'));
 });
@@ -153,3 +153,7 @@ test('sync reuses offline identity, strips descriptors, and removes a mark only 
  assert.doesNotMatch(ui,/recebida\(s\) pela gestão para conferência/);
 });
 
+
+test('terminal facial capture fails closed without one live centered face',()=>{
+ assert.match(ui,/detectAllFaces/);assert.match(ui,/detections\.length!==1/);assert.match(ui,/minConfidence:\.85/);assert.match(ui,/score<\.88/);assert.match(ui,/blinkStage===3/);assert.match(ui,/video\.currentTime<=lastVideoTime/);assert.match(ui,/validFrames>=5/);assert.match(ui,/face_evidence:capture\.evidence/);assert.doesNotMatch(ui,/Informe sua matrícula para registrar o ponto/);assert.match(ui,/Rosto não reconhecido com segurança\. Nenhuma marcação foi criada/);
+});
