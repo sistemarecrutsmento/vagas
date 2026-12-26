@@ -12,7 +12,8 @@
     entryMark: '<path d="M14 4h5v16h-5"/><path d="M3 12h11m-4-4 4 4-4 4"/>',
     breakMark: '<path d="M8 6v12M16 6v12"/>',
     exitMark: '<path d="M10 4H5v16h5"/><path d="M21 12H10m4-4-4 4 4 4"/>',
-    more: '<circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/>'
+    more: '<circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
+    adjust: '<path d="M12 5v14M5 12h14"/>'
   };
   const ITEMS = [
     ['worker', 'Ponto'], ['timesheet', 'Espelho'], ['myPayslips', 'Holerites'],
@@ -102,24 +103,35 @@
       button.prepend(holder);
     });
   }
-  function ensureShortcuts(root) {
-    const page = root.querySelector('.worker-page');
-    if (!page || page.querySelector('.employee-shortcuts')) return;
-    const adjust = page.querySelector('.worker-adjust');
-    if (!adjust) return;
-    const shortcuts = document.createElement('div');
-    shortcuts.className = 'employee-shortcuts';
-    shortcuts.setAttribute('aria-label', 'Atalhos');
-    [['timesheet', 'Espelho de ponto'], ['myPayslips', 'Meus holerites'], ['myBenefits', 'Meus benefícios']]
-      .forEach(([view, label]) => {
-        if (!sourceButton(root, view)) return;
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.innerHTML = icon(view) + '<span>' + label + '</span>';
-        button.addEventListener('click', () => go(root, view));
-        shortcuts.appendChild(button);
-      });
-    if (shortcuts.children.length) adjust.after(shortcuts);
+  /* Menu Mais sem duplicados (2026-12-26): Ponto/Espelho/Holerites/Benefícios
+     já estão na navegação de baixo, então não repetem no Mais. No lugar,
+     junto de Segurança, entra Solicitar ajuste. Os botões originais ficam
+     no DOM (escondidos por CSS) porque a navegação de baixo os aciona. */
+  function openAdjust(root) {
+    closeMore(root);
+    const existing = document.querySelector('#new-adjustment');
+    if (existing) { existing.click(); return; }
+    go(root, 'worker');
+    let tries = 0;
+    const timer = setInterval(() => {
+      const button = document.querySelector('#new-adjustment');
+      if (button) { clearInterval(timer); button.click(); }
+      else if (++tries > 80) clearInterval(timer);
+    }, 100);
+  }
+  function ensureMoreAdjust(root) {
+    const account = root.querySelector('.side .account-menu');
+    if (!account || account.querySelector('.employee-more-adjust')) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'employee-more-adjust';
+    const holder = document.createElement('span');
+    holder.className = 'employee-menu-icon';
+    holder.setAttribute('aria-hidden', 'true');
+    holder.innerHTML = icon('adjust');
+    button.append(holder, document.createTextNode('Solicitar ajuste'));
+    button.addEventListener('click', () => openAdjust(root));
+    account.prepend(button);
   }
   function syncTitle(root) {
     const title = root.querySelector('#title');
@@ -133,7 +145,8 @@
     ensureBottomNav(root);
     ensureTimelineIcons(root);
     ensureMenuIcons(root);
-    ensureShortcuts(root);
+    ensureMoreAdjust(root);
+    root.querySelectorAll('.employee-shortcuts').forEach((el) => el.remove());
     syncTitle(root);
     const close = root.querySelector('.side .close-menu');
     if (close && !close.dataset.employeeVisualBound) {

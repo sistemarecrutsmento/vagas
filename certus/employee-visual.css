@@ -666,3 +666,10 @@ body:has(.layout.employee-layout) .dialog-card .actions .primary{background:#7B0
   .layout.employee-layout .employee-brand-logo,.layout.employee-layout>.side .brand-logo{width:116px!important}
   .layout.employee-layout .worker-next-action{min-height:68px!important}
 }
+
+/* Menu Mais sem duplicados + Solicitar ajuste (2026-12-26).
+   Ponto/Espelho/Holerites/Benefícios já estão no menu de baixo:
+   o bloco repetido do Mais some (botões seguem no DOM p/ a navegação)
+   e os atalhos duplicados da tela Ponto também. */
+.layout.employee-layout>.side nav:not(.account-menu){display:none!important}
+.layout.employee-layout .employee-shortcuts{display:none!important}
