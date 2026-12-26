@@ -473,3 +473,79 @@ body:has(.layout.employee-layout) .dialog-card .actions .primary{background:#7B0
  .layout.employee-layout .worker-time-line{margin-top:17px!important}
  .employee-bottom-nav button{font-size:10px!important}
 }
+
+/* Reformulação visual perceptível do cartão de ponto — apenas CSS, portal colaborador. */
+.layout.employee-layout #content .worker-card{
+  position:relative!important;overflow:hidden!important;padding:0!important;
+  border:1px solid rgba(123,6,54,.22)!important;border-radius:24px!important;
+  background:#fff!important;box-shadow:0 12px 30px rgba(25,19,22,.10)!important;
+}
+.layout.employee-layout .worker-card-head{
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;
+  margin:0!important;padding:22px 22px 10px!important;
+  background:linear-gradient(135deg,#68072F 0%,#8E174D 100%)!important;color:#fff!important;
+}
+.layout.employee-layout .worker-card-head .worker-eyebrow{color:#F4D6E3!important;font-size:11px!important;letter-spacing:.15em!important}
+.layout.employee-layout .worker-card-head h3{color:#fff!important;font-size:20px!important;line-height:1.25!important;max-width:100%;overflow-wrap:anywhere}
+.layout.employee-layout .worker-card-head .worker-status{
+  justify-self:start!important;width:auto!important;max-width:100%!important;min-height:32px!important;
+  padding:7px 12px!important;border:1px solid rgba(255,255,255,.27)!important;border-radius:999px!important;
+  background:rgba(255,255,255,.14)!important;color:#fff!important;font-size:12px!important;line-height:1.2!important;
+}
+.layout.employee-layout .worker-card-head .worker-status i{background:#F6C7DA!important}
+.layout.employee-layout .worker-live-clock{
+  margin:0!important;padding:8px 18px 24px!important;
+  background:linear-gradient(135deg,#68072F 0%,#8E174D 100%)!important;
+}
+.layout.employee-layout .worker-live-clock strong{
+  color:#fff!important;font-size:clamp(44px,11vw,58px)!important;line-height:1.04!important;letter-spacing:-.035em!important;
+}
+.layout.employee-layout .worker-live-clock small{color:#F8E5ED!important;font-size:12px!important;line-height:1.4!important}
+.layout.employee-layout .worker-shift-summary{
+  display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:14px!important;
+  margin:0!important;padding:20px 20px 14px!important;border:0!important;border-top:1px solid #E9D8E0!important;
+}
+.layout.employee-layout .worker-shift-summary>div{min-width:0;padding:12px;border-radius:14px;background:#F8F3F5}
+.layout.employee-layout .worker-shift-summary small{font-size:10px!important;line-height:1.35!important;letter-spacing:.055em;color:#66545D!important}
+.layout.employee-layout .worker-shift-summary strong{display:block;margin-top:6px;font-size:14px!important;line-height:1.4!important;overflow-wrap:anywhere;color:#191316!important}
+.layout.employee-layout .worker-timeline{margin:10px 18px 16px!important;padding:16px 12px!important;border-radius:18px;background:#FBF7F9}
+.layout.employee-layout .worker-time-dot{
+  width:42px!important;height:42px!important;flex-basis:42px!important;border:1px solid #E8C8D6!important;
+  border-radius:14px!important;background:#F5E6ED!important;color:#7B0636!important;
+}
+.layout.employee-layout .worker-time-line{margin-top:20px!important;height:2px!important;background:#D9AFC1!important}
+.layout.employee-layout .worker-next-wrap{margin:0!important;padding:0 20px 20px!important}
+.layout.employee-layout .worker-next-action{
+  min-height:58px!important;border-radius:16px!important;background:linear-gradient(100deg,#710632,#94134F)!important;
+  box-shadow:0 8px 18px rgba(123,6,54,.22)!important;font-size:16px!important;letter-spacing:.01em;
+}
+.layout.employee-layout .worker-action-done{margin:0 20px 20px!important;border:1px solid #E7D4DD!important;background:#F8F3F5!important}
+.layout.employee-layout>.side .org{grid-template-columns:46px minmax(0,1fr)!important;grid-template-rows:auto auto!important;column-gap:13px!important;row-gap:2px!important;padding:15px 16px!important;border-radius:18px!important}
+.layout.employee-layout>.side .org::before{grid-column:1!important;grid-row:1 / span 2!important}
+.layout.employee-layout>.side .org small{grid-column:2!important;grid-row:1!important;font-size:10px!important;line-height:1.25!important}
+.layout.employee-layout>.side .org b{grid-column:2!important;grid-row:2!important;margin:0!important;font-size:16px!important;line-height:1.3!important}
+.layout.employee-layout.employee-more-open>.side{inset:0 0 calc(76px + env(safe-area-inset-bottom)) 0!important;padding-top:max(18px,env(safe-area-inset-top))!important;padding-bottom:22px!important;background:#F5F1F3!important}
+.layout.employee-layout>.side nav,.layout.employee-layout>.side .account-menu{padding:6px!important;border-color:rgba(123,6,54,.18)!important;border-radius:18px!important;box-shadow:0 4px 16px rgba(25,19,22,.06)!important}
+.layout.employee-layout>.side nav button,.layout.employee-layout>.side .account-menu button{min-height:58px!important;gap:12px!important;font-size:14px!important}
+.layout.employee-layout .employee-menu-icon{width:38px!important;height:38px!important;flex-basis:38px!important;border-radius:12px!important;background:#F6E7EE!important;color:#7B0636!important}
+.layout.employee-layout .employee-menu-icon svg{width:20px!important;height:20px!important}
+.employee-bottom-nav{border-top:1px solid rgba(123,6,54,.22)!important;box-shadow:0 -4px 16px rgba(25,19,22,.08)!important}
+.employee-bottom-nav button{min-height:56px!important;font-size:11px!important;font-weight:700!important}
+.employee-bottom-nav button[aria-current="page"]{background:#F3E1E9!important;color:#760735!important}
+.employee-bottom-nav button[aria-current="page"]::after{display:none!important}
+@media(max-width:560px){
+ .layout.employee-layout #content .worker-card{border-radius:22px!important}
+ .layout.employee-layout .worker-card-head{padding:20px 18px 9px!important}
+ .layout.employee-layout .worker-card-head h3{font-size:19px!important}
+ .layout.employee-layout .worker-live-clock{padding:8px 14px 22px!important}
+ .layout.employee-layout .worker-shift-summary{gap:9px!important;padding:16px 14px 12px!important}
+ .layout.employee-layout .worker-shift-summary>div{padding:10px!important}
+ .layout.employee-layout .worker-shift-summary small{font-size:9px!important}
+ .layout.employee-layout .worker-shift-summary strong{font-size:13px!important}
+ .layout.employee-layout .worker-timeline{margin:8px 12px 14px!important;padding:13px 8px!important}
+ .layout.employee-layout .worker-time-point{min-width:48px!important}
+ .layout.employee-layout .worker-time-dot{width:38px!important;height:38px!important;flex-basis:38px!important}
+ .layout.employee-layout .worker-next-wrap{padding:0 14px 16px!important}
+ .layout.employee-layout .worker-action-done{margin:0 14px 16px!important}
+}
+@media(max-width:360px){.layout.employee-layout .worker-shift-summary{grid-template-columns:1fr!important}}
