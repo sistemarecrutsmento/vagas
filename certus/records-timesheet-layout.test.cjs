@@ -308,3 +308,10 @@ test('future competence does not query an inverted anomaly range or claim a comp
   assert.match(list,/from>todayLocal\?'Competência futura':'Sem inconsistências'/);
  }
 });
+
+test('closure blockers render only short user messages without technical reason codes',()=>{
+ assert.match(activeUi,/user_blockers/);
+ assert.match(activeUi,/Para fechar/);
+ assert.doesNotMatch(activeUi,/Impedimentos da prévia/);
+ assert.doesNotMatch(activeUi,/reasonLabels|past incomplete|bank policy changes/);
+});
