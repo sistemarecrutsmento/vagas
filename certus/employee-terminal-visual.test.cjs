@@ -28,7 +28,7 @@ assert.ok(terminalJs.includes('class="camera-cancel"'));
 assert.ok(terminalJs.includes("querySelector('.camera-cancel').onclick=()=>dialog.close()"));
 assert.match(terminalCss, /\.camera-modal \.camera-box\{[^}]*border-radius:50%/);
 assert.match(terminalCss, /\.camera-modal \.face-guide\{[^}]*border-radius:48%/);
-assert.ok(sw.includes('certus-static-v274-colaborador-sem-sombra-topo-20261226-v1'));
+assert.ok(sw.includes('certus-static-v275-sem-destaque-azul-toque-20261226-v1'));
 assert.ok(sw.includes('employee-visual.css?v=colaborador-vivo-20261226-v12'));
 assert.ok(sw.includes('employee-visual.js?v=colaborador-acabamento-20261226-v3'));
 assert.ok(sw.includes('captura-facial-visual-20261226-v1'));
@@ -71,3 +71,12 @@ assert.match(css,/worker-next-action\{[\s\S]*?min-height:72px!important/);
 
 assert.ok(!css.includes('radial-gradient'), 'topo do colaborador sem brilho/sombra vermelha');
 assert.match(css,/Colaborador vivo[\s\S]*?>\.main>header\{[\s\S]*?box-shadow:none!important/);
+
+// Sem destaque azul de toque do Android/Chrome em nenhum portal (2026-12-26)
+for (const f of ['mobile.css','contabilidade.css','cartilha.html','cartilha-colaborador.html','refresh.html','master-setup.html']) {
+  assert.ok(read(f).includes('-webkit-tap-highlight-color:transparent'), f + ' sem destaque azul de toque');
+}
+for (const f of ['index.html','master.html','partner.html','cadastro.html','terminal.html']) {
+  assert.ok(read(f).includes('mobile.css?v=mobile-20261226-v6-sem-destaque-azul'), f + ' mobile.css novo');
+}
+assert.ok(read('contabilidade.html').includes('contabilidade.css?v=contabilidade-20261226-v4-sem-destaque-azul'));

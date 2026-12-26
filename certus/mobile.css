@@ -1,3 +1,5 @@
+/* Sem destaque azul de toque do Android/Chrome ao apertar botoes (pedido do Fabio 2026-12-26). */
+*{-webkit-tap-highlight-color:transparent}
 /* Certus mobile 2026-12-23: responsividade de celular para Gestão, Master,
    Parceiro, colaborador, terminal e cadastro. Carregado por último.
    Só as seis cores oficiais. Desktop não muda. */

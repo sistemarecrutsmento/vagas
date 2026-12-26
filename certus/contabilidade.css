@@ -1,3 +1,5 @@
+/* Sem destaque azul de toque do Android/Chrome ao apertar botoes (pedido do Fabio 2026-12-26). */
+*{-webkit-tap-highlight-color:transparent}
 /* CERTUS — Login da contabilidade (página separada, só e-mail e senha).
    Somente as 6 cores oficiais: Vinho #7B0636 predominante, Preto #191316,
    Grafite #343137, Rosa queimado #C77B9C só apoio, Gelo #F6F5F6, Branco
