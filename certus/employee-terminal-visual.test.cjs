@@ -57,3 +57,7 @@ assert.match(css, /\.employee-bottom-nav button\[aria-current=\"page\"\]\{backgr
 assert.match(css, /Reformulação visual perceptível do cartão/);
 assert.match(css, /worker-card-head\{[\s\S]*?background:linear-gradient\(135deg,#68072F 0%,#8E174D 100%\)!important/);
 assert.match(css, /worker-live-clock strong\{[\s\S]*?color:#fff!important/);
+
+assert.match(css, /Reformulação visual perceptível do cartão/);
+assert.match(css, /worker-card-head\{[\s\S]*?background:linear-gradient\(135deg,#68072F 0%,#8E174D 100%\)!important/);
+assert.match(css, /worker-live-clock strong\{[\s\S]*?color:#fff!important/);
