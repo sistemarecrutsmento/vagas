@@ -174,7 +174,7 @@ async function load(ctx) {
     </label>
   </div>
   <div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px">
-    ${FILTERS.map(([value, label]) => `<button type="button" class="demo-button prm-filter-chip" data-filter="${value}" aria-pressed="${view.filter === value ? 'true' : 'false'}" style="min-height:38px;${view.filter === value ? 'background:#50001f;color:#fff;border-color:#50001f' : ''}">${label} · ${n[value]}</button>`).join('')}
+    ${FILTERS.map(([value, label]) => `<button type="button" class="demo-button prm-filter-chip" data-filter="${value}" aria-pressed="${view.filter === value ? 'true' : 'false'}" style="min-height:38px;${view.filter === value ? 'background:#7B0636;color:#fff;border-color:#7B0636' : ''}">${label} · ${n[value]}</button>`).join('')}
   </div>
   <p class="sub" id="prm-companies-summary" aria-live="polite"></p>
   <div id="prm-companies-list"></div>
@@ -252,9 +252,9 @@ function bind(ctx) {
     document.querySelectorAll('.prm-filter-chip').forEach((chip) => {
       const active = chip.dataset.filter === view.filter;
       chip.setAttribute('aria-pressed', active ? 'true' : 'false');
-      chip.style.background = active ? '#50001f' : '';
+      chip.style.background = active ? '#7B0636' : '';
       chip.style.color = active ? '#fff' : '';
-      chip.style.borderColor = active ? '#50001f' : '';
+      chip.style.borderColor = active ? '#7B0636' : '';
     });
     renderCompanies();
   };

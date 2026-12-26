@@ -27,9 +27,9 @@ test('desktop e mobile usam a mesma navegação lateral renderizada', () => {
 });
 
 test('PWA atualiza o cache para a versão nova do menu', () => {
-  assert.match(index, /operacao-schedules-v2\.js\?v=legacy-regularization-20261210-v1/);
+  assert.match(index, /operacao-schedules-v2\.js\?v=alerta-escala-20261225-v1&legacy-regularization-20261210-v1/);
   assert.match(serviceWorker, /VERSION='certus-static-v\d+-[^']+'/);
-  assert.match(serviceWorker, /\.\/operacao-schedules-v2\.js\?v=legacy-regularization-20261210-v1/);
+  assert.match(serviceWorker, /\.\/operacao-schedules-v2\.js\?v=alerta-escala-20261225-v1&legacy-regularization-20261210-v1/);
 });
 
 test('navigation caches only safe reference lists briefly in memory and ignores stale renders',()=>{
@@ -56,7 +56,7 @@ test('management dashboard uses a compact global date/org filter and reads offic
 test('dashboard renders only API values, reports unsupported historical roster context, and has real module shortcuts',()=>{
  assert.match(source,/function dashboardHours\(minutes\)\{return minutes!==null&&minutes!==undefined&&minutes!==''/);assert.match(source,/historical_roster_status!=='current'/);assert.match(source,/unavailable_historical_population/);assert.match(source,/Sem dados para apuração/);
  assert.match(source,/official-export-form/);assert.match(source,/dashboardQuickAction/);assert.match(source,/data-dashboard-action/);assert.match(source,/dashboardNavigate\('reports'\)/);
- assert.doesNotMatch(styles,/\.side nav a\.nav-order-master\{display:block;width:100\n\/\* Ordem Mestre link \*\//);assert.equal((styles.match(/\{/g)||[]).length,(styles.match(/\}/g)||[]).length,'dashboard stylesheet must remain structurally balanced');assert.match(styles,/--certus-wine:#4d0620/);assert.match(styles,/--certus-bordeaux:#850b35/);assert.match(styles,/grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);assert.match(styles,/@media\(max-width:760px\)/);
+ assert.doesNotMatch(styles,/\.side nav a\.nav-order-master\{display:block;width:100\n\/\* Ordem Mestre link \*\//);assert.equal((styles.match(/\{/g)||[]).length,(styles.match(/\}/g)||[]).length,'dashboard stylesheet must remain structurally balanced');assert.match(styles,/--certus-wine:#4d0620/);assert.match(styles,/--certus-bordeaux:#7B0636/);assert.match(styles,/grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);assert.match(styles,/@media\(max-width:760px\)/);
  assert.match(source,/header-account-popover/);assert.match(source,/account-signout/);assert.match(source,/master-return/);
  assert.match(styles,/@media\(min-width:1001px\)/);assert.match(styles,/grid-template-columns:repeat\(6,minmax\(0,1fr\)\)!important/);assert.match(styles,/@media\(max-width:760px\), \(hover:none\) and \(pointer:coarse\)/);assert.match(styles,/\.dashboard-donut\{display:block;width:min\(122px,100%\)/);
 });
@@ -242,5 +242,5 @@ test('Empresa Exemplo: telas enxutas preservam cálculo real e só oferecem fech
   assert.doesNotMatch(settings,/renderLaborCatalogSettings\(\)/);
   assert.match(index,/schedule-assignment-cleanup=20261206-v1&bank-settlement-ui=20261206-v1/);
   const cacheVersion=serviceWorker.match(/VERSION='certus-static-v(\d+)-[^']+'/);assert.ok(cacheVersion&&Number(cacheVersion[1])>=178,'Cache must retain or advance the customer-help release');assert.match(index,/homologation-ui=20261207-v1/);
-  assert.match(serviceWorker,/operacao-schedules-v2\.js\?v=legacy-regularization-20261210-v1[^']*schedule-assignment-cleanup=20261206-v1&bank-settlement-ui=20261206-v1/);
+  assert.match(serviceWorker,/operacao-schedules-v2\.js\?v=alerta-escala-20261225-v1&legacy-regularization-20261210-v1[^']*schedule-assignment-cleanup=20261206-v1&bank-settlement-ui=20261206-v1/);
 });

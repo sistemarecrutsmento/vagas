@@ -1,0 +1,23 @@
+/* CERTUS Master — Acordo coletivo. Somente as seis cores oficiais:
+   Vinho #7B0636, Preto #191316, Grafite #343137, Rosa queimado #C77B9C,
+   Gelo #F6F5F6, Branco #FFFFFF. */
+.mc-form{display:grid;gap:14px;max-width:760px}
+.mc-form label{display:grid;gap:6px;font-size:13px;color:#343137;font-weight:600}
+.mc-form input,.mc-form select,.mc-form textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid #C77B9C;border-radius:8px;background:#FFFFFF;color:#191316;font:inherit;font-weight:400}
+.mc-form textarea{min-height:0;resize:vertical}
+.mc-dates{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.mc-scopes{border:1px solid #C77B9C;border-radius:10px;padding:12px 14px;display:grid;gap:10px;background:#F6F5F6}
+.mc-scopes legend{font-size:13px;font-weight:700;color:#7B0636;padding:0 6px}
+.mc-scope{display:flex!important;align-items:flex-start;gap:10px;font-weight:400!important;min-height:32px}
+.mc-scope input{width:20px;height:20px;min-height:0;flex:none;margin-top:1px;accent-color:#7B0636}
+.mc-error{color:#7B0636;font-weight:700}
+.mc-form .demo-button{min-height:46px}
+.mc-list-title{margin:20px 0 10px;font-size:16px;color:#191316}
+.mc-item-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.mc-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:10px}
+.mc-actions .demo-button{min-height:42px}
+@media(max-width:760px){
+  .mc-dates{grid-template-columns:1fr}
+  .mc-form .demo-button,.mc-actions .demo-button{width:100%}
+  .mc-item-head{flex-direction:column}
+}
