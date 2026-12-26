@@ -13,7 +13,8 @@
     breakMark: '<path d="M8 6v12M16 6v12"/>',
     exitMark: '<path d="M10 4H5v16h5"/><path d="M21 12H10m4-4-4 4 4 4"/>',
     more: '<circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
-    adjust: '<path d="M12 5v14M5 12h14"/>'
+    adjust: '<path d="M12 5v14M5 12h14"/>',
+    requests: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6M9 10h6M9 14h4"/>'
   };
   const ITEMS = [
     ['worker', 'Ponto'], ['timesheet', 'Espelho'], ['myPayslips', 'Holerites'],
@@ -119,19 +120,56 @@
       else if (++tries > 80) clearInterval(timer);
     }, 100);
   }
-  function ensureMoreAdjust(root) {
-    const account = root.querySelector('.side .account-menu');
-    if (!account || account.querySelector('.employee-more-adjust')) return;
+  function moreButton(className, iconName, label, onClick) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'employee-more-adjust';
+    button.className = className;
     const holder = document.createElement('span');
     holder.className = 'employee-menu-icon';
     holder.setAttribute('aria-hidden', 'true');
-    holder.innerHTML = icon('adjust');
-    button.append(holder, document.createTextNode('Solicitar ajuste'));
-    button.addEventListener('click', () => openAdjust(root));
-    account.prepend(button);
+    holder.innerHTML = icon(iconName);
+    button.append(holder, document.createTextNode(label));
+    button.addEventListener('click', onClick);
+    return button;
+  }
+  function ensureMoreAdjust(root) {
+    const account = root.querySelector('.side .account-menu');
+    if (!account || account.querySelector('.employee-more-adjust')) return;
+    account.prepend(moreButton('employee-more-adjust', 'adjust', 'Solicitar ajuste', () => openAdjust(root)));
+  }
+  /* Minhas solicitações no Mais (2026-12-26): leva à seção existente
+     ACOMPANHAMENTO · Minhas solicitações da tela Ponto, sem tela nova. */
+  function requestsSection() {
+    return Array.from(document.querySelectorAll('.worker-section'))
+      .find((el) => {
+        const title = el.querySelector('h2');
+        return title && title.textContent.trim() === 'Minhas solicitações';
+      }) || null;
+  }
+  function scrollToRequests(section) {
+    const y = section.getBoundingClientRect().top + window.scrollY - 84;
+    window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+  }
+  function openRequests(root) {
+    closeMore(root);
+    setActive(root, 'worker');
+    const existing = requestsSection();
+    if (existing) { scrollToRequests(existing); return; }
+    go(root, 'worker');
+    let tries = 0;
+    const timer = setInterval(() => {
+      const section = requestsSection();
+      if (section) { clearInterval(timer); scrollToRequests(section); }
+      else if (++tries > 80) clearInterval(timer);
+    }, 100);
+  }
+  function ensureMoreRequests(root) {
+    const account = root.querySelector('.side .account-menu');
+    if (!account || account.querySelector('.employee-more-requests')) return;
+    const button = moreButton('employee-more-requests', 'requests', 'Minhas solicitações', () => openRequests(root));
+    const adjust = account.querySelector('.employee-more-adjust');
+    if (adjust) adjust.after(button);
+    else account.prepend(button);
   }
   function syncTitle(root) {
     const title = root.querySelector('#title');
@@ -146,6 +184,7 @@
     ensureTimelineIcons(root);
     ensureMenuIcons(root);
     ensureMoreAdjust(root);
+    ensureMoreRequests(root);
     root.querySelectorAll('.employee-shortcuts').forEach((el) => el.remove());
     syncTitle(root);
     const close = root.querySelector('.side .close-menu');
