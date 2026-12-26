@@ -1,7 +1,7 @@
 /* CERTUS — Holerites: gestão/RH, contabilidade (login próprio, várias
    empresas isoladas) e colaborador ("Meus holerites").
    O Certus não calcula folha: a contabilidade/RH sobe o PDF, o sistema casa
-   por colaborador, a gestão publica e o colaborador dá ciência com a senha.
+   por colaborador, a gestão publica e o colaborador confirma o recebimento com a senha.
    Nenhum modal/picker nativo: competência, tipo, empresa e colaborador são
    seletores próprios; confirmações e senha são modais próprios. O seletor
    de arquivo é do sistema operacional (única exceção, como no resto).
@@ -911,7 +911,7 @@ function mount(root, ctx) {
       body: 'Empresa: ' + companyName() + '\nCompetência: ' + competenceLabel(state.batch.competence) + ' · ' + kindLabel(state.batch.kind) +
         '\nSerão publicados ' + s.matched + ' holerite(s), um para cada colaborador casado.' +
         (s.unmatched ? '\n' + s.unmatched + ' sem colaborador NÃO serão publicados.' : '') +
-        '\n\nCada colaborador vê só o seu e dá ciência com a própria senha.',
+        '\n\nCada colaborador vê só o seu e confirma o recebimento com a própria senha.',
       okLabel: 'Publicar agora',
     });
     if (!ok) return;
@@ -920,14 +920,14 @@ function mount(root, ctx) {
       const d = await client.request('/api/payslips/batches/' + encodeURIComponent(state.batch.id) + '/publish', { method: 'POST', body: {} });
       state.batchWarning = '';
       say('Holerites publicados: ' + (d.published || 0) + (d.superseded ? ' (' + d.superseded + ' nova(s) versão(ões) substituindo a anterior)' : '') +
-        (d.skipped_branch_scope ? '. ' + d.skipped_branch_scope + ' ficou(aram) de fora por filial.' : '. Os colaboradores já podem ver e dar ciência.'));
+        (d.skipped_branch_scope ? '. ' + d.skipped_branch_scope + ' ficou(aram) de fora por filial.' : '. Os colaboradores já podem ver e confirmar o recebimento.'));
       state.batches = null;
       await openBatch(state.batch.id);
     } catch (e) { say(friendlyError(e), true); }
     state.busy = false; if (alive()) draw();
   }
 
-  /* ---------- Painel de ciência ---------- */
+  /* ---------- Painel de confirmação ---------- */
   async function loadPanel() {
     state.panel = null; state.panelCounters = null; draw();
     try {
@@ -1242,13 +1242,13 @@ function mountEmployee(root, ctx) {
     let body = '';
     if (state.rows === null) body = '<div class="hol-loading"><span class="hol-spinner" aria-hidden="true"></span>Buscando seus holerites…</div>';
     else if (state.rows.error) body = '<div class="hol-error" role="alert"><strong>Não deu certo agora</strong><p>' + esc(state.rows.error) + '</p><div class="hol-actions"><button type="button" class="hol-btn primary" data-act="reload">Tentar de novo</button></div></div>';
-    else if (!state.rows.length) body = '<div class="hol-empty"><strong>Você ainda não tem holerite aqui</strong><p>Quando a empresa publicar o seu holerite, ele aparece nesta tela para você ver, baixar e dar ciência. Se já era para ter chegado, fale com o RH.</p></div>';
+    else if (!state.rows.length) body = '<div class="hol-empty"><strong>Você ainda não tem holerite aqui</strong><p>Quando a empresa publicar o seu holerite, ele aparece nesta tela para você ver, baixar e confirmar o recebimento. Se já era para ter chegado, fale com o RH.</p></div>';
     else body = state.rows.map(r => {
       const st = payslipState(r);
       const chip = st === 'ciente' ? ['Ciente', 'ok'] : st === 'visualizado' ? ['Falta ciência', 'warn']
         : st === 'substituido' ? ['Versão substituída', 'dark'] : ['Novo', 'dark'];
       return '<article class="hol-card">' +
-        (isNewVersion(r) && st !== 'ciente' ? '<div class="hol-notice"><strong>Este holerite foi atualizado.</strong> Ele substituiu a versão anterior, por isso pedimos a sua ciência de novo nesta versão.</div>' : '') +
+        (isNewVersion(r) && st !== 'ciente' ? '<div class="hol-notice"><strong>Este holerite foi atualizado.</strong> Ele substituiu a versão anterior, por isso pedimos para confirmar de novo nesta versão.</div>' : '') +
         '<div class="hol-row"><div class="hol-row-main"><b>' + esc(competenceLabel(r.competence)) + ' · ' + esc(kindLabel(r.kind)) + (r.version > 1 ? ' · versão ' + esc(r.version) : '') + '</b><small>' +
         [r.published_at ? 'Publicado em ' + fmtDateTime(r.published_at) : '',
          st === 'ciente' ? 'Ciência em ' + fmtDateTime(r.ack_at)
@@ -1260,7 +1260,7 @@ function mountEmployee(root, ctx) {
         (st !== 'ciente' && st !== 'substituido' ? '<button type="button" class="hol-btn primary" data-ack="' + esc(r.id) + '" ' + (state.busyId ? 'disabled' : '') + '>Recebi e estou ciente</button>' : '') +
         '</div></article>';
     }).join('');
-    root.innerHTML = '<div class="hol"><p class="hol-muted">Só você vê os seus holerites. A ciência confirma que você recebeu e viu o documento.</p>' + body + '</div>';
+    root.innerHTML = '<div class="hol"><p class="hol-muted">Só você vê os seus holerites. Confirmar mostra que você recebeu e viu o documento.</p>' + body + '</div>';
     root.querySelector('[data-act="reload"]')?.addEventListener('click', load);
     root.querySelectorAll('[data-view-pdf]').forEach(b => b.onclick = () => viewPdf(b.dataset.viewPdf));
     root.querySelectorAll('[data-download-pdf]').forEach(b => b.onclick = () => downloadPdfFile(b.dataset.downloadPdf));
@@ -1335,7 +1335,7 @@ function mountEmployee(root, ctx) {
           okBtn.disabled = false; okBtn.textContent = 'Confirmar ciência';
           // 401 aqui é senha errada (keepSession): a sessão NÃO cai, só o erro aparece.
           error.textContent = /senha incorreta/i.test(String(e.message))
-            ? 'Senha incorreta. Confira e tente de novo — a ciência ainda não foi registrada.'
+            ? 'Senha incorreta. Confira e tente de novo — a confirmação ainda não foi registrada.'
             : friendlyError(e);
           error.classList.add('show'); input.select();
         }

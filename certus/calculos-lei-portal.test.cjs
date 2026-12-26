@@ -72,7 +72,7 @@ test('espelho: categorias da API exibidas, saldo do período sem recálculo loca
     dsrReflectionMinutes: 45, bankExpiredPayableMinutes: 120,
     dsrLossRequiresReview: true, totalizers: {},
   });
-  assert.match(html, /Reflexo no descanso \(DSR\)<\/span><b[^>]*>45<\/b>/);
+  assert.match(html, /Reflexo no descanso semanal<\/span><b[^>]*>45<\/b>/);
   assert.match(html, /Banco vencido a pagar<\/span><b[^>]*>120<\/b>/);
   assert.match(html, /Perda do descanso \(DSR\) — contabilidade define/);
   assert.match(html, /Saldo do período<\/span><b[^>]*>—<\/b>/);

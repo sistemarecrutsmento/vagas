@@ -1,0 +1,16 @@
+const fs=require('fs'),assert=require('assert');
+const s=fs.readFileSync(__dirname+'/operacao-schedules-v2.js','utf8');
+const worker=s.slice(s.indexOf("if(v==='worker')"),s.indexOf("if(v==='bank')"));
+for(const bad of ['COMPROVANTE REP-P','ciclo de compensação','presumido como zero','Relógio do coletor','AUTOSSERVIÇO','SALDO APURADO','Offline — horário'])assert(!worker.includes(bad),bad);
+assert(worker.includes('NSR é o número oficial de cada marcação.'));
+assert(worker.includes('Você ainda não tem período de banco de horas.'));
+const fn=s.slice(s.indexOf('function plainEmployeeText'),s.indexOf('function timesheetPresentationDocument'));
+eval(fn);
+assert.strictEqual(plainEmployeeText('Intervalo suprimido (indenizatório)'),'Intervalo não feito (a pagar)');
+assert.strictEqual(plainEmployeeText('Reflexo no descanso (DSR)'),'Reflexo no descanso semanal');
+assert.strictEqual(plainEmployeeText('Marcação sinalizada — offline'),'Marcação aguardando conferência — sem internet');
+const hol=fs.readFileSync(__dirname+'/holerites.js','utf8');
+assert(!hol.includes('dar ciência')&&hol.includes('confirmar o recebimento'));
+const sw=fs.readFileSync(__dirname+'/service-worker.js','utf8');
+assert(sw.includes('certus-static-v257-linguagem-colaborador'));
+console.log('linguagem colaborador ok');
