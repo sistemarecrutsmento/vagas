@@ -33,7 +33,7 @@ test('settings form includes an audit reason and does not enable alerts or closu
 });
 
 
-test('bank settlement screen is independent of bank agreement configuration',()=>{const bank=fs.readFileSync(path.join(__dirname,'operacao-schedules-v2.js'),'utf8');const start=bank.indexOf("if(v==='bank'){");const end=bank.indexOf("if(v==='password')",start);assert.ok(start>=0&&end>start);const page=bank.slice(start,end);assert.doesNotMatch(page,/Documento PDF|instrument_reference|attests_valid|Salvar e ativar configuração|Fim operacional/);assert.match(source,/name="bank_cycle_days" type="number" min="30" max="366"/)})
+test('bank screen exposes automation and agreements without Gestão activating collective',()=>{const bank=fs.readFileSync(path.join(__dirname,'operacao-schedules-v2.js'),'utf8');const start=bank.indexOf("if(v==='bank'){");const end=bank.indexOf("if(v==='password')",start);assert.ok(start>=0&&end>start);const page=bank.slice(start,end);assert.match(page,/bank-automation-form/);assert.match(page,/maintenance_enabled/);assert.match(page,/bank-agreement-form/);assert.match(page,/Aguardando análise do suporte\/Master/);assert.match(page,/a\.modality!=='collective'&&a\.status==='pending_review'/);assert.doesNotMatch(page,/attests_valid|Salvar e ativar configuração|Fim operacional/);assert.match(source,/name="bank_cycle_days" type="number" min="30" max="366"/)})
 
 test('bank-hours agreement authorization helper distinguishes selected and unselected employees',()=>{
  const vm=require('node:vm');
@@ -85,7 +85,7 @@ test('bank-hours view is a settlement console with all requested filters and fiv
  for(const field of ['month','year','employee_id','branch_id','department_id'])assert.match(page,new RegExp(`name=\"${field}\"`));
  for(const label of ['Saldo de meses anteriores','Créditos do mês','Débitos do mês','Horas já quitadas no mês','Saldo acumulado disponível'])assert.ok(page.includes(label),`missing displayed bank value ${label}`);
  for(const feature of ['Quitar tudo','Confirmar baixa','Últimas baixas','payment','compensatory_day','reduced_working_hours','data-bank-settlement-reverse'])assert.ok(page.includes(feature),`missing settlement capability ${feature}`);
- assert.doesNotMatch(page,/Instrumentos de compensação|bank-agreement-form|bank-instruments-title-only|Reconciliar extrato/);
+ assert.doesNotMatch(page,/Instrumentos de compensação|bank-instruments-title-only|Reconciliar extrato/);assert.match(page,/bank-agreement-form/);assert.match(page,/bank-automation-form/);
  assert.match(page,/bank_settled_month_minutes/);
  assert.match(bank,/settlement_type:f\.elements\.settlement_type\.value/);
  assert.match(bank,/Idempotency-Key/);
