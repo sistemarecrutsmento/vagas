@@ -154,6 +154,6 @@ test('sync reuses offline identity, strips descriptors, and removes a mark only 
 });
 
 
-test('terminal facial capture fails closed without one live centered face',()=>{
- assert.match(ui,/detectAllFaces/);assert.match(ui,/detections\.length!==1/);assert.match(ui,/minConfidence:\.85/);assert.match(ui,/score<\.88/);assert.match(ui,/blinkStage===3/);assert.match(ui,/video\.currentTime<=lastVideoTime/);assert.match(ui,/validFrames>=5/);assert.match(ui,/face_evidence:capture\.evidence/);assert.doesNotMatch(ui,/Informe sua matrícula para registrar o ponto/);assert.match(ui,/Rosto não reconhecido com segurança\. Nenhuma marcação foi criada/);
+test('terminal facial capture fails closed without one stable centered face and does not require blinking',()=>{
+ assert.match(ui,/detectAllFaces/);assert.match(ui,/detections\.length!==1/);assert.match(ui,/minConfidence:\.85/);assert.match(ui,/score<\.88/);assert.match(ui,/stableFrames>=4/);assert.match(ui,/presence_stable:true/);assert.doesNotMatch(ui,/blink|pisque|piscar/i);assert.match(ui,/video\.currentTime<=lastVideoTime/);assert.match(ui,/validFrames>=5/);assert.match(ui,/face_evidence:capture\.evidence/);assert.doesNotMatch(ui,/Informe sua matrícula para registrar o ponto/);assert.match(ui,/Rosto não reconhecido com segurança\. Nenhuma marcação foi criada/);
 });
