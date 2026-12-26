@@ -11,8 +11,8 @@ const terminalCss = read('terminal-audit.css');
 const terminalHtml = read('terminal.html');
 const sw = read('service-worker.js');
 
-assert.ok(index.includes('employee-visual.css?v=solicitacoes-no-mais-20261226-v14'));
-assert.ok(index.includes('employee-visual.js?v=solicitacoes-no-mais-20261226-v6'));
+assert.ok(index.includes('employee-visual.css?v=solicitacoes-recolhido-20261226-v15'));
+assert.ok(index.includes('employee-visual.js?v=solicitacoes-recolhido-20261226-v7'));
 assert.match(css, /\.layout\.employee-layout\{/);
 assert.match(css, /\.employee-bottom-nav\{[^}]*position:fixed/);
 assert.match(css, /employee-more-open>\.side/);
@@ -28,9 +28,9 @@ assert.ok(terminalJs.includes('class="camera-cancel"'));
 assert.ok(terminalJs.includes("querySelector('.camera-cancel').onclick=()=>dialog.close()"));
 assert.match(terminalCss, /\.camera-modal \.camera-box\{[^}]*border-radius:50%/);
 assert.match(terminalCss, /\.camera-modal \.face-guide\{[^}]*border-radius:48%/);
-assert.ok(sw.includes('certus-static-v279-solicitacoes-no-mais-20261226-v1'));
-assert.ok(sw.includes('employee-visual.css?v=solicitacoes-no-mais-20261226-v14'));
-assert.ok(sw.includes('employee-visual.js?v=solicitacoes-no-mais-20261226-v6'));
+assert.ok(sw.includes('certus-static-v281-solicitacoes-recolhido-20261226-v1'));
+assert.ok(sw.includes('employee-visual.css?v=solicitacoes-recolhido-20261226-v15'));
+assert.ok(sw.includes('employee-visual.js?v=solicitacoes-recolhido-20261226-v7'));
 assert.ok(sw.includes('captura-facial-visual-20261226-v1'));
 assert.match(css, /header-notification-button svg\{[^}]*color:var\(--emp-wine\)!important/);
 assert.match(css, /header-account-avatar\{[^}]*background:var\(--emp-wine\)!important[^}]*color:#fff!important/);
@@ -104,3 +104,10 @@ assert.ok(!operacaoV2.includes('worker-see-records'));
 assert.ok(!operacaoV2.includes('workerRecordsExpanded'));
 assert.ok(operacaoV2.includes('<tbody>${recent.map'));
 assert.ok(index.includes('registros-24h=20261226-v1'));
+
+// Minhas solicitações recolhida com filtro de mês (2026-12-26)
+assert.ok(js.includes('ensureRequestsCollapsed'));
+assert.ok(js.includes('employee-requests-badge'));
+assert.ok(js.includes('Nenhuma solicitação neste mês'));
+assert.ok(css.includes('.employee-requests-toggle'));
+assert.ok(sw.includes('certus-static-v281-solicitacoes-recolhido-20261226-v1'));

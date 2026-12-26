@@ -151,6 +151,142 @@
         return title && title.textContent.trim() === 'Minhas solicitações';
       }) || null;
   }
+  /* Minhas solicitações recolhida (2026-12-26, pedido do Fábio): a lista
+     inteira aberta deixava o Mais enorme pra quem tem muitas. Agora é um
+     botão/cartão fechado; tocando, abre com escolha do mês (mês atual
+     como padrão) e mostra só as daquele mês; tocando de novo, minimiza.
+     Pendentes aparecem no contador do botão fechado. Datas sempre em
+     formato brasileiro. Nenhuma regra de solicitação muda. */
+  const MONTH_NAMES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+    'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  function requestMonthKey(card) {
+    const small = card.querySelector('summary small');
+    const text = small ? small.textContent : '';
+    let match = text.match(/(\d{4})-(\d{2})-\d{2}/);
+    if (match) return match[1] + '-' + match[2];
+    match = text.match(/\d{2}\/(\d{2})\/(\d{4})/);
+    if (match) return match[2] + '-' + match[1];
+    return '';
+  }
+  function normalizeRequestDates(section) {
+    section.querySelectorAll('.worker-request-card summary small').forEach((small) => {
+      small.textContent = small.textContent.replace(/(\d{4})-(\d{2})-(\d{2})/g, '$3/$2/$1');
+    });
+  }
+  function ensureRequestsCollapsed(section) {
+    if (!section || section.dataset.requestsCollapsed) return;
+    const list = section.querySelector('.worker-request-list');
+    if (!list) return;
+    section.dataset.requestsCollapsed = '1';
+    normalizeRequestDates(section);
+    const cards = Array.from(list.querySelectorAll('.worker-request-card'));
+    cards.forEach((card) => { card.dataset.requestMonth = requestMonthKey(card); });
+    const pending = cards.filter((card) => {
+      const chip = card.querySelector('.worker-status-chip');
+      return chip && /^(Pendente|Revisar)$/.test(chip.textContent.trim());
+    }).length;
+    const now = new Date();
+    const currentMonth = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    const months = Array.from(new Set(cards.map((card) => card.dataset.requestMonth).filter(Boolean)));
+    if (!months.includes(currentMonth)) months.push(currentMonth);
+    months.sort().reverse();
+
+    const head = section.querySelector('.worker-section-head');
+    if (head) head.hidden = true;
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'employee-requests-toggle';
+    toggle.setAttribute('aria-expanded', 'false');
+    const holder = document.createElement('span');
+    holder.className = 'employee-menu-icon';
+    holder.setAttribute('aria-hidden', 'true');
+    holder.innerHTML = icon('requests');
+    const texts = document.createElement('span');
+    texts.className = 'employee-requests-toggle-texts';
+    const title = document.createElement('b');
+    title.textContent = 'Minhas solicitações';
+    const subtitle = document.createElement('small');
+    subtitle.textContent = pending
+      ? pending + (pending === 1 ? ' aguardando resposta' : ' aguardando resposta')
+      : cards.length
+        ? 'Toque para ver por mês'
+        : 'Você ainda não tem solicitações';
+    texts.append(title, subtitle);
+    const chevron = document.createElement('span');
+    chevron.className = 'employee-requests-chevron';
+    chevron.setAttribute('aria-hidden', 'true');
+    chevron.textContent = '›';
+    toggle.append(holder, texts);
+    if (pending) {
+      const badge = document.createElement('span');
+      badge.className = 'employee-requests-badge';
+      badge.textContent = String(pending);
+      toggle.appendChild(badge);
+    }
+    toggle.appendChild(chevron);
+
+    const body = document.createElement('div');
+    body.className = 'employee-requests-body';
+    body.hidden = true;
+    const filterLabel = document.createElement('label');
+    filterLabel.className = 'employee-requests-filter';
+    const filterText = document.createElement('span');
+    filterText.textContent = 'Mês';
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', 'Escolher o mês das solicitações');
+    months.forEach((key) => {
+      const option = document.createElement('option');
+      option.value = key;
+      const [year, month] = key.split('-');
+      const label = MONTH_NAMES[Number(month) - 1] + ' de ' + year;
+      option.textContent = label.charAt(0).toUpperCase() + label.slice(1);
+      select.appendChild(option);
+    });
+    const allOption = document.createElement('option');
+    allOption.value = 'todos';
+    allOption.textContent = 'Todos os meses';
+    select.appendChild(allOption);
+    select.value = currentMonth;
+    filterLabel.append(filterText, select);
+    const empty = document.createElement('article');
+    empty.className = 'worker-empty employee-requests-empty';
+    empty.hidden = true;
+    body.append(filterLabel, list, empty);
+    section.append(toggle, body);
+
+    function applyMonth() {
+      let visible = 0;
+      cards.forEach((card) => {
+        const show = select.value === 'todos' || card.dataset.requestMonth === select.value;
+        card.hidden = !show;
+        if (show) visible += 1;
+      });
+      const originalEmpty = list.querySelector('.worker-empty');
+      if (originalEmpty) originalEmpty.hidden = cards.length > 0;
+      if (!cards.length) {
+        empty.textContent = 'Você ainda não tem solicitações.';
+        empty.hidden = false;
+      } else if (!visible) {
+        empty.textContent = pending
+          ? 'Nenhuma solicitação neste mês. Você tem ' + pending +
+            (pending === 1 ? ' aguardando resposta' : ' aguardando resposta') +
+            ' em outro mês — troque o mês acima para ver.'
+          : 'Nenhuma solicitação neste mês.';
+        empty.hidden = false;
+      } else {
+        empty.hidden = true;
+      }
+    }
+    select.addEventListener('change', applyMonth);
+    toggle.addEventListener('click', () => {
+      const opening = body.hidden;
+      body.hidden = !opening;
+      toggle.setAttribute('aria-expanded', String(opening));
+      section.classList.toggle('employee-requests-open', opening);
+      if (opening) { select.value = currentMonth; applyMonth(); }
+    });
+    applyMonth();
+  }
   function ensureRequestsInMore(root) {
     const side = root.querySelector('.side');
     const main = root.querySelector('.main');
@@ -159,6 +295,7 @@
     if (!fresh) return;
     const previous = requestsSectionIn(side);
     fresh.classList.add('employee-more-requests-section');
+    ensureRequestsCollapsed(fresh);
     if (previous && previous !== fresh) previous.replaceWith(fresh);
     else if (!previous) {
       const account = side.querySelector('.account-menu');

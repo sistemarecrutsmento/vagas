@@ -703,3 +703,37 @@ body:has(.layout.employee-layout) .dialog-card .actions .primary{background:#7B0
 .layout.employee-layout>.side .worker-request-detail{margin-top:12px;color:#343137;font-size:14px;line-height:1.5}
 .layout.employee-layout>.side .worker-request-detail small{color:#7B0636;font-weight:800;letter-spacing:.08em;font-size:10px}
 .layout.employee-layout>.side .worker-request-detail p{margin:4px 0 10px}
+
+/* Minhas solicitações recolhida (2026-12-26): botão/cartão fechado com
+   contador de pendentes; aberto, seletor de mês + só as do mês. */
+.layout.employee-layout>.side .employee-requests-toggle{
+  display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+  background:#FFFFFF;border:1px solid rgba(199,123,156,.24);border-radius:20px;
+  box-shadow:0 12px 30px rgba(52,19,38,.09);padding:14px 16px;color:#191316;cursor:pointer;
+}
+.layout.employee-layout>.side .employee-requests-toggle-texts{flex:1;min-width:0}
+.layout.employee-layout>.side .employee-requests-toggle-texts b{display:block;font-size:15px;color:#7B0636}
+.layout.employee-layout>.side .employee-requests-toggle-texts small{display:block;color:#343137;margin-top:2px;font-size:12px}
+.layout.employee-layout>.side .employee-requests-badge{
+  flex:0 0 auto;min-width:24px;height:24px;padding:0 7px;border-radius:999px;
+  background:#7B0636;color:#FFFFFF;font-size:12px;font-weight:800;
+  display:inline-flex;align-items:center;justify-content:center;
+}
+.layout.employee-layout>.side .employee-requests-chevron{
+  flex:0 0 auto;color:#7B0636;font-size:22px;font-weight:800;line-height:1;
+  transition:transform .18s ease;
+}
+.layout.employee-layout>.side .employee-requests-open .employee-requests-chevron{transform:rotate(90deg)}
+.layout.employee-layout>.side .employee-requests-body{margin-top:10px;display:grid;gap:10px}
+.layout.employee-layout>.side .employee-requests-body[hidden]{display:none!important}
+.layout.employee-layout>.side .employee-requests-filter{
+  display:flex;align-items:center;gap:10px;background:#FFFFFF;
+  border:1px solid rgba(199,123,156,.24);border-radius:16px;padding:10px 14px;
+}
+.layout.employee-layout>.side .employee-requests-filter span{font-size:13px;font-weight:800;color:#7B0636}
+.layout.employee-layout>.side .employee-requests-filter select{
+  flex:1;min-width:0;border:0;background:#F6F5F6;border-radius:10px;
+  padding:9px 10px;font-size:14px;color:#191316;
+}
+.layout.employee-layout>.side .employee-requests-empty{font-size:14px;color:#343137}
+.layout.employee-layout>.side .worker-request-card[hidden]{display:none!important}
